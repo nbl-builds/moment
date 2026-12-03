@@ -1,4 +1,4 @@
-import { colors } from '@moment/shared';
+import { colors, v2Colors } from '@moment/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
@@ -400,10 +400,10 @@ export default function BusinessScreen() {
         <TopButton icon="chevron-left" label="Back" onPress={() => router.back()} />
         <View style={styles.topRight}>
           <TopButton
-            icon={saved.isTargetSaved({ kind: 'business', id: biz.id }) ? 'heart-solid' : 'heart'}
+            icon="heart"
             label={saved.isTargetSaved({ kind: 'business', id: biz.id }) ? 'Saved to your bucket list' : 'Save to bucket list'}
             onPress={() => bucket.openForBusiness(biz.id)}
-            tint={saved.isTargetSaved({ kind: 'business', id: biz.id }) ? 'error' : 'black'}
+            saved={saved.isTargetSaved({ kind: 'business', id: biz.id })}
           />
           <TopButton icon="share" label="Share" onPress={() => setSheet('share')} />
         </View>
@@ -439,10 +439,16 @@ export default function BusinessScreen() {
   );
 }
 
-function TopButton({ icon, label, onPress, tint = 'black' }: { icon: 'chevron-left' | 'heart' | 'heart-solid' | 'share'; label: string; onPress: () => void; tint?: 'black' | 'error' }) {
+/** Saved: lime circle, dark heart (v2 saved heart, Bucket List items 1999:3345). */
+function TopButton({ icon, label, onPress, saved = false }: { icon: 'chevron-left' | 'heart' | 'share'; label: string; onPress: () => void; saved?: boolean }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.topButton, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={label}>
-      <Icon name={icon} size={24} color={tint} />
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [styles.topButton, saved && styles.topButtonSaved, pressed && styles.pressed]}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+    >
+      <Icon name={icon} size={24} color="black" />
     </Pressable>
   );
 }
@@ -616,6 +622,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  topButtonSaved: { backgroundColor: v2Colors.lime },
   pressed: {
     opacity: 0.8,
   },

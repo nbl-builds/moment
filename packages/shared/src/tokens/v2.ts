@@ -520,3 +520,89 @@ export const v2Scrim = {
   colors: [0, 0.1, 0.92] as const,
   locations: [0, 0.35, 1] as const,
 } as const;
+
+/**
+ * v2 Search and filters (Search 2003:2919, Results 2003:3005, No results
+ * 2003:3123, Filters 2003:3176 / 3298, sheets Where 2003:3432, When 2003:3587,
+ * Language 2003:3952). Positions are measured in the 428 x 926 frame.
+ */
+export const v2Search = {
+  /** Search field beside the back button: 48 tall, radius 24, 16 padding, 10 gap; 1.5 dark border while typing. */
+  fieldHeight: 48,
+  fieldRadius: 24,
+  /** Back button to field (20 + 44 + 12 = 76). */
+  fieldGap: 12,
+  /** Clear key: 24 grey circle (radius 12) with the 14pt plus turned 45 degrees. */
+  clearKey: 24,
+  clearIcon: 14,
+  /** Field in the Where sheet: 52 tall, radius 26. */
+  sheetFieldHeight: 52,
+  sheetFieldRadius: 26,
+  /** Field bottom (y98) to the content (y122) on Search and No results; to the chips (y114) on Results. */
+  headerToContent: 24,
+  headerToChips: 16,
+  /** Chips row (46 tall at y114) to the result count (y170), count to the first card (y200). */
+  chipsToCount: 10,
+  countToList: 9,
+  /** Pills you tap (Recent, quick filters, categories, ratings): Bold 14, 14 / 10 padding, radius 20, 8 apart; 16pt filter icon, 6 gap. */
+  chipX: 14,
+  chipY: 10,
+  chipRadius: 20,
+  chipGap: 8,
+  chipIcon: 16,
+  chipIconGap: 6,
+  /** Small pills (Shop, Solo pro, distance, "Within 5 km"): Bold 12, 12 / 7 padding, radius 20. */
+  pillX: 12,
+  pillY: 7,
+  /** Recent row title to its pills; between blocks. */
+  sectionGap: 10,
+  blockGap: 20,
+  /** Suggestions card: 8 padding and gap, rows 8 padding, 12 gap, 44pt photo (radius 12; solo pros round). */
+  suggestPadding: 8,
+  suggestPhoto: 44,
+  suggestPhotoRadius: 12,
+  /** Result cards: 150pt photo, 12 inset for its chips; 16 / 14 body, 14 between cards. */
+  resultPhoto: 150,
+  resultInset: 12,
+  resultX: 16,
+  resultY: 14,
+  resultGap: 14,
+  /** Rating chip on photos: white, 10 / 6 padding, radius 16, 12pt star, 4 gap. */
+  ratingX: 10,
+  ratingY: 6,
+  ratingRadius: 16,
+  ratingStar: 12,
+  /** Heart on photos: 36 white circle, 18pt icon. */
+  heart: 36,
+  heartIcon: 18,
+  /** No results card: 24 / 32 padding, 14 gap, 64 soft lime circle with a 28pt icon. */
+  emptyX: 24,
+  emptyY: 32,
+  emptyIconCircle: 64,
+  emptyIcon: 28,
+  /** Filters: close key icon 22; "Filters" title top (y112) and groups top (y164). */
+  closeIcon: 22,
+  titleTop: 16,
+  titleToGroups: 18,
+  /** Where / When / Language card: 16 / 6 padding, rows 12 tall padding, 40pt icon circle, 20pt icon. */
+  rowsY: 6,
+  rowY: 12,
+  rowIconCircle: 40,
+  rowIcon: 20,
+  /** Slider: 24 tall, 6pt track (radius 3), 24pt lime knob with a 3pt dark ring. */
+  sliderHeight: 24,
+  sliderTrack: 6,
+  sliderKnob: 24,
+  sliderKnobBorder: 3,
+  /** Fade above the "Show N results" button (150 tall, solid from 40%). */
+  fade: 150,
+  /** Sheets: option rows 16 / 14, radius 16; Where radio 22 with a 10pt lime dot. */
+  optionRadius: 16,
+  radio: 22,
+  radioDot: 10,
+  /** When sheet: 44pt day circles; legend dots 10, 6 to their label, 14 between items. */
+  day: 44,
+  legendDot: 10,
+  legendGap: 6,
+  legendItemGap: 14,
+} as const;

@@ -22,6 +22,12 @@ export const searchFiltersSchema = z
     categoryIds: z.array(uuidSchema).max(20).optional(),
     /** Filters > "Host": only listings with a local host. */
     hostedOnly: z.boolean().optional(),
+    /** v2 Filters category chips: category slugs, each also covering its child categories ("beauty" covers hair, nails, ...). */
+    categorySlugs: z.array(z.string().min(1).max(60)).max(20).optional(),
+    /** v2: only listings from these provider types ("Solo pros only" is `['solo_pro']`). */
+    providerTypes: z.array(z.enum(['shop', 'solo_pro', 'tour_company'])).max(3).optional(),
+    /** v2: only listings from these providers (open now, within a distance; resolved by the caller). */
+    businessIds: z.array(uuidSchema).max(200).optional(),
     city: optionalText(80, 'City'),
     /** A neighbourhood within the city (business location `area`, e.g. "F-7 Markaz"). */
     area: optionalText(80, 'Area'),
@@ -30,12 +36,15 @@ export const searchFiltersSchema = z
       .optional(),
     date: localDateSchema.optional(),
     language: optionalText(40, 'Language'),
+    /** v2 Language sheet: listings in any of these languages (ISO codes). */
+    languages: z.array(z.string().min(2).max(8)).max(10).optional(),
     /** "Top Host" / "Host" filter. */
     hostId: uuidSchema.optional(),
     maxDistanceKm: z.coerce.number().positive().max(500).optional(),
     priceMin: z.coerce.number().int().min(0).optional(),
     priceMax: z.coerce.number().int().min(0).optional(),
-    minRating: z.coerce.number().int().min(1).max(5).optional(),
+    /** Minimum average rating; v2 chips use halves (3.5+, 4.0+, 4.5+). */
+    minRating: z.coerce.number().min(1).max(5).multipleOf(0.5).optional(),
     sort: z.enum(SEARCH_SORTS).default('recommended'),
     limit: z.coerce.number().int().min(1).max(50).default(20),
     offset: z.coerce.number().int().min(0).default(0),

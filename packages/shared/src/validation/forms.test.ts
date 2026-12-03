@@ -31,6 +31,18 @@ describe('search filters', () => {
     );
     expect(searchFiltersSchema.safeParse({ sort: 'distance', near: { lat: 33.7, lng: 73.0 } }).success).toBe(true);
   });
+
+  it('takes the v2 filters', () => {
+    const parsed = searchFiltersSchema.parse({
+      categorySlugs: ['beauty', 'tutoring'],
+      providerTypes: ['solo_pro'],
+      languages: ['en', 'ur'],
+      minRating: '4.5',
+    });
+    expect(parsed).toMatchObject({ categorySlugs: ['beauty', 'tutoring'], providerTypes: ['solo_pro'], languages: ['en', 'ur'], minRating: 4.5 });
+    expect(searchFiltersSchema.safeParse({ minRating: 4.2 }).success).toBe(false);
+    expect(searchFiltersSchema.safeParse({ providerTypes: ['host'] }).success).toBe(false);
+  });
 });
 
 describe('recommend a place', () => {

@@ -1,14 +1,11 @@
-import { colors } from '@moment/shared';
+import { v2Colors, v2Radii, v2Search } from '@moment/shared';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-/** Figma: Filters sliders (22:1432): 4pt track, 16pt black thumb, 20pt tall row. */
-const TRACK = 4;
-const THUMB = 16;
-const HEIGHT = 20;
+const KNOB = v2Search.sliderKnob;
 
 export interface SliderProps {
   value: number;
@@ -16,10 +13,10 @@ export interface SliderProps {
   max: number;
   step: number;
   onChange: (value: number) => void;
-  /** Read out by screen readers, e.g. "Within 10 km". */
+  /** Read out by screen readers, e.g. "Distance". */
   accessibilityLabel: string;
+  /** e.g. "Within 5 km". */
   accessibilityValueText: string;
-  disabled?: boolean;
 }
 
 const clamp01 = (n: number) => {
@@ -28,22 +25,23 @@ const clamp01 = (n: number) => {
 };
 
 /**
- * Single-value slider: drag or tap the track. Runs on the UI thread and
- * reports stepped values. Adjustable with VoiceOver / TalkBack (swipe up/down).
+ * v2 slider (Filters Distance / Price 2003:3378): 6pt grey track, dark fill,
+ * 24pt lime knob with a 3pt dark ring. Drag or tap the track; reports stepped
+ * values. Adjustable with VoiceOver / TalkBack (swipe up or down).
  */
-export function Slider({ value, min, max, step, onChange, accessibilityLabel, accessibilityValueText, disabled }: SliderProps) {
+export function Slider({ value, min, max, step, onChange, accessibilityLabel, accessibilityValueText }: SliderProps) {
   const width = useSharedValue(0);
   const progress = useSharedValue((value - min) / (max - min));
   const lastEmitted = useRef(value);
 
-  // Follow outside changes (reset, prefill).
+  // Follow outside changes (Reset, quick chips).
   useEffect(() => {
     lastEmitted.current = value;
     progress.set((value - min) / (max - min));
   }, [value, min, max, progress]);
 
   const emit = (p: number) => {
-    const stepped = Math.round((min + p * (max - min)) / step) * step;
+    const stepped = min + Math.round((p * (max - min)) / step) * step;
     const next = Math.min(max, Math.max(min, stepped));
     if (next !== lastEmitted.current) {
       lastEmitted.current = next;
@@ -51,16 +49,17 @@ export function Slider({ value, min, max, step, onChange, accessibilityLabel, ac
     }
   };
 
+  // The knob's centre travels from half a knob in from each end.
   const moveTo = (x: number) => {
     'worklet';
-    if (width.get() <= 0) return;
-    const p = clamp01(x / width.get());
+    const travel = width.get() - KNOB;
+    if (travel <= 0) return;
+    const p = clamp01((x - KNOB / 2) / travel);
     progress.set(p);
     scheduleOnRN(emit, p);
   };
 
   const pan = usePanGesture({
-    enabled: !disabled,
     activeOffsetX: [-4, 4],
     failOffsetY: [-10, 10],
     onUpdate: (e) => {
@@ -69,7 +68,6 @@ export function Slider({ value, min, max, step, onChange, accessibilityLabel, ac
     },
   });
   const tap = useTapGesture({
-    enabled: !disabled,
     onActivate: (e) => {
       'worklet';
       moveTo(e.x);
@@ -77,8 +75,8 @@ export function Slider({ value, min, max, step, onChange, accessibilityLabel, ac
   });
   const gesture = useCompetingGestures(pan, tap);
 
-  const fillStyle = useAnimatedStyle(() => ({ width: progress.get() * width.get() }));
-  const thumbStyle = useAnimatedStyle(() => ({ transform: [{ translateX: progress.get() * width.get() - THUMB / 2 }] }));
+  const fillStyle = useAnimatedStyle(() => ({ width: KNOB / 2 + progress.get() * (width.get() - KNOB) }));
+  const knobStyle = useAnimatedStyle(() => ({ transform: [{ translateX: progress.get() * (width.get() - KNOB) }] }));
 
   const nudge = (direction: 1 | -1) => {
     const next = Math.min(max, Math.max(min, value + direction * step));
@@ -88,50 +86,41 @@ export function Slider({ value, min, max, step, onChange, accessibilityLabel, ac
   return (
     <GestureDetector gesture={gesture}>
       <View
-        style={[styles.row, disabled && styles.disabled]}
+        style={styles.row}
         onLayout={(e: LayoutChangeEvent) => width.set(e.nativeEvent.layout.width)}
         accessible
         accessibilityRole="adjustable"
         accessibilityLabel={accessibilityLabel}
         accessibilityValue={{ text: accessibilityValueText }}
-        accessibilityState={{ disabled: Boolean(disabled) }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(e) => nudge(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
       >
         <View style={styles.track} />
         <Animated.View style={[styles.fill, fillStyle]} />
-        <Animated.View style={[styles.thumb, thumbStyle]} />
+        <Animated.View style={[styles.knob, knobStyle]} />
       </View>
     </GestureDetector>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    height: HEIGHT,
-    justifyContent: 'center',
-  },
-  disabled: {
-    opacity: 0.4,
-  },
-  track: {
-    height: TRACK,
-    borderRadius: 3,
-    backgroundColor: colors.track,
-  },
+  row: { height: v2Search.sliderHeight, justifyContent: 'center' },
+  track: { height: v2Search.sliderTrack, borderRadius: v2Search.sliderTrack / 2, backgroundColor: v2Colors.bg },
   fill: {
     position: 'absolute',
     left: 0,
-    height: TRACK,
-    borderRadius: 3,
-    backgroundColor: colors.secondary,
+    height: v2Search.sliderTrack,
+    borderRadius: v2Search.sliderTrack / 2,
+    backgroundColor: v2Colors.dark,
   },
-  thumb: {
+  knob: {
     position: 'absolute',
     left: 0,
-    width: THUMB,
-    height: THUMB,
-    borderRadius: THUMB / 2,
-    backgroundColor: colors.secondary,
+    width: KNOB,
+    height: KNOB,
+    borderRadius: v2Radii.round,
+    borderWidth: v2Search.sliderKnobBorder,
+    borderColor: v2Colors.dark,
+    backgroundColor: v2Colors.lime,
   },
 });

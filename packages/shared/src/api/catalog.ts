@@ -10,7 +10,9 @@ import { ApiError, fromPostgrestError, unwrap, unwrapRequired, type MomentSupaba
 export const LISTING_CARD_SELECT = `
   id, slug, title, summary, type, booking_mode, city, category_id, price_amount, price_unit, currency,
   duration_minutes, rating_avg, rating_count, booking_count, instant_book,
-  business:businesses!inner(id, slug, name, logo_url, kind),
+  business:businesses!inner(id, slug, name, logo_url, kind, provider_type),
+  location:business_locations(area),
+  category:categories(name),
   media:listing_media(url, alt, sort_order),
   staff:listing_staff(staff:staff_members(id, display_name, title, avatar_url, is_host))
 ` as const;
@@ -240,6 +242,19 @@ export function createCatalogApi(db: MomentSupabaseClient) {
         }),
       ),
 
+    /**
+     * Search "Where" sheet: the areas providers are in ("F-7 Markaz, Islamabad"),
+     * one entry per area and city, sorted by city then area.
+     */
+    listAreas: async () => {
+      const rows = await unwrap(db.from('business_locations').select('area, city').not('area', 'is', null));
+      const seen = new Map<string, { area: string; city: string }>();
+      for (const r of rows) {
+        if (r.area) seen.set(`${r.city}|${r.area}`, { area: r.area, city: r.city });
+      }
+      return [...seen.values()].sort((a, b) => a.city.localeCompare(b.city) || a.area.localeCompare(b.area));
+    },
+
     /** Cards for these listings, in the given order (Recently viewed). Unknown or hidden ids are skipped. */
     listingsByIds: (ids: string[]) => listingsByIds(ids),
 
@@ -295,6 +310,16 @@ export function createCatalogApi(db: MomentSupabaseClient) {
         const words = filters.query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
         if (words.length) q = q.textSearch('search_vector', words.map((w) => `${w}:*`).join(' & '), { config: 'simple' });
       }
+      if (filters.categorySlugs?.length) {
+        // A slug may be a category or a group: take both, plus the group's children.
+        const named = await unwrap(db.from('categories').select('id').in('slug', filters.categorySlugs));
+        const parents = named.map((c) => c.id);
+        const children = parents.length ? await unwrap(db.from('categories').select('id').in('parent_id', parents)) : [];
+        q = q.in('category_id', [...parents, ...children.map((c) => c.id)]);
+      }
+      if (filters.providerTypes?.length) q = q.in('business.provider_type', filters.providerTypes);
+      if (filters.businessIds) q = q.in('business_id', filters.businessIds);
+      if (filters.languages?.length) q = q.overlaps('languages', filters.languages);
       if (filters.type) q = q.eq('type', filters.type);
       if (filters.categoryId) q = q.eq('category_id', filters.categoryId);
       if (filters.categoryIds?.length) q = q.in('category_id', filters.categoryIds);
