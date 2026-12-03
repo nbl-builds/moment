@@ -1,40 +1,36 @@
-import { colors, v2Colors } from '@moment/shared';
+import { formatDistanceKm, formatPrice, v2Colors, v2Listing, v2Opacity, v2Radii, v2Sizes, v2Space } from '@moment/shared';
 import { useQueryClient } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { trackView } from '@/lib/view-tracking';
+import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, {
-  interpolate,
-  useAnimatedRef,
-  useAnimatedScrollHandler,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  Extrapolation,
-} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BottomSheet } from '@/components/bottom-sheet';
-import { Button, Icon, Text } from '@/components/ui';
+import { Icon } from '@/components/ui/icon';
+import { BackButton, BottomSheet, Button, EmptyState, FilterChips, HeartCircle, StickyActionBar, TagChip, V2Text, type PillVariant } from '@/components/v2';
 import { useGuestGate } from '@/features/auth/guest-gate';
 import { useLoginSheet } from '@/features/auth/login-sheet-provider';
-import { useSession } from '@/features/auth/use-session';
 import { useBucketSheets } from '@/features/bucket-list/bucket-sheets';
 import { useSavedListings } from '@/features/bucket-list/queries';
-import { AboutSection } from '@/features/business/components/about-section';
-import { BusinessHeader, businessAddress } from '@/features/business/components/business-header';
-import { CartBar } from '@/features/business/components/cart-bar';
-import { FilterChips } from '@/features/business/components/filter-chips';
-import { HeroCarousel } from '@/features/business/components/hero-carousel';
+import { HoursCard, InfoCard, InfoText, LocationCard, TeamRow } from '@/features/business/components/about-cards';
+import { Hero } from '@/features/business/components/hero';
+import { IdentityCard } from '@/features/business/components/identity-card';
 import { PhotoViewer } from '@/features/business/components/photo-viewer';
-import { PlanCard } from '@/features/business/components/plan-card';
-import { ReviewItem } from '@/features/business/components/review-item';
-import { ServiceCard } from '@/features/business/components/service-card';
+import { FeaturedPlanCard, PlanRow } from '@/features/business/components/plan-cards';
+import { ReviewCard, ReviewSummary, WriteReviewBanner } from '@/features/business/components/review-parts';
+import { ServiceRow } from '@/features/business/components/service-row';
 import { ShareSheet } from '@/features/business/components/share-sheet';
-import { TabPills, type BusinessTab } from '@/features/business/components/tab-pills';
 import { serviceCart, useServiceCart } from '@/features/business/cart';
-import { openListing } from '@/features/business/navigation';
-import { BIZ } from '@/features/business/layout';
+import {
+  bookingsText,
+  HOME_VISIT_LABEL,
+  hoursRows,
+  isHomeVisit,
+  isOpenNow,
+  languageNames,
+  serviceAreaText,
+  serviceDuration,
+} from '@/features/business/labels';
 import {
   useBusiness,
   useBusinessLocation,
@@ -45,45 +41,53 @@ import {
   useReviewStats,
   type Business,
 } from '@/features/business/queries';
+import { ratingText } from '@/features/discovery/labels';
 import { Skeleton } from '@/features/home/components/skeleton';
+import { api } from '@/lib/api';
+import { trackView } from '@/lib/view-tracking';
 
-/** Figma frames include a 44pt status bar; on device we use the real inset. */
-const FRAME_STATUS = 44;
+const L = v2Listing;
 
 /** Link to a business (opening it in the app is wired later). */
 export const businessLink = (slug: string) => `moment://business/${slug}`;
 
+type Tab = 'Popular' | 'Services' | 'Portfolio' | 'Membership' | 'Reviews' | 'About';
+
 /** Opens the address in Apple Maps / Google Maps. */
-function openInMaps(business: Business, point: { lat: number; lng: number } | null) {
+function openInMaps(business: Business, point: { lat: number; lng: number } | null, address: string) {
   const label = encodeURIComponent(business.name);
-  const address = encodeURIComponent(businessAddress(business) ?? business.name);
   const url = point
     ? Platform.select({
         ios: `http://maps.apple.com/?ll=${point.lat},${point.lng}&q=${label}`,
         default: `geo:${point.lat},${point.lng}?q=${point.lat},${point.lng}(${label})`,
       })
-    : Platform.select({ ios: `http://maps.apple.com/?q=${address}`, default: `geo:0,0?q=${address}` });
+    : Platform.select({ ios: `http://maps.apple.com/?q=${encodeURIComponent(address)}`, default: `geo:0,0?q=${encodeURIComponent(address)}` });
   void Linking.openURL(url);
 }
 
+/** "Plot 12, F-7 Markaz, Islamabad" without repeating parts the first line already has. */
+function addressText(loc: Business['locations'][number] | undefined): string | null {
+  if (!loc) return null;
+  const parts: string[] = [];
+  for (const p of [loc.address_line1, loc.area, loc.city]) if (p && !parts.some((q) => q.includes(p))) parts.push(p);
+  return parts.join(', ') || null;
+}
+
 /**
- * Business page (Figma "Business Look" 25:2265 ... 47:3245).
- *
- * The page is one scroll view starting at the expanded panel's top edge. Its
- * transparent top area shows the hero behind it (and swipes the photos);
- * scrolling up slides the panel over the hero, snapping between collapsed and
- * expanded, after which the tabs stay pinned (sticky) and the content scrolls.
+ * Business details (App Design 2 1990:3572) and, for solo pros, the Solo pro
+ * profile (1991:3898): one page with a photo hero, an identity card, tabs and
+ * a sticky cart bar. Shops (and tour companies) get Popular, Services,
+ * Membership, Reviews and About; solo pros get Services, Portfolio, Reviews
+ * and About (plus Membership when they sell one).
  */
 export default function BusinessScreen() {
   /** `tab=services`: the Cart opens the business on its Services tab, with the saved cart. */
   const { slug, tab: startTab } = useLocalSearchParams<{ slug: string; tab?: string }>();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
-  const reduceMotion = useReducedMotion();
+  const { width } = useWindowDimensions();
   const queryClient = useQueryClient();
-  const session = useSession();
+  const { requireAccount, signedIn } = useGuestGate();
   const { openLoginSheet } = useLoginSheet();
-  const { requireAccount } = useGuestGate();
   const bucket = useBucketSheets();
   const saved = useSavedListings();
 
@@ -97,76 +101,21 @@ export default function BusinessScreen() {
   const popular = useBusinessPopular(biz?.id);
   const cart = useServiceCart(biz?.id);
   const reviewable = useReviewableBookings(biz?.id);
-
-  const [tab, setTab] = useState<BusinessTab>(startTab === 'services' ? 'Services' : 'Popular');
-  const [serviceFilter, setServiceFilter] = useState<string>('all');
-  const [ratingFilter, setRatingFilter] = useState<number | null>(null);
-  const reviews = useBusinessReviews(biz?.id, ratingFilter);
+  const reviews = useBusinessReviews(biz?.id, null);
   const stats = useReviewStats(biz?.id);
+
+  const solo = biz?.provider_type === 'solo_pro';
+  const [chosenTab, setTab] = useState<Tab | null>(startTab === 'services' ? 'Services' : null);
+  const tab: Tab = chosenTab ?? (solo ? 'Services' : 'Popular');
+  const [category, setCategory] = useState('all');
   const [viewer, setViewer] = useState<{ photos: string[]; index: number } | null>(null);
   const [sheet, setSheet] = useState<'share' | 'not-eligible' | null>(null);
-
-  // Geometry: the scroll view starts where the expanded panel's top is.
-  const offset = insets.top - FRAME_STATUS;
-  const expandedTop = BIZ.panelExpanded + offset;
-  const collapsedTop = BIZ.panelCollapsed + offset;
-  const heroHeight = BIZ.heroHeight + offset;
-  const spacer = collapsedTop - expandedTop;
-  /** Scroll offset where the tabs pin (measured from the layout). */
-  const [pinAt, setPinAt] = useState(spacer + 160);
-
-  const scrollRef = useAnimatedRef<Animated.ScrollView>();
-  const scrollY = useSharedValue(0);
-  const onScroll = useAnimatedScrollHandler((e) => {
-    scrollY.set(e.contentOffset.y);
-  });
-  const pagerRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const pagerX = useSharedValue(0);
-
-  // Hero: stays put while the panel slides over it, then dims (47:1697).
-  const heroStyle = useAnimatedStyle(() => ({ transform: [{ translateX: -pagerX.get() }] }));
-  const dimStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.get(), [0, pinAt], [0, 1], Extrapolation.CLAMP) }));
-  const dotsStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.get(), [0, 40], [1, 0], Extrapolation.CLAMP) }));
-  // The pinned handle (pointing down) shows once the tabs are pinned.
-  const pinnedHandleStyle = useAnimatedStyle(() => ({ opacity: scrollY.get() >= pinAt - 2 ? 1 : 0 }));
-
-  const expanded = () => scrollRef.current?.scrollTo({ y: pinAt, animated: !reduceMotion });
-  const collapse = () => scrollRef.current?.scrollTo({ y: 0, animated: !reduceMotion });
-
-  const photos = useMemo(() => {
-    const list = (biz?.photos ?? []).map((p) => p.url);
-    return list.length ? list : biz?.cover_url ? [biz.cover_url] : [];
-  }, [biz]);
-
-  const bookings = (popular.data ?? []).reduce((sum, l) => sum + l.booking_count, 0);
-  const serviceById = new Map((services.data ?? []).map((s) => [s.id, s]));
-  const cartTotal = cart.reduce((sum, id) => sum + (serviceById.get(id)?.price_amount ?? 0), 0);
-  const currency = biz?.currency ?? 'PKR';
-
-  const categories = useMemo(() => {
-    const seen = new Map<string, string>();
-    for (const s of services.data ?? []) if (s.category && !seen.has(s.category.slug)) seen.set(s.category.slug, s.category.name);
-    return [...seen].map(([value, label]) => ({ value, label }));
-  }, [services.data]);
-  const shownServices = (services.data ?? []).filter((s) => serviceFilter === 'all' || s.category?.slug === serviceFilter);
-  const serviceHeading = serviceFilter === 'all' ? 'All Services' : (categories.find((c) => c.value === serviceFilter)?.label ?? 'Services');
-
-  const toggleCart = (serviceId: string) => biz && serviceCart.toggle(biz.id, serviceId);
-  // Guests get "Log in to book"; the cart is kept, so they continue from here after signing in.
-  const continueToBooking = () =>
-    biz && requireAccount('book', () => router.push({ pathname: '/booking/new', params: { businessId: biz.id, services: cart.join(',') } }));
-
-  const writeReview = () => {
-    if (!session) {
-      openLoginSheet();
-      return;
-    }
-    if (!reviewable.data?.length) {
-      setSheet('not-eligible');
-      return;
-    }
-    router.push({ pathname: '/business/[slug]/review', params: { slug } });
-  };
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  /** Where the tabs sit in the scroll view, and how far it is scrolled (for tab switches). */
+  const tabsY = useRef(0);
+  const scrollY = useRef(0);
+  /** The tabs pin under the top buttons once they scroll up to them. */
+  const [pinned, setPinned] = useState(false);
 
   // Back from "Write a review": refresh the reviews, rating and stats.
   const firstFocus = useRef(true);
@@ -184,456 +133,440 @@ export default function BusinessScreen() {
     }, [businessId, slug, queryClient]),
   );
 
-  const switchTab = (next: BusinessTab) => {
-    setTab(next);
-    // Keep the tabs where they are: if pinned, show the new tab from its top.
-    if (scrollY.get() > pinAt) scrollRef.current?.scrollTo({ y: pinAt, animated: false });
-  };
+  // On a tab switch, keep the tabs in view: if scrolled past them, show the new tab from its top.
+  const topBar = insets.top + L.topButtonTop + v2Sizes.backButton + L.pinnedTabsGap;
+  useEffect(() => {
+    if (!chosenTab) return;
+    const target = Math.max(0, tabsY.current - topBar);
+    if (scrollY.current > target) scrollRef.current?.scrollTo({ y: target, animated: false });
+  }, [chosenTab, topBar]);
 
-  if (business.isPending) {
-    return (
-      <View style={styles.screen}>
-        <Skeleton width="100%" height={heroHeight} radius={0} />
-        <View style={styles.loadingPanel}>
-          <Skeleton width={200} height={24} radius={6} />
-          <Skeleton width={280} height={16} radius={6} />
-          <Skeleton width="100%" height={BIZ.card.height} radius={BIZ.card.radius} />
-        </View>
-      </View>
-    );
-  }
+  const serviceList = useMemo(() => services.data ?? [], [services.data]);
+  const categories = useMemo(() => {
+    const seen = new Map<string, { label: string; count: number }>();
+    for (const s of serviceList) {
+      if (!s.category) continue;
+      const c = seen.get(s.category.slug);
+      seen.set(s.category.slug, { label: s.category.name, count: (c?.count ?? 0) + 1 });
+    }
+    return [...seen].map(([value, c]) => ({ value, ...c })).sort((a, b) => b.count - a.count);
+  }, [serviceList]);
+
+  const photos = useMemo(() => {
+    const list = (biz?.photos ?? []).map((p) => p.url);
+    const all = solo ? [biz?.cover_url, ...list] : list.length ? list : [biz?.cover_url];
+    return [...new Set(all.filter((p): p is string => Boolean(p)))];
+  }, [biz, solo]);
+
+  /** Solo pros' recent work: their photos, then their services' photos. */
+  const portfolio = useMemo(() => {
+    const list = [...(biz?.photos ?? []).map((p) => p.url), ...serviceList.flatMap((s) => s.media.map((m) => m.url))];
+    return [...new Set(list)];
+  }, [biz?.photos, serviceList]);
+
+  if (business.isPending) return <LoadingPage heroHeight={L.heroHeight + insets.top} />;
   if (business.isError || !biz) {
     return (
-      <View style={[styles.screen, styles.center, { paddingTop: insets.top }]}>
-        <Text variant="h4" color="secondary" align="center">
-          Couldn’t load this business
-        </Text>
-        <View style={styles.errorButtons}>
-          <Button label="Try again" size="small" variant="dark" onPress={() => void business.refetch()} />
-          <Button label="Go back" size="small" variant="ghost" onPress={() => router.back()} />
-        </View>
+      <View style={[styles.screen, styles.errorPage, { paddingTop: insets.top + v2Space.headerTop }]}>
+        <BackButton />
+        <EmptyState
+          title="Couldn’t load this page"
+          body="Check your connection and try again."
+          action={{ label: 'Try again', onPress: () => void business.refetch() }}
+          style={styles.errorCard}
+        />
       </View>
     );
   }
 
-  const tabContent = () => {
+  const tabs: Tab[] = solo
+    ? ['Services', 'Portfolio', ...(biz.plans.length ? (['Membership'] as const) : []), 'Reviews', 'About']
+    : ['Popular', 'Services', 'Membership', 'Reviews', 'About'];
+  const primary = biz.locations.find((l) => l.is_primary) ?? biz.locations[0];
+  const area = primary?.area ?? null;
+  const topCategory = categories[0]?.label ?? popular.data?.find((l) => l.category)?.category?.name ?? null;
+  const bookings = (popular.data ?? []).reduce((sum, l) => sum + l.booking_count, 0);
+  const serviceById = new Map(serviceList.map((s) => [s.id, s]));
+  const inCart = cart.map((id) => serviceById.get(id)).filter((s) => s !== undefined);
+  const cartTotal = inCart.reduce((sum, s) => sum + s.price_amount, 0);
+  const cartMinutes = inCart.reduce((sum, s) => sum + (s.duration_minutes ?? 0), 0);
+  const allHome = inCart.length > 0 && inCart.every((s) => isHomeVisit(s, biz));
+  const savedHere = saved.isTargetSaved({ kind: 'business', id: biz.id });
+
+  const subtitle = solo
+    ? [biz.tagline ?? topCategory, biz.comes_to_you ? 'Home visits' : area].filter(Boolean).join(' · ')
+    : [topCategory ?? biz.tagline, area].filter(Boolean).join(' · ');
+  const pills: { label: string; variant: PillVariant }[] = [];
+  if (solo) {
+    pills.push({ label: biz.is_verified ? 'Solo pro · CNIC verified' : 'Solo pro', variant: 'lime' });
+    if (biz.comes_to_you) pills.push({ label: 'Comes to you', variant: 'bg' });
+    else if (location.distanceKm !== null) pills.push({ label: formatDistanceKm(location.distanceKm), variant: 'bg' });
+  } else {
+    if (isOpenNow(biz.hours, biz.timezone)) pills.push({ label: 'Open now', variant: 'limeSoft' });
+    if (location.distanceKm !== null) pills.push({ label: formatDistanceKm(location.distanceKm), variant: 'bg' });
+  }
+  const bookingsLabel = bookingsText(bookings);
+  if (bookingsLabel) pills.push({ label: bookingsLabel, variant: 'bg' });
+
+  const toggleCart = (serviceId: string) => serviceCart.toggle(biz.id, serviceId);
+  // Guests get "Log in to book"; the cart is kept, so they continue from here after signing in.
+  const continueToBooking = () =>
+    requireAccount('book', () => router.push({ pathname: '/booking/new', params: { businessId: biz.id, services: cart.join(',') } }));
+
+  const writeReview = () => {
+    if (!signedIn) openLoginSheet();
+    else if (!reviewable.data?.length) setSheet('not-eligible');
+    else router.push({ pathname: '/business/[slug]/review', params: { slug } });
+  };
+
+  const switchTab = (next: Tab) => setTab(next);
+
+  const serviceMeta = (s: (typeof serviceList)[number], withCategory: boolean) => {
+    const duration = serviceDuration(s.duration_minutes);
+    if (isHomeVisit(s, biz) && solo) return [duration, HOME_VISIT_LABEL].filter(Boolean).join(' · ');
+    if (withCategory) return [s.category?.name, duration].filter(Boolean).join(' · ');
+    return [duration, bookingsText(s.booking_count)].filter(Boolean).join(' · ');
+  };
+
+  const serviceRows = (list: typeof serviceList, withCategory: boolean) => (
+    <Rows loading={services.isPending} error={services.isError} onRetry={() => void services.refetch()} empty="No services to book yet.">
+      {list.map((s) => (
+        <ServiceRow
+          key={s.id}
+          title={s.title}
+          photo={s.media[0]?.url}
+          meta={serviceMeta(s, withCategory)}
+          price={formatPrice(s.price_amount, { currency: s.currency })}
+          inCart={cart.includes(s.id)}
+          onToggleCart={() => toggleCart(s.id)}
+        />
+      ))}
+    </Rows>
+  );
+
+  const portfolioGrid = (limit?: number) => {
+    const shown = limit ? portfolio.slice(0, limit) : portfolio;
+    const tile = (width - L.sheetPadding * 2 - L.portfolioGap * (L.portfolioColumns - 1)) / L.portfolioColumns;
+    return (
+      <View style={styles.grid}>
+        {shown.map((p, i) => (
+          <Pressable key={p} onPress={() => setViewer({ photos: portfolio, index: i })} accessibilityRole="imagebutton" accessibilityLabel={`Work photo ${i + 1}`}>
+            <Image source={{ uri: api.media.url(p) ?? undefined }} style={[styles.tile, { width: tile, height: tile }]} contentFit="cover" />
+          </Pressable>
+        ))}
+      </View>
+    );
+  };
+
+  const tabContent = (): ReactNode => {
     switch (tab) {
       case 'Popular':
         return (
-          <View>
-            <SectionTitle title="Popular" subtitle="Most booked right now." />
-            <CardList loading={popular.isPending} empty="Nothing booked here yet.">
-              {(popular.data ?? []).map((l) => (
-                <ServiceCard
-                  key={l.id}
-                  title={l.title}
-                  photo={l.media[0]?.url}
-                  bookings={l.booking_count}
-                  price={l.price_amount}
-                  currency={l.currency}
-                  onPress={() => (l.type === 'service' ? toggleCart(l.id) : openListing(l))}
-                  inCart={cart.includes(l.id)}
-                  onToggleCart={l.type === 'service' ? () => toggleCart(l.id) : undefined}
-                />
-              ))}
-            </CardList>
-          </View>
+          <>
+            <View style={styles.headingRow}>
+              <V2Text variant="h4" color="dark" accessibilityRole="header">
+                Most booked
+              </V2Text>
+              <V2Text variant="body12Medium" color="muted">
+                All time
+              </V2Text>
+            </View>
+            <Rows loading={popular.isPending} error={popular.isError} onRetry={() => void popular.refetch()} empty="Nothing booked here yet.">
+              {(popular.data ?? []).map((l) => {
+                const service = l.type === 'service';
+                const trip = biz.provider_type === 'tour_company';
+                return (
+                  <ServiceRow
+                    key={l.id}
+                    title={l.title}
+                    photo={l.media[0]?.url}
+                    meta={[serviceDuration(l.duration_minutes), bookingsText(l.booking_count)].filter(Boolean).join(' · ')}
+                    price={formatPrice(l.price_amount, { currency: l.currency })}
+                    inCart={cart.includes(l.id)}
+                    onToggleCart={service ? () => toggleCart(l.id) : undefined}
+                    onPress={!service && trip ? () => router.push({ pathname: '/trip/[id]', params: { id: l.id } }) : undefined}
+                  />
+                );
+              })}
+            </Rows>
+          </>
         );
       case 'Services':
-        return (
-          <View>
-            {categories.length > 1 && (
-              <View style={styles.chips}>
-                <FilterChips chips={[{ value: 'all', label: 'All Services' }, ...categories]} value={serviceFilter} onChange={setServiceFilter} />
-              </View>
-            )}
-            <SectionTitle title={serviceHeading} subtitle="Most booked right now." />
-            <CardList loading={services.isPending} empty="No services to book yet.">
-              {shownServices.map((s) => (
-                <ServiceCard
-                  key={s.id}
-                  title={s.title}
-                  photo={s.media[0]?.url}
-                  bookings={s.booking_count}
-                  price={s.price_amount}
-                  currency={s.currency}
-                  onPress={() => toggleCart(s.id)}
-                  inCart={cart.includes(s.id)}
-                  onToggleCart={() => toggleCart(s.id)}
-                />
-              ))}
-            </CardList>
-          </View>
-        );
-      case 'Membership':
-        return (
-          <View style={styles.cards}>
-            {biz.plans.length === 0 ? (
-              <EmptyText text="No memberships yet." />
-            ) : (
-              biz.plans.map((plan, i) => (
-                <PlanCard
-                  key={plan.id}
-                  plan={plan}
-                  currency={plan.currency}
-                  photo={photos.length ? (photos[(i + 1) % photos.length] ?? null) : null}
-                  onPress={() => router.push({ pathname: '/membership/[id]', params: { id: plan.id } })}
-                />
-              ))
-            )}
-          </View>
-        );
-      case 'Reviews': {
-        const counts = stats.data?.counts;
-        const chips = [
-          { value: null, label: 'All Ratings' },
-          ...[5, 4, 3, 2, 1].filter((n) => (counts?.[n as 1] ?? 0) > 0).map((n) => ({ value: n, label: `${n} Star${n === 1 ? '' : 's'} (${counts?.[n as 1] ?? 0})` })),
-        ];
-        return (
-          <View>
-            <SectionTitle title="Reviews" subtitle="What other customers are saying" />
-            <View style={styles.chips}>
-              <FilterChips chips={chips} value={ratingFilter} onChange={setRatingFilter} />
-            </View>
-            <Pressable onPress={writeReview} style={({ pressed }) => [styles.writeCard, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel="Write a review. Tap to share your thoughts with other customers">
-              <Icon name="file-signature" size={32} color="black" />
-              <View style={styles.writeText}>
-                <Text variant="subText16" weight="bold" color="secondary">
-                  Write a review
-                </Text>
-                <Text variant="subText12" color="secondaryTint2" numberOfLines={1}>
-                  Tap to share your thoughts with other customers
-                </Text>
-              </View>
-            </Pressable>
-            <View style={styles.reviews}>
-              {reviews.isPending ? (
-                <View style={styles.cards}>
-                  <Skeleton width="100%" height={90} radius={10} />
+        if (solo) {
+          return (
+            <>
+              {serviceRows(serviceList, false)}
+              {portfolio.length ? (
+                <View style={styles.work}>
+                  <View style={styles.headingRow}>
+                    <V2Text variant="body16Bold" color="dark" accessibilityRole="header">
+                      Recent work
+                    </V2Text>
+                    <Pressable onPress={() => switchTab('Portfolio')} hitSlop={8} accessibilityRole="button" accessibilityLabel="See all work">
+                      <V2Text variant="body14Bold" color="muted">
+                        See all
+                      </V2Text>
+                    </Pressable>
+                  </View>
+                  {portfolioGrid(L.portfolioColumns)}
                 </View>
-              ) : (reviews.data ?? []).length === 0 ? (
-                <EmptyText text={ratingFilter ? 'No reviews with this rating.' : 'No reviews yet. Be the first after your visit.'} />
-              ) : (
-                (reviews.data ?? []).map((r) => <ReviewItem key={r.id} review={r} onOpenPhoto={(p, i) => setViewer({ photos: p, index: i })} />)
-              )}
-            </View>
-          </View>
+              ) : null}
+            </>
+          );
+        }
+        return (
+          <>
+            {categories.length > 1 ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.chips}>
+                <TagChip label={`All (${serviceList.length})`} selected={category === 'all'} onPress={() => setCategory('all')} accessibilityRole="tab" />
+                {categories.map((c) => (
+                  <TagChip key={c.value} label={c.label} selected={category === c.value} onPress={() => setCategory(c.value)} accessibilityRole="tab" />
+                ))}
+              </ScrollView>
+            ) : null}
+            {serviceRows(
+              serviceList.filter((s) => category === 'all' || s.category?.slug === category),
+              true,
+            )}
+          </>
+        );
+      case 'Portfolio':
+        return portfolio.length ? portfolioGrid() : <EmptyState title="No work photos yet" body={`${biz.name} hasn’t added photos of their work yet.`} />;
+      case 'Membership':
+        return biz.plans.length === 0 ? (
+          <EmptyState title="No memberships yet" body="This business doesn’t sell memberships on Moment yet." />
+        ) : (
+          biz.plans.map((plan, i) =>
+            i === 0 ? (
+              <FeaturedPlanCard
+                key={plan.id}
+                plan={plan}
+                popular={biz.plans.length > 1}
+                onPress={() => router.push({ pathname: '/membership/[id]', params: { id: plan.id } })}
+              />
+            ) : (
+              <PlanRow key={plan.id} plan={plan} onPress={() => router.push({ pathname: '/membership/[id]', params: { id: plan.id } })} />
+            ),
+          )
+        );
+      case 'Reviews':
+        return (
+          <>
+            {stats.data && stats.data.total > 0 ? <ReviewSummary rating={Number(biz.rating_avg)} total={stats.data.total} counts={stats.data.counts} /> : null}
+            <WriteReviewBanner onPress={writeReview} />
+            <Rows loading={reviews.isPending} error={reviews.isError} onRetry={() => void reviews.refetch()} empty="No reviews yet. Be the first after your visit.">
+              {(reviews.data ?? []).map((r) => (
+                <ReviewCard key={r.id} review={r} onOpenPhoto={(p, i) => setViewer({ photos: p, index: i })} />
+              ))}
+            </Rows>
+          </>
+        );
+      case 'About': {
+        const rows = hoursRows(biz.hours, biz.timezone);
+        const team = biz.staff.filter((s) => s.display_name).map((s) => ({ id: s.id, name: s.display_name.split(/\s+/)[0] ?? s.display_name, avatar: s.avatar_url }));
+        const languages = [...new Set(biz.staff.flatMap((s) => s.languages ?? []))];
+        const reach = serviceAreaText(biz, area);
+        const address = addressText(primary);
+        return (
+          <>
+            {biz.description ? (
+              <InfoCard title="About">
+                <InfoText>{biz.description}</InfoText>
+              </InfoCard>
+            ) : null}
+            {solo && biz.comes_to_you ? (
+              <InfoCard title="Home visits">
+                <InfoText>{reach ? `Comes to you ${reach.startsWith('within') ? reach : `in ${reach}`}.` : 'Comes to you at your home.'}</InfoText>
+              </InfoCard>
+            ) : null}
+            {rows.length ? <HoursCard rows={rows} /> : null}
+            {solo && languages.length ? (
+              <InfoCard title="Languages">
+                <InfoText>{languageNames(languages)}</InfoText>
+              </InfoCard>
+            ) : null}
+            {!solo && team.length ? (
+              <InfoCard title="Team">
+                <TeamRow people={team} />
+              </InfoCard>
+            ) : null}
+            {address ? (
+              <LocationCard
+                title={solo ? `Based in ${address}` : address}
+                subtitle={location.distanceKm !== null ? formatDistanceKm(location.distanceKm) : null}
+                onDirections={() => openInMaps(biz, location.point, address)}
+              />
+            ) : null}
+          </>
         );
       }
-      case 'About':
-        return <AboutSection description={biz.description} point={location.point} onOpenMap={() => openInMaps(biz, location.point)} />;
     }
   };
 
+  const bar =
+    inCart.length > 0
+      ? {
+          label: `${inCart.length} service${inCart.length === 1 ? '' : 's'} · ${allHome && solo ? HOME_VISIT_LABEL : (serviceDuration(cartMinutes) ?? '')}`.replace(/ · $/, ''),
+          value: formatPrice(cartTotal, { currency: biz.currency }),
+          action: { label: 'Continue', onPress: continueToBooking },
+        }
+      : tab === 'About' && serviceList.length > 0
+        ? {
+            label: 'Ready to book?',
+            value: `${serviceList.length} service${serviceList.length === 1 ? '' : 's'}`,
+            action: { label: 'Book now', onPress: () => switchTab('Services') },
+          }
+        : null;
+
   return (
     <View style={styles.screen}>
-      {/* Hero photos, fixed behind the panel */}
-      <View style={[styles.hero, { height: heroHeight }]}>
-        <Animated.View style={[styles.heroRow, { width: width * Math.max(photos.length, 1) }, heroStyle]}>
-          {photos.length ? (
-            photos.map((p, i) => <HeroCarousel.Photo key={`${i}-${p}`} uri={p} width={width} height={heroHeight} />)
-          ) : (
-            <View style={{ width, height: heroHeight, backgroundColor: colors.secondaryTint5 }} />
-          )}
-        </Animated.View>
-        <Animated.View style={[styles.dots, dotsStyle]} pointerEvents="none">
-          <HeroCarousel.Dots count={photos.length} pagerX={pagerX} width={width} />
-        </Animated.View>
-      </View>
-      <Animated.View style={[StyleSheet.absoluteFill, styles.dim, dimStyle]} pointerEvents="none" />
-
-      <Animated.ScrollView
+      <StatusBar style={pinned ? 'dark' : 'light'} />
+      <ScrollView
         ref={scrollRef}
-        style={[styles.scroll, { top: expandedTop }]}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        stickyHeaderIndices={[2]}
-        snapToOffsets={[0, pinAt]}
-        snapToEnd={false}
-        decelerationRate="fast"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: insets.bottom + (cart.length ? BIZ.cart.height + 40 : 40) }}
+        scrollEventThrottle={16}
+        onScroll={(e) => {
+          scrollY.current = e.nativeEvent.contentOffset.y;
+          const pin = tabsY.current > 0 && scrollY.current >= tabsY.current - topBar;
+          if (pin !== pinned) setPinned(pin);
+        }}
+        contentContainerStyle={{ paddingBottom: (bar ? v2Sizes.stickyBarSpace : 0) + insets.bottom + v2Space.screenBottom }}
       >
-        {/* 0: see-through area over the hero; swipes the photos */}
-        <ScrollView
-          ref={pagerRef}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          scrollEventThrottle={16}
-          onScroll={(e) => pagerX.set(e.nativeEvent.contentOffset.x)}
-          style={{ height: spacer }}
-          accessibilityLabel={`Photos of ${biz.name}`}
-        >
-          {(photos.length ? photos : ['']).map((p, i) => (
-            <View key={`${i}-${p}`} style={{ width, height: spacer }} />
-          ))}
-        </ScrollView>
-
-        {/* 1: panel top: handle, logo, name, address, meta */}
-        <View style={styles.panelTop}>
-          <Pressable onPress={expanded} hitSlop={12} style={styles.handle} accessibilityRole="button" accessibilityLabel="Show more">
-            <Icon name="handle-chevron" size={24} color="secondaryTint3" />
-          </Pressable>
-          <View style={styles.inset}>
-            <BusinessHeader business={biz} distanceKm={location.distanceKm} bookings={bookings} onAddress={() => openInMaps(biz, location.point)} />
-          </View>
-        </View>
-
-        {/* 2: pinned when expanded: handle (pointing down), tabs, divider */}
-        <View style={styles.tabsBlock} onLayout={(e) => setPinAt(e.nativeEvent.layout.y)}>
-          <Animated.View style={[styles.pinnedHandle, pinnedHandleStyle]}>
-            <Pressable onPress={collapse} hitSlop={12} accessibilityRole="button" accessibilityLabel="Show less">
-              <Icon name="handle-chevron" size={24} color="secondaryTint3" style={styles.down} />
-            </Pressable>
-          </Animated.View>
-          <TabPills value={tab} onChange={switchTab} />
-          <View style={styles.divider} />
-        </View>
-
-        {/* 3: tab content; tall enough that the panel can always expand */}
-        <View style={[styles.content, { minHeight: height }]}>{tabContent()}</View>
-      </Animated.ScrollView>
-
-      {/* Top buttons stay above everything */}
-      <View style={[styles.topButtons, { top: insets.top + BIZ.topButton.top }]} pointerEvents="box-none">
-        <TopButton icon="chevron-left" label="Back" onPress={() => router.back()} />
-        <View style={styles.topRight}>
-          <TopButton
-            icon="heart"
-            label={saved.isTargetSaved({ kind: 'business', id: biz.id }) ? 'Saved to your bucket list' : 'Save to bucket list'}
-            onPress={() => bucket.openForBusiness(biz.id)}
-            saved={saved.isTargetSaved({ kind: 'business', id: biz.id })}
+        <Hero photos={photos} width={width} height={L.heroHeight + insets.top} label={`Photos of ${biz.name}`} onOpen={(i) => setViewer({ photos, index: i })} />
+        <View style={styles.sheet}>
+          <IdentityCard
+            name={biz.name}
+            logo={biz.logo_url ?? biz.cover_url}
+            round={solo}
+            verified={biz.is_verified}
+            subtitle={subtitle}
+            rating={biz.rating_count > 0 ? ratingText(biz.rating_avg) : null}
+            pills={pills}
           />
-          <TopButton icon="share" label="Share" onPress={() => setSheet('share')} />
+          <View
+            onLayout={(e) => {
+              tabsY.current = e.nativeEvent.layout.y + L.heroHeight + insets.top - L.sheetOverlap;
+            }}
+          >
+            <FilterChips chips={tabs.map((t) => ({ value: t, label: t }))} value={tab} onChange={switchTab} accessibilityLabel="Sections" />
+          </View>
+          {tabContent()}
+        </View>
+      </ScrollView>
+
+      {pinned ? (
+        <View style={[styles.pinnedTabs, { paddingTop: topBar }]}>
+          <FilterChips chips={tabs.map((t) => ({ value: t, label: t }))} value={tab} onChange={switchTab} accessibilityLabel="Sections" />
+        </View>
+      ) : null}
+
+      <View style={[styles.topButtons, { top: insets.top + L.topButtonTop }]} pointerEvents="box-none">
+        <BackButton />
+        <View style={styles.topRight}>
+          <Pressable
+            onPress={() => bucket.openForBusiness(biz.id)}
+            accessibilityRole="button"
+            accessibilityLabel={savedHere ? 'Saved to your bucket list' : 'Save to bucket list'}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <HeartCircle saved={savedHere} size={v2Sizes.backButton} iconSize={L.topIcon} />
+          </Pressable>
+          <Pressable onPress={() => setSheet('share')} accessibilityRole="button" accessibilityLabel="Share" style={({ pressed }) => [styles.circle, pressed && styles.pressed]}>
+            <Icon name="v2-share" size={L.topIcon} v2Color="dark" />
+          </Pressable>
         </View>
       </View>
 
-      {cart.length > 0 && (
-        <CartBar
-          total={cartTotal}
-          count={cart.length}
-          currency={currency}
-          bottom={insets.bottom + BIZ.cart.bottomGap}
-          onClear={() => serviceCart.clear(biz.id)}
-          onContinue={continueToBooking}
-        />
-      )}
+      {bar ? <StickyActionBar label={bar.label} value={bar.value} action={bar.action} /> : null}
 
       <ShareSheet visible={sheet === 'share'} onClose={() => setSheet(null)} title={`${biz.name} on Moment`} url={businessLink(biz.slug)} />
-
-      <BottomSheet visible={sheet === 'not-eligible'} onRequestClose={() => setSheet(null)} accessibilityLabel="You can review after your visit" backgroundColor={colors.backgroundMuted}>
-        <View style={[styles.notEligible, { paddingBottom: insets.bottom + 18 }]}>
-          <Text variant="h4" color="secondary" align="center">
-            You can review after your visit
-          </Text>
-          <Text variant="body15" weight="medium" color="secondaryTint2" align="center" style={styles.notEligibleBody}>
-            Reviews come from customers who booked {biz.name} through Moment, so everyone can trust them.
-          </Text>
-          <Button label="Got it" onPress={() => setSheet(null)} style={styles.notEligibleButton} />
-        </View>
+      <BottomSheet
+        visible={sheet === 'not-eligible'}
+        onRequestClose={() => setSheet(null)}
+        title="You can review after your visit"
+        subtitle={`Reviews come from customers who booked ${biz.name} through Moment, so everyone can trust them.`}
+        footer={<Button label="Got it" onPress={() => setSheet(null)} />}
+      >
+        <View />
       </BottomSheet>
-
       <PhotoViewer photos={viewer?.photos ?? null} index={viewer?.index ?? 0} onClose={() => setViewer(null)} />
     </View>
   );
 }
 
-/** Saved: lime circle, dark heart (v2 saved heart, Bucket List items 1999:3345). */
-function TopButton({ icon, label, onPress, saved = false }: { icon: 'chevron-left' | 'heart' | 'share'; label: string; onPress: () => void; saved?: boolean }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [styles.topButton, saved && styles.topButtonSaved, pressed && styles.pressed]}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-    >
-      <Icon name={icon} size={24} color="black" />
-    </Pressable>
-  );
+/** A list with loading, error and empty states. */
+function Rows({ loading, error, onRetry, empty, children }: { loading: boolean; error: boolean; onRetry: () => void; empty: string; children: ReactNode[] }) {
+  if (loading) {
+    return (
+      <>
+        <Skeleton width="100%" height={L.rowPhoto + L.rowPadding * 2} radius={L.rowRadius} />
+        <Skeleton width="100%" height={L.rowPhoto + L.rowPadding * 2} radius={L.rowRadius} />
+      </>
+    );
+  }
+  if (error) return <EmptyState title="Couldn’t load this" body="Check your connection and try again." action={{ label: 'Try again', onPress: onRetry }} />;
+  if (children.length === 0) {
+    return (
+      <V2Text variant="body14Medium" color="muted" align="center" style={styles.empty}>
+        {empty}
+      </V2Text>
+    );
+  }
+  return <>{children}</>;
 }
 
-function SectionTitle({ title, subtitle }: { title: string; subtitle: string }) {
+function LoadingPage({ heroHeight }: { heroHeight: number }) {
   return (
-    <View style={styles.sectionTitle}>
-      <Text variant="h4" color="secondary" accessibilityRole="header">
-        {title}
-      </Text>
-      <Text variant="subText12" color="secondaryTint2">
-        {subtitle}
-      </Text>
+    <View style={styles.screen}>
+      <StatusBar style="light" />
+      <Skeleton width="100%" height={heroHeight} radius={0} />
+      <View style={styles.sheet}>
+        <Skeleton width="100%" height={L.logo + L.identityPadding * 2 + 40} radius={v2Radii.card} />
+        <Skeleton width="70%" height={40} radius={L.chipRadius} />
+        <Skeleton width="100%" height={L.rowPhoto + L.rowPadding * 2} radius={L.rowRadius} />
+        <Skeleton width="100%" height={L.rowPhoto + L.rowPadding * 2} radius={L.rowRadius} />
+      </View>
     </View>
   );
 }
 
-function CardList({ loading, empty, children }: { loading: boolean; empty: string; children: React.ReactNode[] }) {
-  if (loading) {
-    return (
-      <View style={styles.cards}>
-        <Skeleton width="100%" height={BIZ.card.height} radius={BIZ.card.radius} />
-        <Skeleton width="100%" height={BIZ.card.height} radius={BIZ.card.radius} />
-      </View>
-    );
-  }
-  if (children.length === 0) return <EmptyText text={empty} />;
-  return <View style={styles.cards}>{children}</View>;
-}
-
-function EmptyText({ text }: { text: string }) {
-  return (
-    <Text variant="body14" color="secondaryTint2" align="center" style={styles.empty}>
-      {text}
-    </Text>
-  );
-}
-
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.backgroundMuted,
+  screen: { flex: 1, backgroundColor: v2Colors.bg },
+  errorPage: { paddingHorizontal: v2Space.screenX, gap: v2Space.titleBottom },
+  errorCard: { marginTop: v2Space.titleTop },
+  sheet: {
+    marginTop: -L.sheetOverlap,
+    padding: L.sheetPadding,
+    gap: L.sheetGap,
+    borderTopLeftRadius: v2Radii.sheet,
+    borderTopRightRadius: v2Radii.sheet,
+    backgroundColor: v2Colors.bg,
   },
-  center: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-    paddingHorizontal: 40,
-  },
-  errorButtons: {
-    flexDirection: 'row',
-    gap: 12,
-  },
-  loadingPanel: {
-    marginTop: -46,
-    borderTopLeftRadius: BIZ.panelRadius,
-    borderTopRightRadius: BIZ.panelRadius,
-    backgroundColor: colors.backgroundMuted,
-    padding: BIZ.inset,
-    gap: 14,
-  },
-  hero: {
+  headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: v2Space.rowGap },
+  bleed: { flexGrow: 0, marginHorizontal: -L.sheetPadding },
+  chips: { gap: L.chipGap, paddingHorizontal: L.sheetPadding },
+  work: { gap: v2Space.cardGap },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: L.portfolioGap },
+  tile: { borderRadius: L.portfolioRadius, backgroundColor: v2Colors.card },
+  empty: { paddingVertical: v2Space.emptyY },
+  pinnedTabs: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    overflow: 'hidden',
+    paddingHorizontal: L.sheetPadding,
+    paddingBottom: L.pinnedTabsBottom,
+    backgroundColor: v2Colors.bg,
   },
-  heroRow: {
-    flexDirection: 'row',
-  },
-  dots: {
-    position: 'absolute',
-    bottom: BIZ.dots.bottom,
-    alignSelf: 'center',
-  },
-  dim: {
-    backgroundColor: colors.scrim,
-  },
-  scroll: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  panelTop: {
-    backgroundColor: colors.backgroundMuted,
-    borderTopLeftRadius: BIZ.panelRadius,
-    borderTopRightRadius: BIZ.panelRadius,
-    paddingTop: 2,
-  },
-  handle: {
-    alignSelf: 'center',
-    marginTop: 2,
-  },
-  inset: {
-    paddingHorizontal: BIZ.inset,
-  },
-  tabsBlock: {
-    backgroundColor: colors.backgroundMuted,
-    borderTopLeftRadius: BIZ.panelRadius,
-    borderTopRightRadius: BIZ.panelRadius,
-  },
-  pinnedHandle: {
-    height: BIZ.pinnedTabsTop,
+  topButtons: { position: 'absolute', left: v2Space.screenX, right: v2Space.screenX, flexDirection: 'row', justifyContent: 'space-between' },
+  topRight: { flexDirection: 'row', gap: L.topButtonGap },
+  circle: {
+    width: v2Sizes.backButton,
+    height: v2Sizes.backButton,
+    borderRadius: v2Radii.round,
+    backgroundColor: v2Colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  down: {
-    transform: [{ rotate: '180deg' }],
-  },
-  divider: {
-    marginTop: BIZ.tabs.dividerGap,
-    marginHorizontal: BIZ.inset,
-    height: 1,
-    backgroundColor: colors.chipBorder,
-  },
-  content: {
-    backgroundColor: colors.backgroundMuted,
-    paddingTop: BIZ.tabs.contentGap,
-  },
-  sectionTitle: {
-    paddingHorizontal: BIZ.inset,
-    gap: 4,
-    marginBottom: 20,
-  },
-  chips: {
-    marginBottom: 18,
-  },
-  cards: {
-    paddingHorizontal: BIZ.inset,
-    gap: BIZ.card.gap,
-  },
-  empty: {
-    paddingVertical: 30,
-    paddingHorizontal: 40,
-  },
-  writeCard: {
-    marginHorizontal: BIZ.inset,
-    height: 60,
-    borderRadius: 15,
-    backgroundColor: colors.white,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 16,
-    gap: 17,
-  },
-  writeText: {
-    flex: 1,
-    paddingRight: 12,
-  },
-  reviews: {
-    marginTop: 16,
-  },
-  topButtons: {
-    position: 'absolute',
-    left: BIZ.inset,
-    right: BIZ.inset,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  topRight: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  topButton: {
-    width: BIZ.topButton.size,
-    height: BIZ.topButton.size,
-    borderRadius: BIZ.topButton.radius,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  topButtonSaved: { backgroundColor: v2Colors.lime },
-  pressed: {
-    opacity: 0.8,
-  },
-  notEligible: {
-    paddingTop: 28,
-    paddingHorizontal: BIZ.inset,
-  },
-  notEligibleBody: {
-    marginTop: 10,
-  },
-  notEligibleButton: {
-    marginTop: 28,
-  },
+  pressed: { opacity: v2Opacity.pressed },
 });

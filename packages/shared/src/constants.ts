@@ -57,6 +57,16 @@ export const PAYMENT_METHODS = [
   { key: 'jazzcash', label: 'JazzCash' },
   { key: 'easypaisa', label: 'Easypaisa' },
 ] as const;
+/** Quick tags on Write a review (stored in `reviews.tags`). */
+export const REVIEW_TAGS = [
+  { key: 'on_time', label: 'On time' },
+  { key: 'friendly', label: 'Friendly' },
+  { key: 'clean', label: 'Clean' },
+  { key: 'good_value', label: 'Good value' },
+] as const;
+export const REVIEW_TAG_KEYS = ['on_time', 'friendly', 'clean', 'good_value'] as const;
+export type ReviewTagKey = (typeof REVIEW_TAG_KEYS)[number];
+
 export type PaymentMethodKey = (typeof PAYMENT_METHODS)[number]['key'];
 
 /**

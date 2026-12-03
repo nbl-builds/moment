@@ -111,7 +111,9 @@ describe('profile', () => {
 
 describe('reviews', () => {
   it('requires a 1-5 star rating', () => {
-    expect(reviewSchema.parse({ bookingId: ID, rating: 5 })).toEqual({ bookingId: ID, rating: 5, body: undefined, photos: [] });
+    expect(reviewSchema.parse({ bookingId: ID, rating: 5 })).toEqual({ bookingId: ID, rating: 5, body: undefined, photos: [], tags: [] });
+    expect(reviewSchema.parse({ bookingId: ID, rating: 4, tags: ['on_time', 'clean'] }).tags).toEqual(['on_time', 'clean']);
+    expect(reviewSchema.safeParse({ bookingId: ID, rating: 4, tags: ['rude'] }).success).toBe(false);
     expect(reviewSchema.safeParse({ bookingId: ID, rating: 0 }).error?.issues[0]?.message).toBe('Pick a rating');
     expect(reviewSchema.safeParse({ bookingId: ID, rating: 4.5 }).success).toBe(false);
     expect(reviewSchema.safeParse({ bookingId: ID, rating: 4, photos: ['ftp://x'] }).success).toBe(false);

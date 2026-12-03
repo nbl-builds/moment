@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
 
-/** Open a business page (optionally on its Services tab). */
+/**
+ * Open a provider's page (optionally on its Services tab). The page shows
+ * Business details for shops and tour companies and the Solo pro profile for
+ * solo pros (by `provider_type`), so callers need not know which.
+ */
 export const openBusiness = (slug: string, tab?: 'services') =>
   router.push({ pathname: '/business/[slug]', params: tab ? { slug, tab } : { slug } });
 
-/**
- * Top Hosts and host rows: v2 removed the Host Profile (hosts become solo
- * pros, whose profile comes with the Solo pro phase), so a host opens the
- * business they work for.
- */
+/** Old host rows: a host (staff member) opens the page of the business they work for. */
 export function openHost(host: { business: { slug: string } }) {
   openBusiness(host.business.slug);
 }

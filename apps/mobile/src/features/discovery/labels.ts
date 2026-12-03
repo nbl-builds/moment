@@ -30,10 +30,19 @@ export function shortName(name: string, type: ProviderType): string {
   return first && last ? `${first} ${last.charAt(0)}.` : name;
 }
 
-/** "Salon · F-7 Markaz" for a shop, "Makeup artist · F-10" for a solo pro. */
-export function providerSubtitle(p: { provider_type: ProviderType; tagline: string | null; category_name: string | null; area: string | null }): string {
-  const what = p.provider_type === 'solo_pro' ? (p.tagline ?? p.category_name) : (p.category_name ?? p.tagline);
-  return [what, p.area].filter(Boolean).join(' · ');
+/**
+ * "Salon · F-7 Markaz" for a shop; a solo pro: "Makeup artist · Home visits"
+ * when they come to you (1989:3576), else "Yoga coach · F-6".
+ */
+export function providerSubtitle(p: {
+  provider_type: ProviderType;
+  tagline: string | null;
+  category_name: string | null;
+  area: string | null;
+  comes_to_you?: boolean | null;
+}): string {
+  if (p.provider_type === 'solo_pro') return [p.tagline ?? p.category_name, p.comes_to_you ? 'Home visits' : p.area].filter(Boolean).join(' · ');
+  return [p.category_name ?? p.tagline, p.area].filter(Boolean).join(' · ');
 }
 
 /** "Rs 1,500" (rows) or "From Rs 2,500" (Popular cards, `from`). */
