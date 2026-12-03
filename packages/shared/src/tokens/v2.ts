@@ -35,8 +35,16 @@ export const v2Colors = {
   text: palette.black,
   /** Text on dark. White. */
   textOnDark: palette.white,
-  /** Placeholders and faint captions. Secondary / S Tint 3. */
+  /** Placeholders and faint captions, inactive outline icons. Secondary / S Tint 3. */
   subtle: palette.nearBlackTint3,
+  /** Inactive icons and labels on dark (Nav/Group Bar). Secondary / S Tint 4. */
+  subtleOnDark: palette.nearBlackTint4,
+  /** Square checkbox border. */
+  checkBorder: palette.v2CheckBorder,
+  /** Error border (OTP cells, fields). */
+  errorBorder: palette.v2ErrorBorder,
+  /** Disabled stepper button border. */
+  disabledBorder: palette.v2DisabledBorder,
 } as const;
 
 export type V2ColorToken = keyof typeof v2Colors;
@@ -70,6 +78,8 @@ export const v2TextStyles = {
   body12Medium: style('body12', fontWeight.medium),
   body12SemiBold: style('body12', fontWeight.semibold),
   body12Bold: style('body12', fontWeight.bold),
+  /** "+N" bubble on avatar stacks (Groups 1969:3912). */
+  body10Bold: style('body10', fontWeight.bold),
 } as const;
 
 export type V2TextStyleToken = keyof typeof v2TextStyles;
@@ -107,6 +117,25 @@ export const v2Radii = {
   cardLg: 24,
   /** Bottom sheets. */
   sheet: 28,
+  /** Text fields and OTP cells. */
+  field: 16,
+  /** Option rows in sheets (radio rows, stepper rows) and filter chips. */
+  row: 18,
+  /** Photo cards (Home Group Trips, group hero). */
+  photo: 24,
+  /** Toggle track and nav active pill. */
+  toggle: 16,
+  navPill: 16,
+  /** Grab handle. */
+  handle: 3,
+  /** Continuous progress bar (8 tall) and stepped progress (6 tall). */
+  progress: 4,
+  progressStep: 3,
+  /** Square checkboxes: small 22, default 24 and checklist 26. */
+  checkboxSm: 7,
+  checkbox: 8,
+  /** Error banner under OTP cells. */
+  errorBanner: 14,
   /** Fully round (circles, pill buttons). */
   round: 999,
 } as const;
@@ -152,6 +181,48 @@ export const v2Space = {
   buttonX: 16,
   buttonSmX: 20,
   buttonSmY: 12,
+  /** Field label to field. */
+  fieldLabel: 8,
+  fieldX: 16,
+  fieldIconGap: 10,
+  /** Field to helper / error text, strength meter. */
+  fieldMessage: 8,
+  strengthGap: 6,
+  otpGap: 10,
+  /** OTP cells to the error banner. */
+  otpBanner: 20,
+  errorBannerX: 14,
+  errorBannerY: 12,
+  /** Toggle knob inset; toggle rows have 8pt vertical padding (2015:2876). */
+  toggleInset: 3,
+  toggleRowY: 8,
+  /** Option rows (radio, stepper, language). */
+  optionX: 14,
+  optionY: 12,
+  checkGap: 10,
+  /** Segmented control padding and gap. */
+  segment: 4,
+  progressStepGap: 6,
+  progressCaption: 8,
+  /** Bottom sheet. */
+  sheetTop: 12,
+  sheetX: 20,
+  sheetBottom: 34,
+  sheetGap: 16,
+  /** Sticky action bar. */
+  barX: 18,
+  barY: 12,
+  stepperGap: 14,
+  /** Photo card text and pill inset. */
+  photoInset: 14,
+  photoTextGap: 4,
+  /** Nav bars: tabs start 8 below the bar's top edge; labels sit 42 below the tab top. */
+  navTop: 8,
+  navPillTop: 4,
+  navIconTop: 8,
+  navLabelTop: 42,
+  avatarPlusGap: 8,
+  plusX: 6,
 } as const;
 
 /** v2 fixed sizes. */
@@ -164,6 +235,46 @@ export const v2Sizes = {
   rowTileWidth: 44,
   rowTileHeight: 32,
   segmented: 52,
+  field: 56,
+  fieldIcon: 20,
+  strength: 4,
+  otpCell: 64,
+  toggleWidth: 52,
+  toggleHeight: 32,
+  toggleKnob: 26,
+  checkboxSm: 22,
+  checkbox: 24,
+  checkboxLg: 26,
+  radioSm: 22,
+  radio: 24,
+  /** Selected radio dot: 10 in a 24 radio (scaled for 22). */
+  radioDot: 10,
+  progress: 8,
+  progressStep: 6,
+  handleWidth: 44,
+  handleHeight: 5,
+  stepperButton: 40,
+  /** Height of the fade above a sticky action bar. */
+  fade: 140,
+  navTab: 64,
+  navPillWidth: 56,
+  groupNavPillWidth: 52,
+  navPillHeight: 32,
+  navMenuIcon: 28,
+  /** Avatars: hero 28, rows 22, sheet rows 30. */
+  avatar: 28,
+  avatarSm: 22,
+  avatarLg: 30,
+  avatarBorder: 2,
+  /** Hairline dividers (nav bar top edge). */
+  divider: 1,
+  /** Field, OTP cell, checkbox and radio borders. */
+  border: 1.5,
+  avatarOverlapSm: 7,
+  avatarOverlap: 8,
+  avatarOverlapLg: 9,
+  /** Bottom space a scrolling screen leaves so its last card clears a sticky action bar. */
+  stickyBarSpace: 96,
 } as const;
 
 /** v2 shadow for floating cards (onboarding / success "floating cards": 0 12 16, 10%). */
@@ -175,4 +286,12 @@ export const v2Shadows = {
 export const v2Opacity = {
   pressed: 0.85,
   disabled: 0.4,
+  /** Sheet overlay: dark at 50%. */
+  overlay: 0.5,
+} as const;
+
+/** Photo card scrim: dark from 0% to 10% (at 35% height) to 92% at the bottom (Home Group Trips 1988:3775). */
+export const v2Scrim = {
+  colors: [0, 0.1, 0.92] as const,
+  locations: [0, 0.35, 1] as const,
 } as const;
