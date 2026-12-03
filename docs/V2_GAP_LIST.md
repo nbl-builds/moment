@@ -41,7 +41,7 @@ Biggest pieces of work: Groups v2 (tabs inside a group, suggestions and votes, p
 | 0 Audit | **Done** 2026-12-03 | this file |
 | 1 Foundations: tokens | **Done** 2026-12-03 | `packages/shared/src/tokens/v2.ts` |
 | 1 Foundations: shared components | **Done** 2026-12-03 (3 batches, all on `staging`) | `apps/mobile/src/components/v2` |
-| 2 Navigation shell | **In review** on `feat/mobile-v2-nav` | `app/(tabs)/_layout.tsx` (v2 `BottomBar`; Menu shows Profile), `features/auth/login-to-book-sheet.tsx` + `guest-gate.ts`. Removed: Explore (`/map`, store, tab), Experience details, `booking/dates`, Host Profile, Group Match, group likes ("Add to Groups", Liked by group, likes visibility), Moment Groups intro |
+| 2 Navigation shell | **Done** 2026-12-03 (on `staging`) | `app/(tabs)/_layout.tsx` (v2 `BottomBar`; Menu shows Profile), `features/auth/login-to-book-sheet.tsx` + `guest-gate.ts`. Removed: Explore (`/map`, store, tab), Experience details, `booking/dates`, Host Profile, Group Match, group likes ("Add to Groups", Liked by group, likes visibility), Moment Groups intro |
 
 Phase 2 notes:
 - Experience and host cards (Home, See all, Search results, bucket lists, group recommendations) now open their business page; Top Hosts becomes Top pros in the Home phase. Old `/listing/<id>` links open the business
