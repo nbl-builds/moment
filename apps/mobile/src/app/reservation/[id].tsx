@@ -342,12 +342,10 @@ function Reservation({ booking: b, refreshing, onRefresh }: { booking: BookingDe
             visible={sheet === 'time'}
             serviceIds={[b.listing.id]}
             date={pickedDate}
-            price={b.subtotal_amount}
+            minutes={Math.round((new Date(b.ends_at).getTime() - new Date(b.starts_at).getTime()) / 60_000)}
             staff={staff}
-            fallbackName={b.business.name}
             value={null}
             onSave={(v) => void saveReschedule(v)}
-            onBack={() => setSheet('date')}
             onClose={() => setSheet(null)}
           />
         </>

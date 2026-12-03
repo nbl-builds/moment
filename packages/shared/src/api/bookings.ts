@@ -77,6 +77,8 @@ export function createBookingsApi(db: MomentSupabaseClient) {
           p_notes: form.notes,
           p_idempotency_key: form.idempotencyKey,
           p_contact_phone: form.contactPhone,
+          p_visit_area: form.visit?.area,
+          p_visit_address: form.visit?.address,
         }),
       ),
 

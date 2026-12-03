@@ -54,7 +54,7 @@ export default function MembershipDetailsScreen() {
   const join = () =>
     p &&
     requireAccount('book', () =>
-      router.push({ pathname: '/booking/new', params: { businessId: p.business_id ?? '', planId: p.id, method: chosen?.method ?? 'card' } }),
+      router.push({ pathname: '/booking/new', params: { businessId: p.business_id ?? '', planId: p.id, method: chosen?.method ?? 'card', methodId: chosen?.key ?? '' } }),
     );
 
   const per = p ? (p.interval === 'one_time' ? 'one time' : `${planPer(p.interval)} · cancel anytime`) : '';

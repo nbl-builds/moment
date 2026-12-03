@@ -5,22 +5,28 @@ import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui';
 import { bookingDraft } from '@/features/booking/draft';
-import { planPeriodLabel } from '@/features/business/labels';
+import { isHomeVisit, planPeriodLabel } from '@/features/business/labels';
 import { ComingNext } from '@/features/placeholders/coming-next';
 import { api } from '@/lib/api';
 
 /**
  * Booking entry from a business page: `services` (comma-separated ids from
- * the cart, "Continue" on 48:7876) or `planId` (Membership details "Join"). Starts
- * the checkout and opens Confirm Reservation in its place.
+ * the cart) or `planId` (Membership details "Join"). Starts the checkout and
+ * opens Confirm booking in its place.
  */
 export default function BookingEntry() {
-  /** `method`: the payment method picked on Membership details (card, jazzcash, easypaisa). */
-  const { businessId, services, planId, method } = useLocalSearchParams<{ businessId: string; services?: string; planId?: string; method?: string }>();
+  /** `method` / `methodId`: the payment method picked on Membership details (kind, and the saved method's id). */
+  const { businessId, services, planId, method, methodId } = useLocalSearchParams<{
+    businessId: string;
+    services?: string;
+    planId?: string;
+    method?: string;
+    methodId?: string;
+  }>();
   const ids = (services ?? '').split(',').filter(Boolean);
 
   const start = useQuery({
-    queryKey: ['booking', 'entry', businessId, services ?? '', planId ?? '', method ?? ''],
+    queryKey: ['booking', 'entry', businessId, services ?? '', planId ?? '', method ?? '', methodId ?? ''],
     queryFn: async () => {
       if (planId) {
         const plan = await api.catalog.getMembershipPlan(planId);
@@ -32,7 +38,7 @@ export default function BookingEntry() {
           price: plan.price_amount,
           period: planPeriodLabel(plan.interval),
         });
-        if (method) bookingDraft.update({ paymentMethod: method });
+        if (method) bookingDraft.update({ paymentMethod: method, paymentMethodId: methodId && methodId !== method ? methodId : null });
         return true;
       }
       const all = await api.catalog.listBusinessServices(businessId);
@@ -41,7 +47,13 @@ export default function BookingEntry() {
       bookingDraft.start({
         kind: 'services',
         businessId,
-        services: picked.map((s) => ({ listingId: s.id, title: s.title, price: s.price_amount, durationMinutes: s.duration_minutes })),
+        services: picked.map((s) => ({
+          listingId: s.id,
+          title: s.title,
+          price: s.price_amount,
+          durationMinutes: s.duration_minutes,
+          homeVisit: isHomeVisit(s, s.business),
+        })),
         visit: null,
       });
       return true;

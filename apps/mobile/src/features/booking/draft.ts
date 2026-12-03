@@ -16,6 +16,14 @@ export interface DraftService {
   title: string;
   price: number;
   durationMinutes: number;
+  /** The pro comes to the customer (`listings.comes_to_you`, else the provider's). */
+  homeVisit?: boolean;
+}
+
+/** Where the pro should come for home visits (`bookings.visit_area` / `visit_address`). */
+export interface DraftAddress {
+  area: string;
+  address: string;
 }
 
 /** The picked visit for a services cart: one free time per service, back to back. */
@@ -49,7 +57,12 @@ export interface BookingDraft {
   guests: DraftGuests;
   notes: string;
   couponCode: string | null;
+  /** card, jazzcash, easypaisa or wallet (Moment wallet). */
   paymentMethod: string;
+  /** A saved method (`payment_methods.id`), when one was picked. */
+  paymentMethodId: string | null;
+  /** Home visits only. */
+  address: DraftAddress | null;
   /** Same key on every retry of this checkout, so nothing is booked twice. */
   idempotencyKey: string;
 }
@@ -69,6 +82,8 @@ export const bookingDraft = {
       notes: '',
       couponCode: null,
       paymentMethod: 'card',
+      paymentMethodId: null,
+      address: null,
       idempotencyKey: newKey(),
     };
     emit();
@@ -76,7 +91,7 @@ export const bookingDraft = {
   update(patch: Partial<BookingDraft>) {
     if (!draft) return;
     // Anything that changes what is booked gets a fresh key.
-    const changesBooking = 'item' in patch || 'guests' in patch || 'couponCode' in patch;
+    const changesBooking = 'item' in patch || 'guests' in patch || 'couponCode' in patch || 'address' in patch;
     draft = { ...draft, ...patch, ...(changesBooking ? { idempotencyKey: newKey() } : null) };
     emit();
   },
@@ -98,10 +113,13 @@ export function useBookingDraft() {
 
 export const guestCount = (g: DraftGuests) => g.adults + g.children;
 
-/** "3 Adults, 1 Child, 1 Infant" */
+/** "3 adults, 1 child" (Confirm booking 1993:3641). */
 export function guestsLabel(g: DraftGuests) {
   const part = (n: number, one: string, many: string) => (n > 0 ? `${n} ${n === 1 ? one : many}` : null);
-  return [part(g.adults, 'Adult', 'Adults'), part(g.children, 'Child', 'Children'), part(g.infants, 'Infant', 'Infants'), part(g.pets, 'Pet', 'Pets')]
+  return [part(g.adults, 'adult', 'adults'), part(g.children, 'child', 'children'), part(g.infants, 'infant', 'infants'), part(g.pets, 'pet', 'pets')]
     .filter(Boolean)
     .join(', ');
 }
+
+/** True when any service in the checkout is a home visit. */
+export const needsAddress = (item: DraftItem) => item.kind === 'services' && item.services.some((s) => s.homeVisit);

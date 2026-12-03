@@ -717,3 +717,55 @@ export const v2Listing = {
   photoTileGap: 10,
   photoRemove: 22,
 } as const;
+
+/**
+ * Booking flow (App Design 2 "Booking flow" 1993:3433): Confirm booking
+ * 1993:3570, its sheets (1994:3437 to 1994:4358) and Booking confirmed 1994:4521.
+ */
+export const v2Booking = {
+  /** Dark business card: 12 padding, 56pt logo (radius 16). */
+  bizPadding: 12,
+  bizLogo: 56,
+  bizLogoRadius: 16,
+  /** "Edit" / "Change" / "Add" chip in a card header: grey, Bold 12, 12 / 6, radius 12. */
+  editX: 12,
+  editY: 6,
+  editRadius: 12,
+  /** Date / Start / Ends boxes: grey, 12 / 10, radius 14, 10 apart. */
+  boxX: 12,
+  boxY: 10,
+  boxGap: 10,
+  /** Coupon applied banner: limeSoft, 16 / 14, radius 20. */
+  couponX: 16,
+  couponY: 14,
+  /** Pick a time: rows of four 48pt times (radius 14), 8 apart. */
+  timesPerRow: 4,
+  time: 48,
+  timeGap: 8,
+  /** Pick a day legend: 10pt dots, 6 to the label, 14 between items. */
+  legendDot: 10,
+  legendDotGap: 6,
+  legendGap: 14,
+  /** Notes: 140 tall grey box, radius 18, 16 padding, 1.5 dark border; 300 characters (Figma "52 / 300"). */
+  notesHeight: 140,
+  notesMax: 300,
+  /** Coupon field: 56 tall, radius 16, 16 left and 6 right padding; Apply 16 / 12, radius 12. */
+  couponFieldLeft: 16,
+  couponFieldRight: 6,
+  applyX: 16,
+  applyY: 12,
+  applyRadius: 12,
+  /** "Available for you" coupons: dashed lime border, radius 18, 14 / 12; "Use" 12 / 8, radius 12. */
+  useX: 12,
+  useY: 8,
+  /** "+ Add a card": dashed grey border, 14 padding. */
+  addCardPadding: 14,
+  /** Booking confirmed: content 110 from the top (66 below a 44pt status bar), 96pt lime check, ticket 18 padding with a 48pt logo (radius 14). */
+  doneTop: 66,
+  doneCheck: 96,
+  ticketPadding: 18,
+  ticketLogo: 48,
+  ticketLogoRadius: 14,
+  /** Buttons at the bottom: 10 apart. */
+  doneButtonGap: 10,
+} as const;
