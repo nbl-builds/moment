@@ -1,91 +1,59 @@
-import { ApiError, colors, OTP_LENGTH } from '@moment/shared';
+import { ApiError, formatPkPhone, OTP_LENGTH, v2Auth } from '@moment/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Icon, OtpInput, Text } from '@/components/ui';
-import { useLoginSheet } from '@/features/auth/login-sheet-provider';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Button, OtpBoxes, V2Text } from '@/components/v2';
+import { AuthScreen, InlineLink } from '@/features/auth/auth-parts';
 import { sendCode, verifyCode, type OtpTarget } from '@/features/auth/otp';
 import { resetTo, routeAfterSignIn } from '@/features/auth/sign-in-flow';
-import { api } from '@/lib/api';
 import { useCountdown } from '@/hooks/use-countdown';
+import { api } from '@/lib/api';
+import { PHONE_AUTH_ENABLED } from '@/lib/flags';
 
-// Figma: "Sign In OTP" — empty (7:1034), code entered (9:603), wrong code (9:728).
-// Vertical positions are measured in the 428 x 926 frame below the 44pt status bar.
-const GAP = {
-  top: 26, // status bar -> padlock badge
-  badgeToTitle: 20,
-  titleToSent: 2,
-  sentToCells: 29.5,
-  cellsToError: 10,
-  /** Cells -> "Didn't get a code?" whether or not the error line shows. */
-  cellsToResend: 60,
-  continueAboveKeyboard: 25,
-  continueAboveSafeArea: 16,
-} as const;
-const INSET = 20;
-const BADGE = { padding: 30, radius: 30, icon: 48 } as const;
-const DOT = 4;
 const RESEND_COOLDOWN_S = 60;
+const WRONG_CODE = 'That code doesn’t match. Check it and try again.';
 
-const WRONG_CODE = 'Wrong verification code';
+const messageOf = (e: unknown) => (e instanceof Error && e.message ? e.message : 'Something went wrong. Please try again.');
 
+/**
+ * Enter the code (App Design 2: phone 2008:3135, filled 2008:3185, wrong
+ * 2008:3238, email 2008:3293). Signing in with a code is behind the phone
+ * sign-in flag. `mode=phone-change` confirms a new number for the signed-in
+ * user (Confirm Reservation > Phone number > Add), then goes back.
+ */
 export default function VerifyCodeScreen() {
-  /**
-   * `next=create-password`: a new email sign-up continues to Create password.
-   * `mode=phone-change`: confirms a new number for the signed-in user (Confirm
-   * Reservation > Phone number > Add), then goes back.
-   */
-  const { phone, email, next, mode } = useLocalSearchParams<{ phone?: string; email?: string; next?: string; mode?: string }>();
+  const { phone, email, mode } = useLocalSearchParams<{ phone?: string; email?: string; mode?: string }>();
   const phoneChange = mode === 'phone-change' && Boolean(phone);
   const queryClient = useQueryClient();
   const target: OtpTarget = email ? { email } : { phone: phone ?? '' };
-  const sentTo = email ?? phone ?? '';
-  const insets = useSafeAreaInsets();
-  const { openLoginSheet } = useLoginSheet();
+  const sentTo = email ?? (phone ? formatPkPhone(phone) : '');
 
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
-  const keyboardShown = useKeyboardVisible();
   const cooldown = useCountdown(RESEND_COOLDOWN_S);
-
   const complete = code.length === OTP_LENGTH;
 
-  const onChangeCode = (next: string) => {
-    setCode(next);
-    if (error) setError(null);
-  };
+  if (!PHONE_AUTH_ENABLED && !phoneChange) return <Redirect href="/sign-in-email" />;
 
-  const onContinue = async () => {
-    if (!complete || verifying) return;
+  const onContinue = async (value = code) => {
+    if (value.length !== OTP_LENGTH || verifying) return;
     setVerifying(true);
     try {
       if (phoneChange) {
-        await api.auth.verifyPhoneChange({ phone: phone ?? '', code });
+        await api.auth.verifyPhoneChange({ phone: phone ?? '', code: value });
         await queryClient.invalidateQueries({ queryKey: ['me'] });
         router.back();
         return;
       }
-      await verifyCode(target, code);
-      resetTo(
-        next === 'create-password' && email
-          ? { pathname: '/create-password', params: { email } }
-          : await routeAfterSignIn(),
-      );
+      await verifyCode(target, value);
+      resetTo(await routeAfterSignIn());
     } catch (e) {
       setError(e instanceof ApiError && e.code === 'invalid' ? WRONG_CODE : messageOf(e));
     } finally {
       setVerifying(false);
     }
-  };
-
-  const onEdit = () => {
-    router.back();
-    if (phoneChange) return;
-    // The email screen is underneath with the address still typed; the phone sheet reopens.
-    if (!email) openLoginSheet({ phone });
   };
 
   const onResend = async () => {
@@ -101,162 +69,46 @@ export default function VerifyCodeScreen() {
     }
   };
 
+  const seconds = cooldown.remaining;
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={[styles.content, { paddingTop: insets.top + GAP.top }]}>
-        <View style={styles.badge} accessible={false}>
-          <Icon name="padlock" size={BADGE.icon} />
-        </View>
-
-        <Text variant="h3" color="secondary" style={styles.title}>
-          Enter verification code
-        </Text>
-
+    <AuthScreen
+      title="Enter the code"
+      gap={v2Auth.codeGap}
+      subtitle={
         <View style={styles.sentRow}>
-          <Text variant="body15" weight="medium" color="secondaryTint2">
+          <V2Text variant="body14Medium" color="muted">
             Sent to {sentTo}
-          </Text>
-          <Pressable
-            onPress={onEdit}
-            style={styles.edit}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={email ? 'Edit email' : 'Edit phone number'}
-          >
-            <View style={styles.dot} />
-            <Text variant="body15" weight="bold" color="black">
+          </V2Text>
+          {/* Back to the login screen with the address still typed. */}
+          <Pressable onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel={email ? 'Edit email' : 'Edit phone number'}>
+            <V2Text variant="body14Bold" color="dark">
               Edit
-            </Text>
+            </V2Text>
           </Pressable>
         </View>
-
-        <View style={styles.cells}>
-          <OtpInput value={code} onChangeText={onChangeCode} error={Boolean(error)} />
-        </View>
-
-        <View style={styles.belowCells}>
-          {error && (
-            <Text
-              variant="body12"
-              color="error"
-              style={styles.error}
-              accessibilityRole="alert"
-              accessibilityLiveRegion="polite"
-            >
-              {error}
-            </Text>
-          )}
-        </View>
-
-        <Text variant="body16" weight="medium" color="secondaryTint2" align="center">
-          Didn’t get a code?{' '}
-          {cooldown.remaining > 0 ? (
-            <Text variant="body16" weight="bold" color="secondaryTint3">
-              Send again in {cooldown.remaining}s
-            </Text>
-          ) : (
-            <Text
-              variant="body16"
-              weight="bold"
-              color="secondary"
-              style={styles.link}
-              onPress={onResend}
-              accessibilityRole="button"
-            >
-              Send again
-            </Text>
-          )}
-        </Text>
-      </View>
-
-      {complete && (
-        <Button
-          label="Continue"
-          onPress={onContinue}
-          loading={verifying}
-          style={[
-            styles.continue,
-            {
-              marginBottom: keyboardShown ? GAP.continueAboveKeyboard : insets.bottom + GAP.continueAboveSafeArea,
-            },
-          ]}
-        />
-      )}
-    </KeyboardAvoidingView>
+      }
+      footer={<Button label="Continue" shape="pill" fullWidth loading={verifying} disabled={!complete} onPress={() => void onContinue()} />}
+    >
+      <OtpBoxes
+        value={code}
+        onChangeText={(next) => {
+          setCode(next);
+          if (error) setError(null);
+        }}
+        onFilled={(full) => void onContinue(full)}
+        error={error}
+      />
+      <InlineLink
+        text="Didn’t get it?"
+        link={seconds > 0 ? `Send again in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : 'Send again'}
+        disabled={seconds > 0}
+        align="left"
+        onPress={() => void onResend()}
+      />
+    </AuthScreen>
   );
 }
 
-function messageOf(e: unknown): string {
-  return e instanceof Error && e.message ? e.message : 'Something went wrong. Please try again.';
-}
-
-/** Whether the keyboard is up, to place Continue 25pt above it as in Figma. */
-function useKeyboardVisible(): boolean {
-  // Starts hidden: the show event arrives when the autofocused field brings the
-  // keyboard up, and never does with a hardware keyboard.
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    // iOS has "will" events (in step with the animation); Android only "did".
-    const [showEvent, hideEvent] =
-      Platform.OS === 'ios' ? (['keyboardWillShow', 'keyboardWillHide'] as const) : (['keyboardDidShow', 'keyboardDidHide'] as const);
-    const show = Keyboard.addListener(showEvent, () => setVisible(true));
-    const hide = Keyboard.addListener(hideEvent, () => setVisible(false));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-  return visible;
-}
-
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: INSET,
-  },
-  badge: {
-    alignSelf: 'flex-start',
-    padding: BADGE.padding,
-    borderRadius: BADGE.radius,
-    backgroundColor: colors.primaryTint6,
-  },
-  title: {
-    marginTop: GAP.badgeToTitle,
-  },
-  sentRow: {
-    marginTop: GAP.titleToSent,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  edit: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  dot: {
-    width: DOT,
-    height: DOT,
-    borderRadius: DOT / 2,
-    backgroundColor: colors.black,
-  },
-  cells: {
-    marginTop: GAP.sentToCells,
-  },
-  belowCells: {
-    height: GAP.cellsToResend,
-  },
-  error: {
-    marginTop: GAP.cellsToError,
-  },
-  link: {
-    textDecorationLine: 'underline',
-  },
-  continue: {
-    marginHorizontal: INSET,
-  },
+  sentRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: v2Auth.inlineGap },
 });

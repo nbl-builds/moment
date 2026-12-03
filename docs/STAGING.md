@@ -27,7 +27,11 @@ No SMS provider yet, so only these test numbers work (fixed codes, no SMS is sen
 Email + password: every seeded account uses `password123`, e.g. `dev@moment.test`
 (the same dev user). Seed accounts are fictional (`*@moment.test`).
 
-Email codes (email sign-up, "Continue with email" for new users) don't work yet:
+Email sign up (v2, email + password) works without SMTP: email confirmation is
+off on staging (`mailer_autoconfirm`), so sign up returns a session straight away.
+Forgot password still sends a link through the built-in mailer.
+
+Email codes (only used behind the phone OTP flag and for email changes) don't work yet:
 the free plan with Supabase's built-in email can't use our code templates, so
 its emails contain a link instead of a 6-digit code. Fix: add a custom SMTP
 provider (Resend, Postmark, ...) in Supabase > Authentication > SMTP, then push

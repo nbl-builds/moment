@@ -1,48 +1,51 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ApiError, colors, completeSignUpSchema, MIN_SIGNUP_AGE, type CompleteSignUp } from '@moment/shared';
+import {
+  ApiError,
+  completeSignUpSchema,
+  completeSignUpWithPasswordSchema,
+  MIN_SIGNUP_AGE,
+  passwordStrength,
+  v2Space,
+  type CompleteSignUp,
+  type CompleteSignUpWithPassword,
+} from '@moment/shared';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { useLocalSearchParams } from 'expo-router';
-import { Controller, useForm, useWatch } from 'react-hook-form';
-import { Alert, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Controller, useForm, useWatch, type Resolver } from 'react-hook-form';
+import { Alert, Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import type { z } from 'zod';
 import { DatePickerSheet } from '@/components/date-picker-sheet';
-import { BackButton, Button, Icon, Input, Text } from '@/components/ui';
+import { Icon } from '@/components/ui/icon';
+import { Button, Checkbox, TextField, V2Text } from '@/components/v2';
+import { AuthScreen, LegalNote } from '@/features/auth/auth-parts';
+import { signUpWithEmail } from '@/features/auth/email-flow';
 import { resetTo, routeAfterProfile } from '@/features/auth/sign-in-flow';
 import { api } from '@/lib/api';
 
-// Figma: "Sign Up Finishing" (7:949). Measured in the 428 x 926 frame below the 44pt status bar.
-const GAP = {
-  top: 16, // status bar -> back chevron
-  backToTitle: 30,
-  titleToSubtitle: 2,
-  subtitleToFields: 34.5,
-  /** Between field groups (label + field): 20, then 18. */
-  firstFieldGap: 20,
-  fieldGap: 18,
-  fieldsToTerms: 24,
-  buttonAboveSafeArea: 16,
-} as const;
-const INSET = 20;
-
-type FormInput = z.input<typeof completeSignUpSchema>;
+type FormInput = z.input<typeof completeSignUpWithPasswordSchema>;
+type FormOutput = CompleteSignUp | CompleteSignUpWithPassword;
 
 const today = new Date();
 const DOB_DEFAULT = new Date(today.getFullYear() - 25, 0, 1);
 const DOB_MAX = new Date(today.getFullYear() - MIN_SIGNUP_AGE, today.getMonth(), today.getDate());
 const DOB_MIN = new Date(1900, 0, 1);
 
-/** "1996-03-23" -> "03 / 23 / 1996" (the field's placeholder is "mm / dd / yy"). */
+/** "1996-03-23" -> "23 / 03 / 1996" (placeholder "DD / MM / YYYY"). */
 function formatDob(value: string): string {
   const [y, m, d] = value.split('-');
-  return y && m && d ? `${m} / ${d} / ${y}` : '';
+  return y && m && d ? `${d} / ${m} / ${y}` : '';
 }
 
+/**
+ * Finish signing up. Two v2 frames:
+ * - email sign up (2009:3227, `signup=email`): no account yet; adds Password
+ *   with the strength meter, and "Agree and continue" creates the account.
+ * - signed in some other way (2009:3162, e.g. phone): no password.
+ */
 export default function FinishSignUpScreen() {
-  const insets = useSafeAreaInsets();
+  const { email: signUpEmail, signup } = useLocalSearchParams<{ email?: string; signup?: string }>();
+  const withPassword = signup === 'email';
   const [pickingDob, setPickingDob] = useState(false);
-  /** Email sign-ups arrive with their address, which is prefilled. */
-  const { email: signUpEmail } = useLocalSearchParams<{ email?: string }>();
 
   const {
     control,
@@ -50,15 +53,26 @@ export default function FinishSignUpScreen() {
     setError,
     setValue,
     formState: { errors, isSubmitting },
-  } = useForm<FormInput, unknown, CompleteSignUp>({
-    resolver: zodResolver(completeSignUpSchema),
-    defaultValues: { firstName: '', lastName: '', email: signUpEmail ?? '', dateOfBirth: '', acceptTerms: true },
+  } = useForm<FormInput, unknown, FormOutput>({
+    // Both schemas share every field but the password; the cast lets one form serve both frames.
+    resolver: (withPassword ? zodResolver(completeSignUpWithPasswordSchema) : zodResolver(completeSignUpSchema)) as Resolver<FormInput, unknown, FormOutput>,
+    defaultValues: {
+      firstName: '',
+      lastName: '',
+      email: signUpEmail ?? '',
+      dateOfBirth: '',
+      password: '',
+      // "Send me deals" starts unticked (2009:3301).
+      marketingOptOut: true,
+      acceptTerms: true,
+    },
     mode: 'onTouched',
   });
 
   const dateOfBirth = useWatch({ control, name: 'dateOfBirth' });
+  const password = useWatch({ control, name: 'password' }) ?? '';
 
-  // Otherwise prefill the account's email, if it has one (e.g. relaunching mid sign-up).
+  // Signed in without an email param (e.g. relaunching mid sign up): prefill the account's email.
   useEffect(() => {
     if (signUpEmail) return;
     api.auth
@@ -71,11 +85,26 @@ export default function FinishSignUpScreen() {
 
   const onSubmit = handleSubmit(async (form) => {
     try {
-      await api.auth.completeSignUp(form);
+      if ('password' in form) {
+        const signedIn = await signUpWithEmail(form.email, form.password);
+        if (!signedIn) {
+          // The project asks new users to confirm their email first.
+          Alert.alert('Confirm your email', `We sent a link to ${form.email}. Open it, then log in.`);
+          resetTo('/sign-in-email');
+          return;
+        }
+        // The password is set by sign up; the rest of the form saves to the profile.
+        const { password: _password, ...profile } = form;
+        await api.auth.completeSignUp(profile);
+      } else {
+        await api.auth.completeSignUp(form);
+      }
       resetTo(await routeAfterProfile());
     } catch (e) {
-      if (e instanceof ApiError && e.code === 'conflict') {
-        setError('email', { message: 'This email is already used by another account' });
+      if (e instanceof ApiError && (e.code === 'conflict' || /already registered/i.test(e.message))) {
+        setError('email', { message: 'This email already has an account. Log in instead.' });
+      } else if (e instanceof ApiError && /password/i.test(e.message)) {
+        setError('password', { message: e.message });
       } else if (e instanceof ApiError && /email/i.test(e.message)) {
         setError('email', { message: e.message });
       } else {
@@ -84,37 +113,31 @@ export default function FinishSignUpScreen() {
     }
   });
 
-  // Leaving before finishing signs out, so the next launch starts from onboarding.
+  // Email sign up has no account yet: back is just back. Otherwise leaving signs out,
+  // so the next launch starts from onboarding.
   const onBack = async () => {
+    if (withPassword) return router.back();
     await api.auth.signOut().catch(() => undefined);
     resetTo('/onboarding');
   };
 
   return (
-    <View style={styles.screen}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView
-          contentContainerStyle={[styles.content, { paddingTop: insets.top + GAP.top }]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <BackButton onPress={onBack} />
-
-          <Text variant="h3" color="secondary" style={styles.title}>
-            Finish signing up
-          </Text>
-          <Text variant="body15" weight="medium" color="secondaryTint2" style={styles.subtitle}>
-            We just need few more details.
-          </Text>
-
+    <>
+      <AuthScreen
+        title="Finish signing up"
+        subtitle="A few details so pros know who’s coming."
+        onBack={() => void onBack()}
+        footer={<Button label="Agree and continue" shape="pill" fullWidth loading={isSubmitting} onPress={() => void onSubmit()} />}
+      >
+        <View style={styles.nameRow}>
           <Controller
             control={control}
             name="firstName"
             render={({ field }) => (
-              <Input
-                style={styles.firstField}
-                label="First Name*"
-                placeholder="Enter your first name"
+              <TextField
+                style={styles.half}
+                label="First name"
+                placeholder="First name"
                 value={field.value}
                 onChangeText={field.onChange}
                 onBlur={field.onBlur}
@@ -130,10 +153,10 @@ export default function FinishSignUpScreen() {
             control={control}
             name="lastName"
             render={({ field }) => (
-              <Input
-                style={styles.field}
-                label="Last Name*"
-                placeholder="Enter your last name"
+              <TextField
+                style={styles.half}
+                label="Last name"
+                placeholder="Last name"
                 value={field.value}
                 onChangeText={field.onChange}
                 onBlur={field.onBlur}
@@ -145,64 +168,95 @@ export default function FinishSignUpScreen() {
               />
             )}
           />
+        </View>
+
+        <Controller
+          control={control}
+          name="dateOfBirth"
+          render={({ field }) => (
+            <Pressable
+              onPress={() => {
+                Keyboard.dismiss();
+                setPickingDob(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={field.value ? `Date of birth, ${formatDob(field.value)}` : 'Date of birth'}
+              accessibilityHint={errors.dateOfBirth?.message}
+            >
+              <View pointerEvents="none">
+                <TextField
+                  label="Date of birth"
+                  placeholder="DD / MM / YYYY"
+                  value={formatDob(field.value)}
+                  editable={false}
+                  error={errors.dateOfBirth?.message}
+                  trailing={<Icon name="v2-calendar" size={20} v2Color="muted" />}
+                />
+              </View>
+            </Pressable>
+          )}
+        />
+        <V2Text variant="body12Medium" color="muted">
+          You need to be 18 or older to book. We never share your birthday.
+        </V2Text>
+
+        <Controller
+          control={control}
+          name="email"
+          render={({ field }) => (
+            <TextField
+              label="Email"
+              placeholder="you@example.com"
+              value={field.value}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              error={errors.email?.message}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="email"
+              textContentType="emailAddress"
+            />
+          )}
+        />
+
+        {withPassword ? (
           <Controller
             control={control}
-            name="email"
+            name="password"
             render={({ field }) => (
-              <Input
-                style={styles.field}
-                label="Email*"
-                placeholder="Enter your email"
-                value={field.value}
+              <TextField
+                label="Password"
+                password
+                placeholder="At least 8 characters"
+                value={field.value ?? ''}
                 onChangeText={field.onChange}
                 onBlur={field.onBlur}
-                error={errors.email?.message}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete="email"
-                textContentType="emailAddress"
+                error={errors.password?.message}
+                strength={passwordStrength(password)}
+                autoComplete="new-password"
+                textContentType="newPassword"
               />
             )}
           />
-          <Controller
-            control={control}
-            name="dateOfBirth"
-            render={({ field }) => (
-              <Input
-                style={styles.field}
-                label="Date of birth*"
-                placeholder="mm  /  dd  /  yy"
-                value={formatDob(field.value)}
-                onPress={() => {
-                  Keyboard.dismiss();
-                  setPickingDob(true);
-                }}
-                error={errors.dateOfBirth?.message}
-                trailing={<Icon name="calendar" color="secondary" />}
-              />
-            )}
-          />
+        ) : null}
 
-          <Text variant="body12" color="black" style={styles.terms}>
-            By selecting Agree and continue, I agree to Moment{' '}
-            <Text variant="body12" weight="bold" color="black">
-              Terms of Service,
-            </Text>{' '}
-            and{' '}
-            <Text variant="body12" weight="bold" color="black">
-              Privacy Policy.
-            </Text>
-          </Text>
-        </ScrollView>
-
-        <Button
-          label="Agree & Continue"
-          onPress={() => onSubmit()}
-          loading={isSubmitting}
-          style={[styles.button, { marginBottom: insets.bottom + GAP.buttonAboveSafeArea }]}
+        <Controller
+          control={control}
+          name="marketingOptOut"
+          render={({ field }) => (
+            <Checkbox
+              checked={!field.value}
+              onChange={(deals) => field.onChange(!deals)}
+              label="Send me deals and trip ideas. You can turn this off any time."
+              accessibilityLabel="Send me deals and trip ideas"
+            />
+          )}
         />
-      </KeyboardAvoidingView>
+        <LegalNote align="left">
+          By tapping Agree and continue, you agree to Moment’s Terms of Service, Payments Terms and Privacy Policy.
+        </LegalNote>
+      </AuthScreen>
 
       <DatePickerSheet
         visible={pickingDob}
@@ -214,39 +268,11 @@ export default function FinishSignUpScreen() {
         onConfirm={(date) => setValue('dateOfBirth', date, { shouldValidate: true, shouldTouch: true })}
         onClose={() => setPickingDob(false)}
       />
-    </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  fill: {
-    flex: 1,
-  },
-  content: {
-    paddingHorizontal: INSET,
-    paddingBottom: GAP.fieldsToTerms,
-  },
-  title: {
-    marginTop: GAP.backToTitle,
-  },
-  subtitle: {
-    marginTop: GAP.titleToSubtitle,
-    marginBottom: GAP.subtitleToFields - GAP.firstFieldGap,
-  },
-  firstField: {
-    marginTop: GAP.firstFieldGap,
-  },
-  field: {
-    marginTop: GAP.fieldGap,
-  },
-  terms: {
-    marginTop: GAP.fieldsToTerms,
-  },
-  button: {
-    marginHorizontal: INSET,
-  },
+  nameRow: { flexDirection: 'row', gap: v2Space.rowGap },
+  half: { flex: 1 },
 });

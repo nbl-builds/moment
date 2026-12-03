@@ -1,41 +1,19 @@
-import { colors, radii, spacing } from '@moment/shared';
+import { v2Colors, v2Onboarding } from '@moment/shared';
 import { StyleSheet, View } from 'react-native';
-import { DOT_SIZE } from './layout';
 
-interface PageDotsProps {
-  count: number;
-  activeIndex: number;
-}
-
-export function PageDots({ count, activeIndex }: PageDotsProps) {
+/** v2 page dots (2005:3075): 8pt dots 6 apart; the active one is a 24pt dark pill. */
+export function PageDots({ count, activeIndex }: { count: number; activeIndex: number }) {
   return (
-    <View
-      style={styles.row}
-      accessibilityRole="progressbar"
-      accessibilityLabel={`Page ${activeIndex + 1} of ${count}`}
-    >
+    <View style={styles.row} accessible accessibilityLabel={`Page ${activeIndex + 1} of ${count}`}>
       {Array.from({ length: count }, (_, i) => (
-        <View key={i} style={[styles.dot, i === activeIndex ? styles.active : styles.inactive]} />
+        <View key={i} style={[styles.dot, i === activeIndex && styles.active]} />
       ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: spacing.md,
-  },
-  dot: {
-    width: DOT_SIZE,
-    height: DOT_SIZE,
-    borderRadius: radii.pill,
-  },
-  active: {
-    backgroundColor: colors.white,
-  },
-  inactive: {
-    backgroundColor: colors.secondaryTint2,
-  },
+  row: { flexDirection: 'row', justifyContent: 'center', gap: v2Onboarding.dotGap },
+  dot: { width: v2Onboarding.dot, height: v2Onboarding.dot, borderRadius: v2Onboarding.dot / 2, backgroundColor: v2Colors.mutedOnDark },
+  active: { width: v2Onboarding.dotActive, backgroundColor: v2Colors.dark },
 });

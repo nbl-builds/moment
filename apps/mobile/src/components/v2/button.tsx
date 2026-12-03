@@ -2,14 +2,18 @@ import { v2Colors, v2Opacity, v2Radii, v2Sizes, v2Space, type V2ColorToken, type
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { V2Text } from './text';
 
-export type V2ButtonVariant = 'dark' | 'lime' | 'ghost' | 'white' | 'danger';
+export type V2ButtonVariant = 'dark' | 'lime' | 'ghost' | 'white' | 'outline' | 'grey' | 'danger';
 export type V2ButtonShape = 'rounded' | 'pill';
 export type V2ButtonSize = 'large' | 'compact' | 'small';
 
 export interface V2ButtonProps {
   label: string;
   onPress?: () => void;
-  /** dark (lime label, primary), lime, ghost (no fill), white, danger (white with orange label). */
+  /**
+   * dark (lime label, primary), lime, ghost (no fill), white, outline (white
+   * with a light grey ring: "Continue with phone" 2008:3065), grey (sheet
+   * secondary: "Not now" 2009:3722), danger (white with orange label).
+   */
   variant?: V2ButtonVariant;
   /**
    * rounded: radius 16 (most screens, e.g. "Find something to book" 1995:3354).
@@ -26,8 +30,16 @@ export interface V2ButtonProps {
   style?: StyleProp<ViewStyle>;
 }
 
-const FILL: Record<V2ButtonVariant, V2ColorToken | null> = { dark: 'dark', lime: 'lime', ghost: null, white: 'card', danger: 'card' };
-const LABEL: Record<V2ButtonVariant, V2ColorToken> = { dark: 'lime', lime: 'dark', ghost: 'dark', white: 'dark', danger: 'orangeText' };
+const FILL: Record<V2ButtonVariant, V2ColorToken | null> = { dark: 'dark', lime: 'lime', ghost: null, white: 'card', outline: 'card', grey: 'bg', danger: 'card' };
+const LABEL: Record<V2ButtonVariant, V2ColorToken> = {
+  dark: 'lime',
+  lime: 'dark',
+  ghost: 'dark',
+  white: 'dark',
+  outline: 'dark',
+  grey: 'dark',
+  danger: 'orangeText',
+};
 
 /** v2 button. Labels are Manrope Bold 16 (14 for small). */
 export function Button({
@@ -64,6 +76,7 @@ export function Button({
           borderRadius: shape === 'pill' ? v2Radii.round : small ? v2Radii.buttonSm : v2Radii.button,
           paddingHorizontal: small ? v2Space.buttonSmX : shape === 'pill' ? v2Space.buttonPillX : v2Space.buttonX,
         },
+        variant === 'outline' && styles.outline,
         stretch && styles.fullWidth,
         pressed && !inactive && styles.pressed,
         disabled && styles.disabled,
@@ -85,6 +98,7 @@ const styles = StyleSheet.create({
   base: { alignItems: 'center', justifyContent: 'center', flexDirection: 'row', alignSelf: 'flex-start' },
   small: { paddingVertical: v2Space.buttonSmY },
   fullWidth: { alignSelf: 'stretch' },
+  outline: { borderWidth: v2Sizes.divider, borderColor: v2Colors.socialBorder },
   pressed: { opacity: v2Opacity.pressed },
   disabled: { opacity: v2Opacity.disabled },
   hidden: { opacity: 0 },

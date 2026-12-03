@@ -46,6 +46,15 @@ export const icons = {
   'v2-chat-solid': { source: require('../../../assets/icons/v2-chat-solid.svg'), glyph: { width: 20, height: 18 } },
   /** Figma: "huge-icon/health/outline/eye" in the password field (2009:3227), 20pt. */
   'v2-eye': { source: require('../../../assets/icons/v2-eye.svg') },
+  /** v2 auth (App Design 2 2008:2992): Huge Icons, 1.5 stroke, full icon box. */
+  'v2-apple': { source: require('../../../assets/icons/v2-apple.svg') },
+  'v2-google': { source: require('../../../assets/icons/v2-google.svg') },
+  'v2-facebook': { source: require('../../../assets/icons/v2-facebook.svg') },
+  'v2-pin': { source: require('../../../assets/icons/v2-pin.svg') },
+  'v2-notification': { source: require('../../../assets/icons/v2-notification.svg') },
+  'v2-mail': { source: require('../../../assets/icons/v2-mail.svg') },
+  'v2-eye-scanner': { source: require('../../../assets/icons/v2-eye-scanner.svg') },
+  'v2-calendar': { source: require('../../../assets/icons/v2-calendar.svg') },
   /** Figma: "Apple" on the login sheet (1825:2884). */
   apple: { source: require('../../../assets/icons/apple.svg') },
   /** Figma: "Huge-icon/time and date/outline/calendar 01" on Finish signing up (12:1059). */

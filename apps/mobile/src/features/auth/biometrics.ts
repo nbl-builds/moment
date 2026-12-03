@@ -15,9 +15,11 @@ export async function biometricAvailability(): Promise<BiometricAvailability> {
   return (await LocalAuthentication.isEnrolledAsync()) ? 'available' : 'not_enrolled';
 }
 
+/** Face ID ('on') or the device passcode ('passcode') was turned on for quick sign-in on this device. */
 export async function isBiometricSignInEnabled(): Promise<boolean> {
   try {
-    return (await SecureStore.getItemAsync(FACE_ID_KEY)) === 'on';
+    const value = await SecureStore.getItemAsync(FACE_ID_KEY);
+    return value === 'on' || value === 'passcode';
   } catch {
     return false;
   }
@@ -47,6 +49,30 @@ export async function enableBiometricSignIn(): Promise<EnableResult> {
   }
 
   await SecureStore.setItemAsync(FACE_ID_KEY, 'on', {
+    keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+  });
+  return { status: 'enabled' };
+}
+
+export type PasscodeResult = { status: 'enabled' | 'cancelled' | 'no_passcode' } | { status: 'failed'; error: string };
+
+/**
+ * "Use a passcode instead" (Face ID 2009:3308): the device passcode through the
+ * OS prompt (no Moment passcode). iOS may offer Face ID first in the same
+ * prompt; the passcode is always allowed as the fallback.
+ */
+export async function enableDevicePasscode(): Promise<PasscodeResult> {
+  const level = await LocalAuthentication.getEnrolledLevelAsync();
+  if (level === LocalAuthentication.SecurityLevel.NONE) return { status: 'no_passcode' };
+  const result = await LocalAuthentication.authenticateAsync({
+    promptMessage: 'Use your passcode for Moment',
+    cancelLabel: 'Cancel',
+    disableDeviceFallback: false,
+  });
+  if (!result.success) {
+    return CANCEL_ERRORS.has(result.error) ? { status: 'cancelled' } : { status: 'failed', error: result.error };
+  }
+  await SecureStore.setItemAsync(FACE_ID_KEY, 'passcode', {
     keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   });
   return { status: 'enabled' };

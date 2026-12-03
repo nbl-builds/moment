@@ -82,6 +82,21 @@ export const passwordSchema = z
   .max(LIMITS.passwordMax, { message: `Use ${LIMITS.passwordMax} characters or less` })
   .refine((v) => /[A-Za-z]/.test(v) && /\d/.test(v), { message: 'Use at least one letter and one number' });
 
+/**
+ * 0 to 4 for the password strength meter (Finish signing up 2009:3227): one
+ * point each for the minimum length, letters and numbers together, mixed case
+ * and a symbol or 12+ characters. A password passes `passwordSchema` at 2.
+ */
+export function passwordStrength(password: string): number {
+  if (!password) return 0;
+  let score = 0;
+  if (password.length >= LIMITS.passwordMin) score += 1;
+  if (/[A-Za-z]/.test(password) && /\d/.test(password)) score += 1;
+  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score += 1;
+  if (/[^A-Za-z0-9]/.test(password) || password.length >= 12) score += 1;
+  return score;
+}
+
 /** "YYYY-MM-DD" calendar date. */
 /**
  * "YYYY-MM-DD" that exists on the calendar. Both checks abort, so refinements
