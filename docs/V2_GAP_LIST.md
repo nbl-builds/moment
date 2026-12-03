@@ -1,0 +1,328 @@
+# Mobile v2 gap list (Phase 0 audit)
+
+Compares every screen in `docs/MOMENT_MOBILE_PLAN.md` section 3.3 with the current `apps/mobile` code, and the section 7 data with `supabase/migrations`. Audit date: 2026-12-03. No code was changed.
+
+**Status per screen**
+- **restyle**: exists, restyle only (same purpose, content and flow; visual changes)
+- **rework**: exists, needs rework (structure, data, sections or flow change)
+- **new**: nothing equivalent exists
+
+**How each frame was checked** (Figma "App Design 2", frame by frame; the Figma MCP hit its rate limit partway through)
+- no mark: screenshot compared
+- **(M)**: Figma text and layer names only (no screenshot)
+- **(N)**: frame name and plan only. Re-check against Figma before building these
+
+Paths are relative to `apps/mobile/src` unless they start with `supabase/` or `packages/`.
+
+## Summary
+
+| Area | Screens | restyle | rework | new |
+|---|---|---|---|---|
+| Onboarding and auth | 20 | 10 | 10 | 0 |
+| Home and See all | 6 | 0 | 4 | 2 |
+| Search and filters | 8 | 0 | 8 | 0 |
+| Business details | 8 | 4 | 4 | 0 |
+| Booking flow | 9 | 6 | 3 | 0 |
+| Bookings | 8 | 3 | 5 | 0 |
+| Bucket List | 10 | 7 | 3 | 0 |
+| Groups | 19 | 0 | 9 | 10 |
+| Group Trips | 5 | 1 | 3 | 1 |
+| Adventure Quiz | 10 | 1 | 4 | 5 |
+| Recommend a place | 4 | 0 | 0 | 4 |
+| Menu | 20 | 3 | 15 | 2 |
+| **Total** | **127** | **35** | **68** | **24** |
+
+Biggest pieces of work: Groups v2 (tabs inside a group, suggestions and votes, plans, checklist, split payment), Group Trips (no data model), Adventure Quiz v2 (40 questions, 4 spectrums, 16 types), Home and Search (shops and solo pros instead of experiences and hosts), and email-first auth with an OTP flag.
+
+## Shared components (plan 3.2)
+
+| Component | Node | Status | Existing code | Notes |
+|---|---|---|---|---|
+| Nav/Bottom Bar | 1954:2722 | restyle | `components/tab-bar/floating-tab-bar.tsx`, `app/(tabs)/_layout.tsx` | Today a floating dark pill with a raised Explore button and a Profile tab. v2: flat white bar, Home / Bookings / Groups / Menu, lime active pill. Drop Explore and shrink-on-scroll |
+| Nav/Group Bar | 1958:3886 | new | none | Dark bar inside a group; needs a nested tab layout under `app/group/[id]` |
+| Screen | | new | | Grey background plus safe area |
+| BackButton | | restyle | `components/ui/back-button.tsx` | 44px white circle |
+| PageTitle | | restyle | `features/profile/components/page-header.tsx` | Left-aligned H2 below the back button |
+| Card | | restyle | `features/booking/components/card.tsx` | Radius 15 today; v2 20 to 24, no border |
+| DarkCard | | new | | |
+| Button | | restyle | `components/ui/button.tsx` | Map 9 old variants to dark / lime / ghost / white / danger |
+| Pill | | restyle | `features/home/components/category-chip.tsx`, `features/business/components/filter-chips.tsx`, `tab-pills.tsx` | Merge into one shared component |
+| SegmentedControl | | new | | Dark, 52 high, lime active segment |
+| BottomSheet | | restyle | `components/bottom-sheet.tsx`, `features/support/components/titled-sheet.tsx` | Radius 28, grab handle |
+| StickyActionBar | | new | | |
+| PhotoCard | | new | | Gradient scrim |
+| AvatarStack | | restyle | `features/groups/components/avatar-stack.tsx` | Move to shared components |
+| ListRow | | restyle | `features/profile/components/menu-card.tsx` (MenuRow) | |
+| TextField | | restyle | `components/ui/input.tsx` | |
+| OtpBoxes | | restyle | `components/ui/otp-input.tsx` | Lime filled, outlined active, orange error |
+| Toggle | | restyle | `components/ui/toggle.tsx` | Dark track, lime knob |
+| Checkbox | | new | | |
+| RadioRow | | new | | |
+| ProgressBar | | new | | `components/ui/slider.tsx` can back the draggable quiz spectrum bars |
+| EmptyState | | new | | |
+
+Tokens and fonts: every v2 hex is already in `palette` (`packages/shared/src/tokens/colors.ts`), but the v2 semantic names (`bg`, `card`, `dark`, ...) do not exist yet. Figma text styles match the existing `textStyles` sizes (H1 32/1.2, H2 28/1.2, H3 24/1.5, H4 20/1.2, Body 16/15/14/12 at 1.5). Manrope 400 to 800 is already loaded. Phase 1 adds the v2 tokens.
+
+## Screens
+
+### Onboarding `2005:3039`
+| Screen | Node | Status | Existing code | Notes |
+|---|---|---|---|---|
+| Splash | 2005:3365 | restyle | `components/brand-splash.tsx`, `app/_layout.tsx`, `apps/mobile/app.json` | v2 is dark with the lime icon, wordmark, tagline and dashed circles. Native splash image changes too |
+| Onboarding 1 | 2005:3040 | rework | `app/onboarding.tsx`, `features/onboarding/*` | Old: 4 photos with the same copy. v2: white floating-cards slides, own copy each, dark Next pill. Pager and dots reusable |
+| Onboarding 2 | 2005:3138 | rework | same | "Shops and solo pros" |
+| Onboarding 3 | 2005:3200 | rework | same | "Plan it together" |
+| Onboarding 4 | 2005:3285 | rework | same | "Join a Group Trip"; "Get started" goes to Login or Home as guest (today opens the login sheet) |
+
+### Sign in and sign up `2008:2992`
+| Screen | Node | Status | Existing code | Notes |
+|---|---|---|---|---|
+| Login phone | 2008:2993 | rework | `features/auth/login-sheet-content.tsx`, `login-sheet-provider.tsx`, `login-parts.tsx` | Sheet becomes a full screen with an illustrated header, +92 field, Apple / Google / Facebook row. Behind the OTP flag |
+| Login email | 2008:3065 | rework | `app/sign-in-email.tsx`, `features/auth/email-flow.ts` | Becomes the default entry. "Continue with phone" hidden by the flag |
+| Code (phone) | 2008:3135 | restyle | `app/verify-code.tsx`, `features/auth/otp.ts` | Behind the OTP flag |
+| Code filled | 2008:3185 | restyle | same | |
+| Code wrong | 2008:3238 | restyle | same | Orange cells and an orange banner |
+| Code (email) | 2008:3293 | restyle | same (`email` param) | Decide whether email codes stay at all under email + password |
+| Finish signing up | 2009:3162 | restyle | `app/finish-sign-up.tsx` | Adds "Send me deals" opt-in (no profile column) |
+| Finish signing up (email) | 2009:3227 | rework | `app/finish-sign-up.tsx`, `app/create-password.tsx`, `features/auth/password-screen.tsx` | Password plus strength meter move into this form. Flow becomes email → this form (no code step, no separate Create password) |
+| Face ID | 2009:3308 | rework | `app/face-id.tsx`, `features/auth/biometrics.ts` | Adds "Use a passcode instead": no passcode screens exist |
+| Enter password | 2009:3347 | restyle | `app/enter-password.tsx` | "Welcome back", email chip with Change |
+| Forgot password | 2009:3399 | restyle | `app/forgot-password.tsx` | |
+| Reset link sent | 2009:3438 | restyle | `app/forgot-password.tsx` (sheet) | Sheet becomes a full screen. `app/reset-password.tsx` has no v2 frame |
+| Sheet: Allow location | 2009:3485 | rework | `features/permissions/onboarding-permissions.tsx`, `permission-sheet.tsx` | "Choose an area instead" needs an area picker (reuse the Where sheet) |
+| Sheet: Notifications | 2009:3722 | restyle | same | "Not now" replaces Skip |
+| Sheet: Login to book | 2009:3958 | rework | `features/auth/login-sheet-provider.tsx`, `sign-in-flow.ts`, `guest-mode.ts` | Needs a context (book / save / join) and an email field. Return-after-sign-in already works |
+
+### Home `1955:3362` and See all `1955:3363`
+| Screen | Node | Status | Existing code | Notes |
+|---|---|---|---|---|
+| Home | 1988:3862 | rework | `app/(tabs)/home.tsx`, `features/home/*` | New header (greeting, city, chat, heart, search with filter), category icon row, "Coming up" card, 4-tab bar |
+| Home full scroll | 1988:3572 | rework | same | v2 sections: Coming up, quiz, Popular near you (shops + solo pros), Top pros, Group Trips, Just for you, Invite banner. Old Popular activities, Top Hosts, More to explore, Local fun, Must-trys go |
+| Popular near you | 1989:3576 | rework | `app/see-all/[section].tsx`, `features/see-all/sections.ts` | Chips All / Shops / Solo pros / Open now; Shop or Solo pro pill. "Open now" needs hours logic |
+| Top pros | 1989:3724 | rework | same (`api.catalog.topHosts`) | Hosts become solo pros; booking count and Verified pill |
+| Group Trips | 1989:3862 | new | none | Mock (`features/group-trips/mock.ts`) |
+| Just for you | 1989:3974 | new | none | Mixed personalised list; mock |
+
+### Search and filters `2003:2918`
+| Screen | Node | Status | Existing code | Notes |
+|---|---|---|---|---|
+| Search | 2003:2919 | rework | `app/search.tsx`, `features/search/recent-searches.ts` | Live suggestions while typing (no endpoint: mock) |
+| Results | 2003:3005 | rework | `app/search-results.tsx`, `features/search/*` | Quick chips, result count, Shop / Solo pro cards. Host mode becomes a solo-pro filter |
+| No results | 2003:3123 | rework | `app/search-results.tsx` | "Recommend a place" call to action, Clear filters |
+| Filters | 2003:3176 | rework | `app/filters.tsx`, `features/search/filters.ts` | New category set, Where / When / Language rows, "Solo pros only", live "Show N results" |
+| Filters full scroll | 2003:3298 | rework | same | Price becomes one "Up to" slider; rating becomes chips |
+| Sheet: Where | 2003:3432 | rework | `app/filters.tsx`, `components/picker-sheet.tsx` | Current location, saved Home area, Done |
+| Sheet: When | 2003:3587 | rework | `app/filters.tsx`, `components/range-calendar.tsx` | Single day instead of a range |
+| Sheet: Language | 2003:3952 | rework | `app/filters.tsx` | Multi-select; filter state and API take an array |
+
+### Business details `1990:3572`
+| Screen | Node | Status | Existing code | Notes |
+|---|---|---|---|---|
+| Popular tab | 1990:3573 | restyle | `app/business/[slug]/index.tsx`, `features/business/components/*` | Data already there |
+| Services tab | 1990:3680 | restyle | same, `filter-chips.tsx` | Chips with counts |
+| Membership tab | 1990:3793 | restyle | same, `plan-card.tsx` | "Most popular" from sort order or a new column |
+| Reviews tab | 1990:3884 | restyle | same, `review-item.tsx` | Rating bars (stats already returned) |
+| About tab | 1991:3602 | rework | `features/business/components/about-section.tsx` | Adds hours and Team; map removed; sticky Book now bar |
+| Membership details | 1991:3758 | rework | `app/membership/[id].tsx`, `app/memberships.tsx` | Pay-with list and Join button on the page. Payment mocked |
+| Write a review | 1991:3827 | rework | `app/business/[slug]/review.tsx` | Quick tag chips (no `reviews.tags`; mock or column) |
+| Solo pro profile | 1991:3898 | rework | `app/host/[id].tsx`, `features/host/*` | Business-page layout with Services / Portfolio / Reviews / About, CNIC verified and "Comes to you" pills. Needs `provider_type`, verification, home-visit flag, portfolio |
+
+### Booking flow `1993:3433`
+| Screen | Node | Status | Existing code | Notes |
+|---|---|---|---|---|
+| Confirm booking | 1993:3570 | restyle | `app/booking/confirm.tsx`, `features/booking/*` | Dark business card, Date / Start / Ends boxes |
+| Confirm booking full scroll | 1993:3434 | restyle | same | |
+| Sheet: Pick a day | 1994:3437 | restyle | `features/booking/components/date-sheet.tsx` | |
+| Sheet: Pick a time | 1994:3675 | rework | `features/booking/components/time-sheet.tsx` | Grid grouped Morning / Afternoon / Evening |
+| Sheet: Guests | 1994:3850 | restyle | `features/booking/components/guests-sheet.tsx` | Pets dropped |
+| Sheet: Notes | 1994:4025 | restyle | `features/booking/components/notes-sheet.tsx` | Quick chips; limit 300 |
+| Sheet: Payment method | 1994:4182 | rework | `features/booking/components/payment-sheet.tsx`, `features/payment-methods/*` | Saved methods and Moment wallet instead of generic types. Mocked |
+| Sheet: Coupon | 1994:4358 | restyle | `features/booking/components/coupon-sheet.tsx` | |
+| Booking confirmed | 1994:4521 | rework | `features/booking/components/success-sheet.tsx` | Full dark screen; Add to calendar needs `expo-calendar` (not installed); Share with group needs Groups v2 |
+
+### Bookings `1995:3181`
+| Screen | Node | Status | Existing code | Notes |
+|---|---|---|---|---|
+| Bookings | 1995:3182 (M) | rework | `app/(tabs)/bookings.tsx`, `app/all-bookings.tsx`, `features/bookings/*` | Upcoming / Past / Cancelled, Next booking hero, status pills, cart in header. Today: rows per business with unread counts |
+| Empty | 1995:3300 (M) | restyle | `app/(tabs)/bookings.tsx` | |
+| Filter sheet | 1995:3393 (M) | rework | `app/all-bookings.tsx` | Filter by Shops / Solo pros / Group trips: needs `provider_type` |
+| Cart | 1995:3492 (M) | rework | `app/cart.tsx`, `features/business/cart.ts` | Cards per provider with time and Checkout. **Decision needed:** unpaid bookings or drafts with a chosen time |
+| Cart empty | 1995:3591 (N) | restyle | `app/cart.tsx` | |
+| Booking details | 1996:3527 | rework | `app/reservation/[id].tsx` | Checked via the full scroll frame. Status banner, dark card, Directions, Message / Call / Calendar |
+| Booking details full scroll | 1996:3401 | rework | same | |
+| Chat with provider | 1996:3638 (M) | restyle | `app/chat/[businessId].tsx`, `features/chat/*` | "Usually replies in" needs data or mock |
+
+### Bucket List `1999:3161`
+| Screen | Node | Status | Existing code | Notes |
+|---|---|---|---|---|
+| Lists | 1999:3162 (M) | rework | `app/bucket-list/index.tsx`, `features/bucket-list/*` | Grid of collage cards, Shared / Private, New list tile |
+| Empty | 1999:3240 (N) | restyle | `app/bucket-list/index.tsx` | |
+| List detail | 1999:3281 (M) | rework | `app/bucket-list/[id].tsx` | Cover, shared-with, type chips, "Start a plan" (Groups v2) |
+| Save: choose | 2000:3180 (M) | restyle | `features/bucket-list/bucket-sheets.tsx` | "Suggest to a group" replaces "Add to Groups" |
+| Save: pick a list | 2000:3435 (N) | restyle | same | |
+| Save: new list | 2000:3690 (N) | restyle | same, `components/name-sheet.tsx` | Maybe a private / shared toggle |
+| Save: saved | 2000:3933 (N) | restyle | same | |
+| List options | 2000:4171 (M) | rework | `app/bucket-list/[id].tsx` | One sheet; "Invite to edit" needs collaborators (mock) |
+| Rename | 2000:4320 (N) | restyle | same | |
+| Delete | 2000:4438 (N) | restyle | same | |
+
+### Groups `1969:3842`
+| Screen | Node | Status | Existing code | Notes |
+|---|---|---|---|---|
+| Groups home | 1969:3843 | rework | `app/(tabs)/groups.tsx` | My Groups / Group Trips segment, Coming up hero, rich rows with plan status |
+| New user | 1979:4316 | rework | `app/(tabs)/groups.tsx`, `app/group/intro.tsx` | Create, Join with invite code (no API), Popular public groups |
+| Discover public | 1977:4443 | new | (`api.groups.findMatching`, `requestToJoin` exist) | Needs a public-groups query and privacy columns |
+| Group Trips tab | 1977:4327 | new | none | Trip cards; mock |
+| For you | 1972:3873 | rework | `app/group/[id]/index.tsx`, `features/groups/queries.ts` | Reuses `group_recommendations` RPC; fit score and vote are new |
+| Suggestions | 1973:3910 | new | (closest: `group_likes`) | Suggestions and votes |
+| Plans | 1973:4017 | new | none | Mock |
+| Plan detail | 1973:4131 | new | none | Mock |
+| Checklist | 1974:4044 | new | none | Assignees, reminders; mock |
+| Split payment | 1974:4167 | new | none | Mocked payments |
+| Chat | 1974:4248 | rework | `app/chat/[businessId].tsx`, `features/chat/*` | Group route, sender names, plan card, poll message. Group conversation already exists in the DB |
+| Members | 1976:4114 | rework | `features/groups/components/members-sheet.tsx`, `invite-sheet.tsx`, `app/group/[id]/settings.tsx` | Full tab; absorbs settings |
+| Join requests | 1979:4407 | new | (status `requested` exists) | Approve / Decline API, verification, match score (mock) |
+| Create 1 Basics | 1976:4226 | rework | `app/group/new.tsx` | 3-step wizard, type grid (needs `groups.type`) |
+| Create 2 Interests | 1976:4321 | new | (`groups.interest_tag_ids`, `tags` exist) | Needs a tag seed |
+| Create 3 Privacy | 1976:4400 (N) | rework | `app/group/[id]/settings.tsx` | Needs privacy columns |
+| Create plan | 1977:4167 | new | none | Mock |
+| Suggest to a group sheet | 1977:4265 | rework | `features/groups/components/group-picker-sheet.tsx` | Single select plus note; writes a suggestion, not a like |
+| Join from invite | 1979:4248 | rework | `app/(tabs)/groups.tsx` (`answerInvite` alert) | Full screen; needs a deep-link route for `invite_token` |
+
+### Group Trips `2011:2434`
+| Screen | Node | Status | Existing code | Notes |
+|---|---|---|---|---|
+| Tour detail | 2011:2582 (N) | rework | `app/experience/[id]/index.tsx`, `features/experience/timeline.tsx` | Itinerary timeline reusable; needs dates, seats left, organiser type, per-day plan |
+| Tour detail full scroll | 2011:2435 (N) | rework | same | |
+| Book seats | 2012:2446 (N) | rework | `app/booking/confirm.tsx`, `features/booking/components/guests-sheet.tsx` | Solo or with group, each pays or one pays. Mocked |
+| Seats booked | 2012:2524 (N) | restyle | `features/booking/components/success-sheet.tsx` | Adds the trip group call to action |
+| Trip group (hosted) | 2012:2588 (N) | new | none | Tour-to-group link, official host role |
+
+### Adventure Quiz `1981:3551`
+Today: 6 questions, 6 traits, 6 badges (`features/quiz/model.ts`, `supabase/seed.sql`, `submit_quiz` RPC). v2: about 40 questions, 4 spectrums, 16 types.
+
+| Screen | Node | Status | Existing code | Notes |
+|---|---|---|---|---|
+| Intro | 1981:3552 | restyle | `features/quiz/components/quiz-intro.tsx`, `app/quiz.tsx` | |
+| Statement question | 1981:3613 | new | none | 7-point agree scale (new question kind) |
+| Picture question | 1981:3674 | rework | `features/quiz/components/answer-cards.tsx` | 2x2 grid, section progress; weights move to spectrums |
+| Halfway | 1982:3556 | new | none | Needs saved progress |
+| Building your type | 1982:3605 | rework | `features/quiz/components/quiz-analyzing.tsx` | |
+| Result | 1982:3660 | rework | `features/quiz/components/quiz-result.tsx` | Type name, 4 spectrum bars |
+| Does this feel like you | 1983:3559 | new | none | Drag spectrum bars; save adjusted type |
+| All 16 types | 1983:3637 | new | none | Names are placeholders (open decision) |
+| Adventure stats (Menu) | 1983:3762 | rework | `app/me/badge.tsx`, `features/profile/badge.ts` | Level, spectrum bars, drift note |
+| Group personality | 1983:3881 | new | none | |
+
+Questions go in a data file (plan Phase 10), not hardcoded in screens.
+
+### Recommend a place `2010:2451`
+| Screen | Node | Status | Existing code | Notes |
+|---|---|---|---|---|
+| Type | 2010:2452 | new | `app/recommend.tsx` (placeholder) | Business or solo pro. "Rs 500 off" from config |
+| Details | 2010:2502 | new | none | `place_recommendations` table exists (needs columns, see below) |
+| Category sheet | 2010:2571 | new | none | |
+| Thanks | 2010:2667 | new | none | |
+
+### Menu `2013:2388`
+| Screen | Node | Status | Existing code | Notes |
+|---|---|---|---|---|
+| Menu | 2013:2625 | rework | `app/(tabs)/profile.tsx`, `features/profile/components/menu-card.tsx` | Tab renamed Menu; dark profile card, tiles |
+| Menu full scroll | 2013:2389 | rework | same | "Your stuff", "Moment for business" sections |
+| Profile | 2014:2534 | rework | `app/me/index.tsx` | Bio, counts, verify card, type card |
+| Personal information | 2014:2617 | rework | `app/me/edit.tsx` | Adds date of birth and language |
+| Notifications | 2014:2703 | rework | `app/notifications.tsx` | Filter chips, Mark all read, grouped |
+| Wallet | 2014:2779 | rework | `app/wallet.tsx`, `features/wallet/*` | Add money, Withdraw, inline transactions. Mocked |
+| Payment methods | 2015:2542 | restyle | `app/payment-methods.tsx`, `features/payment-methods/*` | Adds Moment wallet row |
+| Payment methods empty | 2015:2615 | rework | same | Inline picker; adds Apple Pay (not in `PAYMENT_METHODS`) |
+| Add card | 2015:2675 | rework | `features/payment-methods/components/add-method-sheet.tsx` | Sheet becomes a screen with card preview |
+| Offers | 2015:2738 | rework | `app/offers.tsx`, `features/offers/*` | Coupons / Referrals segments; "Up to 60%" from config |
+| Invite friends | 2015:2796 | rework | `app/invite.tsx`, `features/referrals/*` | Share buttons, stats, inline invites |
+| Privacy and sharing | 2015:2876 | rework | `app/privacy.tsx` | Inline toggles; different settings |
+| Get help | 2016:2560 | rework | `app/help.tsx`, `app/support.tsx`, `features/support/*` | Search, topic chips, inline answers |
+| Give us feedback | 2016:2638 | rework | `app/feedback.tsx` | Topic chips, rating, screenshot |
+| Feedback sent | 2016:2703 | new | (today a toast) | |
+| Follow us | 2016:2738 | rework | `features/profile/components/follow-us-sheet.tsx` | Full screen; YouTube missing in `app.social_links` |
+| List your business | 2016:2811 | new | none | |
+| Privacy policy | 2016:2875 | restyle | `app/legal/[type].tsx` | |
+| Terms | 2016:2919 | restyle | `app/legal/[type].tsx` | |
+
+Screens with no v2 frame (decide: drop or keep): `app/get-started.tsx` (talks about Explore and hosts), `app/reset-password.tsx` (deep-link target), `app/me/verify.tsx`, `app/memberships.tsx`, `app/coming-soon.tsx`.
+
+## Data (plan section 7)
+
+| Table | Status | Details |
+|---|---|---|
+| `groups` | exists, needs new columns | Has `visibility` (private/public), `interest_tag_ids`, dates, `invite_token`. Add: `type`, `requires_approval`, `women_only`, `verified_only`, `hide_phone` |
+| `group_members` | exists | `role` (owner/admin/member) and `status` (invited/requested/active/left) |
+| `group_join_requests` | missing | `group_members.status = 'requested'` already models a request; a separate table is only needed for a note, decided_by, or decided_at |
+| `group_messages` | exists (as `conversations` type `group` + `messages`) | One conversation per group already. Polls and plan cards in chat need a message kind or attachment type |
+| `plans` | missing | |
+| `plan_options` | missing | |
+| `plan_votes` | missing | Suggestion votes also need a home (can grow from `group_likes`) |
+| `checklist_items` | missing | |
+| `split_payments`, `split_shares` | missing | Mocked for now |
+| `tours` | missing | `listings` (type `experience`), `slots` (capacity, seats_booked) and `listing_itinerary_steps` could carry a tour instead of new tables: decide before Phase 9 |
+| `tour_days` | missing | `listing_itinerary_steps` has steps, not days |
+| `tour_seats` / `tour_bookings` | missing | `bookings` has `guest_count`, `slot_id` and `group_id`; payer mode is missing |
+| Trip group link to `groups` | missing | Needs `groups.tour_id` (or similar) and a host/official role |
+| `bucket_lists` | exists, needs new columns | Has `name`, `share_token`. Add: `visibility` (private/shared), optional `cover_url`; collaborators table for "Invite to edit" |
+| `bucket_list_items` | exists | Holds a listing or a business; tour items depend on the tours decision |
+| `quiz_results` | exists, needs new columns | Has `trait_scores` jsonb, `badge_id`, `completed_at` (= taken_at). Add: four spectrum scores (`pace`, `setting`, `company`, `style`), `type_code`, `adjusted`. Also: `quiz_question_kind` needs a `statement` value; `badges` needs the 16 types; answer weights move to spectrums |
+| `place_recommendations` | exists, needs new columns | Has `name`, `category_id`, `address`, `city`, `contact_phone`, `note`, `status`. Add: `type` (business/solo_pro), `area`, `contact_handle` (Instagram) |
+| `provider_type` on providers | missing | `businesses.kind` is enum `business_kind` (`host`, `operator`, `venue`). Natural mapping: host → solo_pro, venue → shop, operator → tour_company, but `operator` also covers workshop studios. Decide: new column or rename the enum |
+
+Other data gaps found on the screens: `reviews.tags`, a "deals opt-in" and date of birth on profiles, a home-visit flag on services or providers, portfolio media for solo pros, solo-pro verification (only `business_private.verified_at` exists), a "most popular" flag on membership plans, categories Tutoring / Fitness / Repairs, and config keys for the first-booking offer and the recommend reward.
+
+## Offers in config
+
+- "60% off" is hardcoded in `features/home/promos.ts:24`. Move to config.
+- Invite reward reads `referrals.reward_amount` from config, but the seeded value is Rs 500 (`supabase/migrations/20261126000030_profile_account.sql:276`), not Rs 1,000, and there is a hardcoded 50000 fallback in `features/profile/queries.ts:64` and `features/referrals/mock.ts`.
+- "Rs 500 off when a recommended place joins": no config key yet.
+
+## What v2 removes
+
+- **Explore map:** the `explore` tab and its handler in `app/(tabs)/_layout.tsx`, `app/(tabs)/explore.tsx`, `app/map.tsx`, `features/explore/*`, `components/map-fallback.tsx`. Links to `/map` in `app/(tabs)/bookings.tsx:75`, `app/memberships.tsx:72`, `app/me/badge.tsx:69`, `app/group/[id]/index.tsx:170`. `exploreStore` imports in `app/search.tsx`, `app/filters.tsx`, `app/group/[id]/index.tsx`. `react-native-maps` in `features/business/components/about-section.tsx` (v2 About has no map). The `react-native-maps` dependency and Maps env (`lib/env.ts`) can go once nothing uses them.
+- **Experiences:** `app/experience/[id]/*` (index, photos, reviews), `features/experience/*`, `app/booking/dates/[listingId].tsx`, the `'slot'` draft kind in `features/booking/draft.ts`, `features/booking/components/slot-card.tsx` and `host-line.tsx`, `app/listing/[id].tsx` (redirects experiences), `api.catalog.popularActivities` and the `explore` section in `features/see-all/sections.ts`, experience-era `CATEGORY_GROUPS`. Some of this (timeline, slot booking) may be reused for Group Trips.
+- **Hosts:** `app/host/[id].tsx`, `features/host/*`, `features/home/components/host-card.tsx`, `api.catalog.topHosts`, `searchHosts` in `features/search/mock.ts`, `staff_members.is_host`. Replaced by solo pros.
+- **Inbox tab:** there is no Inbox tab in the current navigation (chat lives under Bookings). Nothing to remove.
+- **Old Groups:** Group Match (`features/groups/components/match-deck.tsx`, match queries and API, `group_match_requests`, `group_matches` RPC, `is_open_to_match`), Liked by group (`liked-card.tsx`, `group_likes`, `likes_visibility`), the intro collage (`app/group/intro.tsx`, `features/groups/intro-seen.ts`), the single-scroll group page.
+- **Profile tab** becomes Menu; `app/get-started.tsx` has no v2 frame.
+
+Per plan section 4: unlink these from navigation first and leave a note where code stays for later; delete only when nothing references it.
+
+## Business portal changes for later (not part of this plan)
+
+- **Provider type:** onboarding (`apps/web/src/app/business/(auth)/onboarding/type/page.tsx`) offers Host or Business (→ `host`, `operator`, `venue`). It needs Shop / Solo pro / Tour company, with `create_business` and the category groups' `business_kind` mapping updated to match.
+- **Solo pros:** the business is the person. Needs CNIC verification, a home-visit option ("Comes to you"), portfolio photos, and no staff/host split (`staff_members.is_host` goes away).
+- **Listing wizard** (`apps/web/src/features/listing-wizard/*`) is built around experiences (idea step, itinerary, slots). Shops and solo pros list services; experiences become Group Trips.
+- **Tour companies and solo guides:** create and manage Group Trips (dates, seats, per-day plan, price per person, payer mode) and the hosted trip group (Figma reference frame `2012:2674` on App Design 2).
+- **Bookings in the portal:** group bookings, split payments and seat bookings.
+- **Smaller:** categories Tutoring / Fitness / Repairs, membership "most popular" flag, review tags, a "usually replies in" stat for chat, and super admin handling of place recommendations (business or solo pro).
+
+## Decisions (Nabeel, 2026-12-03)
+
+1. **Provider type:** add `provider_type` as a NEW column (`shop` / `solo_pro` / `tour_company`), backfilled from `businesses.kind`: `host` → `solo_pro`, `venue` → `shop`, `operator` → `tour_company`. Keep `kind` for now so the business portal keeps working.
+2. **Group Trips:** reuse `listings`, `slots` and `listing_itinerary_steps`. Add only what is missing: multi-day days, payer mode, and the trip group link. No separate tours booking engine.
+3. **Cart:** drafts with a chosen time, no hold. Re-check availability at checkout.
+4. **Email code screen:** keep it, behind the same feature flag as phone / OTP.
+5. **Passcode:** no custom passcode. "Use a passcode instead" uses the device passcode fallback of `expo-local-authentication`.
+6. **Add to calendar:** add `expo-calendar`.
+7. **Removals:** remove the screens v2 explicitly drops (Explore map, experience detail, host profile, Group Match and likes) from the app. For any other old screen without a v2 frame, list it with a recommendation first and remove nothing until Nabeel decides (list below).
+8. **Offers** (do this when we reach those screens): move "60% off" to config, set the invite reward to Rs 1,000, and add the Rs 500 recommend reward to config.
+
+### Old screens without a v2 frame (awaiting a decision; nothing removed)
+
+| Screen | What it is | Recommendation |
+|---|---|---|
+| `app/get-started.tsx` | Profile guide that talks about the Explore map and hosts | Remove. Onboarding v2 covers it |
+| `app/all-bookings.tsx` | Booking history with a date filter | Remove once Bookings v2 has its Past / Cancelled tabs and filter sheet |
+| `app/create-password.tsx` | Separate password step for new email users | Remove once Finish signing up (email) holds the password field |
+| `app/group/intro.tsx` | Groups intro collage | Remove. Replaced by the Groups "New user" state |
+| `app/group/[id]/settings.tsx` | Group settings page | Remove once the Members tab and Create 3 Privacy absorb its settings |
+| `app/listing/[id].tsx` | Redirect for old `/listing/<id>` links | Keep, but send every listing to its business page (old shared links) |
+| `app/reset-password.tsx` | Target of the reset email link | Keep and restyle in v2 style (no frame, but the flow needs it) |
+| `app/me/verify.tsx` | Identity verification (mocked) | Keep and restyle: verified-only groups and "CNIC verified" pills need it |
+| `app/memberships.tsx` | The user's memberships list | Keep and restyle; link it from Menu (the plan lists membership under Profile) |
+| `app/support.tsx` | Chat with Moment support | Keep and restyle: Get help's "Chat with Moment support" card opens it |
+| `app/coming-soon.tsx` | Placeholder for unbuilt links | Keep until Phase 12, then remove when nothing links to it |
