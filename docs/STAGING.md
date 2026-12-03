@@ -230,3 +230,17 @@ Log in at https://moment-web-staging.work-nabeelahmed.workers.dev/business/login
 with `portal@moment.test` / `password123` (owner), `manager.portal@moment.test`
 or `staff.portal@moment.test` (roles). Dates are relative to the day it was
 loaded, so "today" on staging drifts; reload it on a fresh project if needed.
+
+## Mobile v2 Home data on staging
+
+Loaded 2026-12-03 with Phase 4a: migration `20261203000037_provider_type_home.sql`
+(`businesses.provider_type`, the Home RPCs, offer and reward settings), then the
+seed `supabase/seeds/v2_providers.sql` on its own in one transaction (12 solo pros,
+5 tour companies, 9 trips), then the photos:
+```bash
+pnpm exec supabase db push --linked
+{ echo "begin;"; cat supabase/seeds/v2_providers.sql; echo "commit;"; } > /tmp/v2_providers_tx.sql
+pnpm exec supabase db query --linked -f /tmp/v2_providers_tx.sql
+pnpm exec supabase seed buckets --linked
+```
+The seed is not idempotent (fixed ids): run it once per project.
