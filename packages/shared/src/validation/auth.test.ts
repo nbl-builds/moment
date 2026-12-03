@@ -101,9 +101,9 @@ describe('Sign Up Finishing', () => {
 
   it('checks date of birth', () => {
     const today = toLocalDate(Date.now());
-    const twelveYearsAgo = `${Number(today.slice(0, 4)) - 12}${today.slice(4)}`;
-    expect(firstError(completeSignUpSchema.safeParse({ ...valid, dateOfBirth: twelveYearsAgo }))).toBe(
-      'You must be at least 13 to use Moment',
+    const seventeenYearsAgo = `${Number(today.slice(0, 4)) - 17}${today.slice(4)}`;
+    expect(firstError(completeSignUpSchema.safeParse({ ...valid, dateOfBirth: seventeenYearsAgo }))).toBe(
+      'You must be at least 18 to use Moment',
     );
     expect(firstError(completeSignUpSchema.safeParse({ ...valid, dateOfBirth: addDaysToLocalDate(today, 1) }))).toBe(
       'Date of birth cannot be in the future',

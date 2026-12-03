@@ -1,10 +1,10 @@
-import { colors, LAUNCH_CITIES, nearestLaunchCity } from '@moment/shared';
+import { LAUNCH_CITIES, nearestLaunchCity, v2Colors, v2Opacity, v2Radii, v2Sizes, v2Space } from '@moment/shared';
 import * as Location from 'expo-location';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { showToast } from '@/components/toast';
-import { Icon, Text, textStyle } from '@/components/ui';
-import { BookingSheet } from '@/features/booking/components/booking-sheet';
+import { Icon } from '@/components/ui/icon';
+import { BottomSheet, RadioRow, TextField, V2Text } from '@/components/v2';
 
 /** Launch cities first, then other Pakistani cities people book from. */
 export const PAKISTAN_CITIES = [
@@ -31,8 +31,9 @@ export const PAKISTAN_CITIES = [
 export const cityLabel = (city: string) => `${city}, Pakistan`;
 
 /**
- * Choose Location (48:4398): search Pakistani cities or use the device's
- * location. No maps provider yet, so search filters a fixed city list.
+ * Choose an area, in v2 style (built from the v2 sheet, field and radio rows):
+ * search Pakistani cities or use the device's location. No maps provider yet,
+ * so search filters a fixed city list.
  */
 export function LocationSheet({
   visible,
@@ -83,105 +84,55 @@ export function LocationSheet({
   };
 
   return (
-    <BookingSheet visible={visible} onClose={close} title="Choose Location" top={106} scrollContent>
-      <View style={styles.search}>
-        <Icon name="search-solid" size={24} color="black" />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search city"
-          placeholderTextColor={colors.optionSelected}
-          style={styles.input}
-          autoCorrect={false}
-          returnKeyType="search"
-          accessibilityLabel="Search city"
-        />
-      </View>
-      <Pressable onPress={() => void locateMe()} disabled={locating} style={styles.current} accessibilityRole="button" accessibilityLabel="Use current location">
-        {locating ? <ActivityIndicator color={colors.blackTint3} style={styles.spinner} /> : <Icon name="mappin-ellipse" size={28} color="blackTint3" />}
-        <Text variant="subText16" weight="semibold" color="blackTint3">
+    <BottomSheet visible={visible} onRequestClose={close} title="Choose an area" subtitle="We’ll show places and pros near you.">
+      <TextField
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Search city"
+        autoCorrect={false}
+        returnKeyType="search"
+        accessibilityLabel="Search city"
+        leading={<Icon name="search-solid" size={v2Sizes.fieldIcon} v2Color="muted" />}
+      />
+      <Pressable
+        onPress={() => void locateMe()}
+        disabled={locating}
+        style={({ pressed }) => [styles.current, pressed && styles.pressed]}
+        accessibilityRole="button"
+        accessibilityLabel="Use current location"
+      >
+        <View style={styles.pinTile}>
+          {locating ? <ActivityIndicator color={v2Colors.dark} /> : <Icon name="v2-pin" size={v2Sizes.fieldIcon} v2Color="dark" />}
+        </View>
+        <V2Text variant="body15Bold" color="dark">
           Use current location
-        </Text>
+        </V2Text>
       </Pressable>
       <View style={styles.list}>
         {cities.length === 0 ? (
-          <Text variant="subText14" color="blackTint3" style={styles.none}>
+          <V2Text variant="body14Medium" color="muted">
             No Pakistani city matches “{query.trim()}”.
-          </Text>
+          </V2Text>
         ) : (
-          cities.map((city) => {
-            const selected = city === current;
-            return (
-              <Pressable
-                key={city}
-                onPress={() => pick(city)}
-                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-                accessibilityRole="radio"
-                accessibilityState={{ selected }}
-                accessibilityLabel={cityLabel(city)}
-              >
-                <Text variant="subText16" weight="semibold" color="black" style={styles.city}>
-                  {cityLabel(city)}
-                </Text>
-                {selected && <Icon name="check" size={20} color="black" />}
-              </Pressable>
-            );
-          })
+          cities.map((city) => (
+            <RadioRow key={city} title={cityLabel(city)} selected={city === current} onPress={() => pick(city)} radioSize="sm" />
+          ))
         )}
       </View>
-    </BookingSheet>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  search: {
-    marginTop: 20,
-    marginHorizontal: 20,
-    height: 50,
-    borderRadius: 30,
-    backgroundColor: colors.surface,
-    flexDirection: 'row',
+  current: { flexDirection: 'row', alignItems: 'center', gap: v2Space.rowGap },
+  pinTile: {
+    width: v2Sizes.buttonCompact,
+    height: v2Sizes.buttonCompact,
+    borderRadius: v2Radii.row,
+    backgroundColor: v2Colors.lime,
     alignItems: 'center',
-    paddingHorizontal: 20,
-    gap: 15,
+    justifyContent: 'center',
   },
-  input: {
-    ...textStyle('subText14', 'semibold'),
-    flex: 1,
-    color: colors.black,
-    paddingVertical: 0,
-  },
-  current: {
-    marginTop: 18,
-    marginHorizontal: 27,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  spinner: {
-    width: 28,
-    height: 28,
-  },
-  list: {
-    marginTop: 12,
-    marginHorizontal: 20,
-    paddingBottom: 20,
-  },
-  row: {
-    paddingVertical: 20,
-    paddingHorizontal: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  pressed: {
-    backgroundColor: colors.track,
-  },
-  city: {
-    flex: 1,
-  },
-  none: {
-    marginTop: 20,
-  },
+  list: { gap: v2Space.cardGap },
+  pressed: { opacity: v2Opacity.pressed },
 });

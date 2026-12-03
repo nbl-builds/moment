@@ -7,6 +7,7 @@ export { BackButton, type BackButtonProps } from './back-button';
 export { BottomSheet, type BottomSheetProps } from './bottom-sheet';
 export { Button, type V2ButtonProps, type V2ButtonShape, type V2ButtonSize, type V2ButtonVariant } from './button';
 export { Card, DarkCard, type CardProps } from './card';
+export { DatePickerSheet, toIsoDate, type DatePickerSheetProps } from './date-picker-sheet';
 export { Checkbox, CheckboxBox, CheckRow, type CheckboxProps, type CheckboxSize, type CheckRowProps } from './checkbox';
 export { EmptyState, type EmptyStateProps } from './empty-state';
 export { ListCard, ListRow, ListRowTile, type ListRowProps } from './list-row';

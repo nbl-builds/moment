@@ -1,12 +1,11 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { colors, spacing } from '@moment/shared';
+import { v2Colors } from '@moment/shared';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheet } from './bottom-sheet';
-import { Button, Text } from './ui';
+import { Button } from './button';
 
-interface DatePickerSheetProps {
+export interface DatePickerSheetProps {
   visible: boolean;
   /** Current value as YYYY-MM-DD, or empty. */
   value: string;
@@ -15,6 +14,7 @@ interface DatePickerSheetProps {
   minimumDate?: Date;
   maximumDate?: Date;
   title: string;
+  subtitle?: string;
   onConfirm: (date: string) => void;
   onClose: () => void;
 }
@@ -31,20 +31,11 @@ function fromIsoDate(value: string): Date | null {
 }
 
 /**
- * Picks a calendar date: the native dialog on Android, a wheel in a bottom
- * sheet on iOS. Mount it at the screen root (it covers the screen).
+ * v2 date picker (date of birth): the v2 bottom sheet with an H3 title, the
+ * native wheel and a dark "Done" pill on iOS; the system date dialog on Android.
+ * Mount it at the screen root (it covers the screen).
  */
-export function DatePickerSheet({
-  visible,
-  value,
-  initial,
-  minimumDate,
-  maximumDate,
-  title,
-  onConfirm,
-  onClose,
-}: DatePickerSheetProps) {
-  const insets = useSafeAreaInsets();
+export function DatePickerSheet({ visible, value, initial, minimumDate, maximumDate, title, subtitle, onConfirm, onClose }: DatePickerSheetProps) {
   // The wheel's position while the sheet is open; null means "start from the value".
   const [draft, setDraft] = useState<Date | null>(null);
   const start = fromIsoDate(value) ?? initial;
@@ -75,11 +66,24 @@ export function DatePickerSheet({
   if (Platform.OS === 'android') return null;
 
   return (
-    <BottomSheet visible={visible} onRequestClose={close} accessibilityLabel={title}>
-      <View style={[styles.content, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
-        <Text variant="h4" color="secondary" align="center">
-          {title}
-        </Text>
+    <BottomSheet
+      visible={visible}
+      onRequestClose={close}
+      title={title}
+      subtitle={subtitle}
+      footer={
+        <Button
+          label="Done"
+          shape="pill"
+          fullWidth
+          onPress={() => {
+            onConfirm(toIsoDate(shown));
+            close();
+          }}
+        />
+      }
+    >
+      <View style={styles.wheel}>
         <DateTimePicker
           value={shown}
           mode="date"
@@ -87,15 +91,8 @@ export function DatePickerSheet({
           minimumDate={minimumDate}
           maximumDate={maximumDate}
           onChange={(_, date) => date && setDraft(date)}
-          textColor={colors.secondary}
+          textColor={v2Colors.dark}
           themeVariant="light"
-        />
-        <Button
-          label="Done"
-          onPress={() => {
-            onConfirm(toIsoDate(shown));
-            close();
-          }}
         />
       </View>
     </BottomSheet>
@@ -103,9 +100,5 @@ export function DatePickerSheet({
 }
 
 const styles = StyleSheet.create({
-  content: {
-    paddingTop: spacing.xl,
-    paddingHorizontal: 20,
-    gap: spacing.lg,
-  },
+  wheel: { alignItems: 'center' },
 });

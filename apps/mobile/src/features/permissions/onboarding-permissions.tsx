@@ -3,6 +3,7 @@ import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import { useEffect, useState } from 'react';
 import { showToast } from '@/components/toast';
+import { useHideTabBarWhile } from '@/features/navigation/tab-bar-visibility';
 import { LocationSheet } from '@/features/profile/components/location-sheet';
 import { api } from '@/lib/api';
 import { PermissionSheet } from './permission-sheet';
@@ -17,6 +18,8 @@ type Step = 'checking' | 'location' | 'area' | 'notifications' | 'done';
  */
 export function OnboardingPermissions({ onFinished }: { onFinished?: () => void }) {
   const [step, setStep] = useState<Step>('checking');
+  // The sheets draw inside Home: the bottom bar steps aside while one is open.
+  useHideTabBarWhile(step === 'location' || step === 'area' || step === 'notifications');
 
   useEffect(() => {
     let cancelled = false;
