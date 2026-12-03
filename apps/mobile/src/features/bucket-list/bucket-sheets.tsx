@@ -9,17 +9,17 @@ import { BottomSheet } from '@/components/bottom-sheet';
 import { showToast } from '@/components/toast';
 import { Button, Icon, Text } from '@/components/ui';
 import { useLoginSheet } from '@/features/auth/login-sheet-provider';
-import { GroupPickerSheet } from '@/features/groups/components/group-picker-sheet';
 import { ListThumbnail } from './components/list-thumbnail';
 import { NameSheet } from './components/name-sheet';
-import { SheetOption } from './components/sheet-option';
 import { BUCKET } from './layout';
 import { useBucketLists, useBucketMutations, useSavedListings, type SaveTarget } from './queries';
 
-// Saving from a heart (Figma 22:2487 -> 24:1225 -> 24:1444 -> 24:1667):
-// actions sheet -> "Your Bucketlist" picker -> "Give it a name" -> first-save sheet.
+// Saving from a heart (Figma 24:1225 -> 24:1444 -> 24:1667):
+// "Your Bucketlist" picker -> "Give it a name" -> first-save sheet. The old
+// actions sheet with "Add to Groups" (group likes) was removed in v2; groups
+// get Suggestions instead (Phase 9).
 
-type Step = 'actions' | 'picker' | 'name' | 'first' | 'groups' | null;
+type Step = 'picker' | 'name' | 'first' | null;
 
 /** Shown once per device: the very first save gets the "Ohhh, your first item here!" sheet. */
 const FIRST_SAVE_KEY = 'moment.bucketFirstSaveSeen';
@@ -42,7 +42,7 @@ export function BucketSheetsProvider({ children }: { children: ReactNode }) {
 
   const [step, setStep] = useState<Step>(null);
   const [target, setTarget] = useState<SaveTarget | null>(null);
-  /** Opened straight on the picker (heart already filled): back closes instead of returning to actions. */
+  /** Heart already filled: the picker stays open for more ticks instead of finishing on the first save. */
   const [pickerOnly, setPickerOnly] = useState(false);
   const [firstListId, setFirstListId] = useState<string | null>(null);
 
@@ -51,13 +51,12 @@ export function BucketSheetsProvider({ children }: { children: ReactNode }) {
   const open = useCallback(
     (t: SaveTarget) => {
       if (!saved.signedIn) {
-        openLoginSheet();
+        openLoginSheet({ reason: 'save' });
         return;
       }
       setTarget(t);
-      const alreadySaved = saved.isTargetSaved(t);
-      setPickerOnly(alreadySaved);
-      setStep(alreadySaved ? 'picker' : 'actions');
+      setPickerOnly(saved.isTargetSaved(t));
+      setStep('picker');
     },
     [saved, openLoginSheet],
   );
@@ -120,19 +119,6 @@ export function BucketSheetsProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider value={value}>
       {children}
 
-      {/* Heart action sheet (22:2487) */}
-      <BottomSheet visible={step === 'actions'} onRequestClose={close} accessibilityLabel="Save" backgroundColor={colors.backgroundMuted}>
-        <View style={[styles.options, { paddingBottom: sheetBottom }]}>
-          <SheetOption icon="heart-outline" title="Add to bucket list" subtitle="Save it for later" onPress={() => setStep('picker')} />
-          <SheetOption
-            icon="users"
-            title="Add to Groups"
-            subtitle="Plan with a team"
-            onPress={() => setStep('groups')}
-          />
-        </View>
-      </BottomSheet>
-
       {/* "Your Bucketlist" picker (24:1225) */}
       <BottomSheet
         visible={step === 'picker'}
@@ -143,11 +129,11 @@ export function BucketSheetsProvider({ children }: { children: ReactNode }) {
         <View style={[styles.picker, { paddingBottom: sheetBottom + 16 }]}>
           <View style={styles.pickerHeader}>
             <Pressable
-              onPress={() => (pickerOnly ? close() : setStep('actions'))}
+              onPress={close}
               hitSlop={10}
               style={styles.pickerBack}
               accessibilityRole="button"
-              accessibilityLabel={pickerOnly ? 'Close' : 'Back'}
+              accessibilityLabel="Close"
             >
               <Icon name="chevron-left" size={28} color="black" />
             </Pressable>
@@ -202,13 +188,6 @@ export function BucketSheetsProvider({ children }: { children: ReactNode }) {
         </View>
       </BottomSheet>
 
-      {/* "Add to Groups": pick or create a group */}
-      <GroupPickerSheet
-        target={step === 'groups' && target ? (target.kind === 'listing' ? { listingId: target.id } : { businessId: target.id }) : null}
-        onBack={() => setStep('actions')}
-        onClose={close}
-      />
-
       {/* "Give it a name" (24:1444) */}
       <NameSheet
         visible={step === 'name'}
@@ -253,12 +232,6 @@ export function useBucketSheets(): BucketSheetsValue {
 const P = BUCKET.picker;
 
 const styles = StyleSheet.create({
-  // Figma: options 38pt below the sheet top, 20pt apart.
-  options: {
-    paddingTop: BUCKET.sheetTop,
-    paddingHorizontal: BUCKET.inset,
-    gap: BUCKET.option.gap,
-  },
   picker: {
     paddingTop: P.headerTop,
     paddingHorizontal: BUCKET.inset,

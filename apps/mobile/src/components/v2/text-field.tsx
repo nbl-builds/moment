@@ -23,6 +23,8 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'placehol
   password?: boolean;
   /** Password strength meter under the field, 0 to 4 segments filled. */
   strength?: number;
+  /** Content before the text (e.g. the "PK +92" chip in Login to book 2009:3958). */
+  leading?: ReactNode;
   /** Content after the text (e.g. a calendar icon). Ignored for password fields. */
   trailing?: ReactNode;
   style?: StyleProp<ViewStyle>;
@@ -43,6 +45,7 @@ export function TextField({
   fill = 'bg',
   password = false,
   strength,
+  leading,
   trailing,
   style,
   accessibilityLabel,
@@ -63,6 +66,7 @@ export function TextField({
         </V2Text>
       ) : null}
       <View style={[styles.field, { backgroundColor: v2Colors[fill] }, focused && styles.focused, Boolean(error) && styles.error]}>
+        {leading}
         <TextInput
           ref={ref}
           {...rest}

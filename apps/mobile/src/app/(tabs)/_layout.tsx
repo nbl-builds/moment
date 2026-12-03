@@ -1,41 +1,42 @@
-import { router } from 'expo-router';
+import type { BottomTabBarProps } from 'expo-router/tabs';
 import { Tabs } from 'expo-router/tabs';
-import { FloatingTabBar, TabBarProvider } from '@/components/tab-bar';
+import { BottomBar, type BottomTab } from '@/components/v2';
 import { PickReservationProvider } from '@/features/bookings/pick-reservation';
-import { exploreStore } from '@/features/explore/store';
-import { useUnread } from '@/features/bookings/queries';
+import { TabBarVisibilityProvider, useTabBarHidden } from '@/features/navigation/tab-bar-visibility';
 
-/**
- * Main app tabs with the floating tab bar. Every tab screen gets the same
- * shrink-on-scroll behaviour through `useCollapsibleTabBarScroll`. The
- * Bookings icon shows the unread chat count; the reservation picker sheet
- * sits above the tab bar.
- */
-export default function TabsLayout() {
-  const unread = useUnread();
-  const badge = unread.total > 99 ? '99+' : unread.total > 0 ? unread.total : undefined;
+/** Tab routes behind each v2 bottom bar tab. Menu shows the Profile screen until the v2 Menu (Phase 11). */
+const ROUTE_OF: Record<BottomTab, string> = { home: 'home', bookings: 'bookings', groups: 'groups', menu: 'profile' };
+const TAB_OF: Record<string, BottomTab> = { home: 'home', bookings: 'bookings', groups: 'groups', profile: 'menu' };
+
+/** The v2 Nav/Bottom Bar (1954:2722) as the tab bar. Explore and its raised button are gone in v2. */
+function V2TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
+  const hidden = useTabBarHidden();
+  if (hidden) return null;
+  const current = state.routes[state.index];
   return (
-    <TabBarProvider>
+    <BottomBar
+      active={TAB_OF[current?.name ?? 'home'] ?? 'home'}
+      onSelect={(tab) => {
+        const route = state.routes.find((r) => r.name === ROUTE_OF[tab]);
+        if (!route) return;
+        const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+        if (route.key !== current?.key && !event.defaultPrevented) navigateToTab(route.key);
+      }}
+    />
+  );
+}
+
+export default function TabsLayout() {
+  return (
+    <TabBarVisibilityProvider>
       <PickReservationProvider>
-        <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <FloatingTabBar {...props} />}>
+        <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <V2TabBar {...props} />}>
           <Tabs.Screen name="home" options={{ title: 'Home' }} />
-          <Tabs.Screen name="bookings" options={{ title: 'Bookings', tabBarBadge: badge }} />
-          {/* The lime Explore button opens Explore full screen over the tabs (no tab bar). */}
-          <Tabs.Screen
-            name="explore"
-            options={{ title: 'Explore' }}
-            listeners={{
-              tabPress: (e) => {
-                e.preventDefault();
-                exploreStore.reset();
-                router.push('/map');
-              },
-            }}
-          />
+          <Tabs.Screen name="bookings" options={{ title: 'Bookings' }} />
           <Tabs.Screen name="groups" options={{ title: 'Groups' }} />
-          <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
+          <Tabs.Screen name="profile" options={{ title: 'Menu' }} />
         </Tabs>
       </PickReservationProvider>
-    </TabBarProvider>
+    </TabBarVisibilityProvider>
   );
 }

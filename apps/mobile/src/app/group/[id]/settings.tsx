@@ -3,7 +3,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BottomSheet } from '@/components/bottom-sheet';
 import { showToast } from '@/components/toast';
 import { BackButton, Icon, Text, Toggle } from '@/components/ui';
 import { useSession } from '@/features/auth/use-session';
@@ -14,19 +13,14 @@ import { api } from '@/lib/api';
 import type { GroupSettings } from '@moment/shared';
 
 const INSET = 20;
-const LIKES = {
-  everyone: { label: 'Everyone', note: 'Everyone in the group can see what you’ve liked' },
-  only_me: { label: 'Only Me', note: 'Only you can see what you’ve liked' },
-} as const;
-
-/** Group Settings (48:5138), Who can see likes? (48:5184), Delete (48:5243). Owner only. */
+/** Group Settings (48:5138) and Delete (48:5243). Owner only. "Who can see likes?" went with group likes in v2. */
 export default function GroupSettingsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const session = useSession();
   const group = useGroup(id);
   const refresh = useRefreshGroups();
-  const [sheet, setSheet] = useState<'likes' | 'delete' | null>(null);
+  const [sheet, setSheet] = useState<'delete' | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [pending, setPending] = useState<GroupSettings>({});
 
@@ -43,7 +37,6 @@ export default function GroupSettingsScreen() {
   // Show changes straight away; the server confirms.
   const sharing = pending.sharingEnabled ?? g.sharing_enabled;
   const isPrivate = (pending.visibility ?? g.visibility) === 'private';
-  const likes = pending.likesVisibility ?? g.likes_visibility;
 
   const save = async (patch: GroupSettings) => {
     setPending((p) => ({ ...p, ...patch }));
@@ -95,21 +88,11 @@ export default function GroupSettingsScreen() {
               variant="mono"
               value={isPrivate}
               onChange={(v) => {
-                if (v && g.is_open_to_match) showToast('Private groups leave Group Match');
                 void save({ visibility: v ? 'private' : 'public' });
               }}
               accessibilityLabel="Make Private"
             />
           </View>
-          <Pressable onPress={() => setSheet('likes')} style={styles.row} accessibilityRole="button" accessibilityLabel={`Who can see likes? ${LIKES[likes].label}`}>
-            <Text variant="subText16" weight="medium" color="secondary" style={styles.label}>
-              Who can see likes?
-            </Text>
-            <Text variant="subText16" weight="medium" color="secondaryTint2">
-              {LIKES[likes].label}
-            </Text>
-            <Icon name="chevron-small" size={16} color="secondary" style={styles.chevron} />
-          </Pressable>
           <Pressable onPress={() => setSheet('delete')} style={[styles.row, styles.delete]} accessibilityRole="button" accessibilityLabel="Delete Group">
             <Icon name="trash-red" size={28} />
             <Text variant="subText16" weight="medium" color="destructive">
@@ -118,34 +101,6 @@ export default function GroupSettingsScreen() {
           </Pressable>
         </View>
       </View>
-
-      <BottomSheet visible={sheet === 'likes'} onRequestClose={() => setSheet(null)} backgroundColor={colors.backgroundMuted} accessibilityLabel="Who can see likes?">
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + 24 }]}>
-          <View style={styles.grabber} />
-          {(['everyone', 'only_me'] as const).map((key) => {
-            const selected = key === likes;
-            return (
-              <Pressable
-                key={key}
-                onPress={() => {
-                  setSheet(null);
-                  if (!selected) void save({ likesVisibility: key });
-                }}
-                style={[styles.option, selected && styles.optionSelected]}
-                accessibilityRole="radio"
-                accessibilityState={{ selected }}
-              >
-                <Text variant="subText16" weight="bold" color="black">
-                  {LIKES[key].label}
-                </Text>
-                <Text variant="subText12" color="blackTint2">
-                  {LIKES[key].note}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </BottomSheet>
 
       <ConfirmSheet
         visible={sheet === 'delete'}
@@ -195,34 +150,13 @@ const styles = StyleSheet.create({
   label: {
     flex: 1,
   },
-  chevron: {
-    transform: [{ rotate: '-90deg' }],
-  },
+
   delete: {
     justifyContent: 'center',
     backgroundColor: colors.invalidSurface,
   },
-  sheet: {
-    paddingTop: 8,
-    paddingHorizontal: INSET,
-    gap: 19,
-  },
-  grabber: {
-    alignSelf: 'center',
-    width: 48,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: colors.chipBorder,
-    marginBottom: 10,
-  },
-  option: {
-    minHeight: 60,
-    borderRadius: 15,
-    paddingHorizontal: 23,
-    paddingVertical: 8,
-    justifyContent: 'center',
-  },
-  optionSelected: {
-    backgroundColor: colors.surface,
-  },
+
+
+
+
 });

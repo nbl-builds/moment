@@ -1,4 +1,4 @@
-import { colors, formatShortDateTime } from '@moment/shared';
+import { colors, formatShortDateTime, v2Space } from '@moment/shared';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -6,12 +6,10 @@ import { Alert, Pressable, RefreshControl, StyleSheet, TextInput, View } from 'r
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showToast } from '@/components/toast';
-import { useCollapsibleTabBarScroll, useTabBarContentInset } from '@/components/tab-bar';
 import { Button, Icon, Text, textStyle } from '@/components/ui';
 import { useLoginSheet } from '@/features/auth/login-sheet-provider';
 import { useSession } from '@/features/auth/use-session';
 import { AvatarStack } from '@/features/groups/components/avatar-stack';
-import { hasSeenGroupsIntro } from '@/features/groups/intro-seen';
 import { activeMembers, useMyGroups, useRefreshGroups, type MyGroupRow } from '@/features/groups/queries';
 import { Skeleton } from '@/features/home/components/skeleton';
 import { api } from '@/lib/api';
@@ -20,12 +18,10 @@ const INSET = 20;
 
 /**
  * Groups tab (48:3071 empty, 48:3142 list). "+" and "Create group" open the
- * Moment Groups intro the first time, New Group after that.
+ * New Group (the old Moment Groups intro was removed with Group Match in v2).
  */
 export default function GroupsTab() {
   const insets = useSafeAreaInsets();
-  const bottomInset = useTabBarContentInset();
-  const onScroll = useCollapsibleTabBarScroll();
   const session = useSession();
   const { openLoginSheet } = useLoginSheet();
   const groups = useMyGroups();
@@ -33,8 +29,8 @@ export default function GroupsTab() {
   const [query, setQuery] = useState('');
 
   const create = async () => {
-    if (!session) return openLoginSheet();
-    router.push((await hasSeenGroupsIntro()) ? '/group/new' : '/group/intro');
+    if (!session) return openLoginSheet({ reason: 'join' });
+    router.push('/group/new');
   };
 
   const answerInvite = (row: MyGroupRow) =>
@@ -123,10 +119,9 @@ export default function GroupsTab() {
   return (
     <View style={styles.screen}>
       <Animated.ScrollView
-        onScroll={onScroll}
         scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingTop: insets.top + 56, paddingBottom: bottomInset }}
+        contentContainerStyle={{ paddingTop: insets.top + 56, paddingBottom: v2Space.screenBottom }}
         refreshControl={<RefreshControl refreshing={groups.isRefetching} onRefresh={() => void groups.refetch()} />}
       >
         <View style={styles.header}>

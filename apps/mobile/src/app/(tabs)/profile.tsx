@@ -1,4 +1,4 @@
-import { colors } from '@moment/shared';
+import { colors, v2Space } from '@moment/shared';
 import * as Application from 'expo-application';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Image } from 'expo-image';
@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useCollapsibleTabBarScroll, useHideTabBarWhile, useTabBarContentInset } from '@/components/tab-bar';
+import { useHideTabBarWhile } from '@/features/navigation/tab-bar-visibility';
 import { showToast } from '@/components/toast';
 import { Button, Icon, Text } from '@/components/ui';
 import { setGuestMode } from '@/features/auth/guest-mode';
@@ -33,8 +33,6 @@ function appVersion(): string {
 /** Profile tab (48:3255 full, 48:3423 top). Keeps the app's floating tab bar. */
 export default function ProfileTab() {
   const insets = useSafeAreaInsets();
-  const onScroll = useCollapsibleTabBarScroll();
-  const bottomInset = useTabBarContentInset();
   const session = useSession();
   const me = useMyProfile();
   const unread = useUnreadCount();
@@ -79,9 +77,8 @@ export default function ProfileTab() {
   return (
     <View style={styles.screen}>
       <Animated.ScrollView
-        onScroll={onScroll}
         scrollEventThrottle={16}
-        contentContainerStyle={{ paddingTop: insets.top + 56, paddingBottom: bottomInset }}
+        contentContainerStyle={{ paddingTop: insets.top + 56, paddingBottom: v2Space.screenBottom }}
       >
         <View style={styles.header}>
           <Text variant="h3" color="secondary" style={styles.title} accessibilityRole="header">

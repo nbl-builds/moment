@@ -5,29 +5,17 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Sha
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { showToast } from '@/components/toast';
-import { Button, Icon, Text } from '@/components/ui';
+import { Icon, Text } from '@/components/ui';
+import { useLoginSheetForGuests } from '@/features/auth/guest-gate';
 import { useSession } from '@/features/auth/use-session';
 import { NameSheet } from '@/features/bucket-list/components/name-sheet';
 import { SheetOption } from '@/features/bucket-list/components/sheet-option';
-import { openBusiness, openListing } from '@/features/business/navigation';
-import { exploreStore } from '@/features/explore/store';
+import { openListing } from '@/features/business/navigation';
 import { AvatarStack } from '@/features/groups/components/avatar-stack';
 import { ConfirmSheet } from '@/features/groups/components/confirm-sheet';
 import { InviteSheet } from '@/features/groups/components/invite-sheet';
-import { LikedCard } from '@/features/groups/components/liked-card';
-import { MatchDeck } from '@/features/groups/components/match-deck';
 import { MembersSheet } from '@/features/groups/components/members-sheet';
-import {
-  activeMembers,
-  likedItems,
-  useGroup,
-  useGroupLikes,
-  useGroupMatches,
-  useGroupRecommendations,
-  useRefreshGroups,
-  useSendMatch,
-  type GroupDetail,
-} from '@/features/groups/queries';
+import { activeMembers, useGroup, useGroupRecommendations, useRefreshGroups, type GroupDetail } from '@/features/groups/queries';
 import { ListingCard } from '@/features/home/components/listing-card';
 import { HOME } from '@/features/home/layout';
 import { useBucketList } from '@/features/home/use-bucket-list';
@@ -43,6 +31,7 @@ export default function GroupScreen() {
   const { id, invite } = useLocalSearchParams<{ id: string; invite?: string }>();
   const session = useSession();
   const group = useGroup(id);
+  useLoginSheetForGuests('join');
   if (session === null) return <ComingNext title="Group" note="Log in to see your groups." />;
   if (group.isPending) {
     return (
@@ -59,10 +48,7 @@ function Group({ group: g, me, startWithInvite, refreshing, onRefresh }: { group
   const insets = useSafeAreaInsets();
   const bucket = useBucketList();
   const refresh = useRefreshGroups();
-  const likes = useGroupLikes(g.id);
-  const matches = useGroupMatches(g.id, g.is_open_to_match);
   const recs = useGroupRecommendations(g.id);
-  const sendMatch = useSendMatch(g.id);
   // Opened from a bucket list's "Invite others": start on Invite.
   const [sheet, setSheet] = useState<Sheet>(startWithInvite ? 'invite' : null);
   const [busy, setBusy] = useState(false);
@@ -71,7 +57,6 @@ function Group({ group: g, me, startWithInvite, refreshing, onRefresh }: { group
   const isOwner = g.owner_id === me;
   const isAdmin = mine?.role === 'owner' || mine?.role === 'admin';
   const people = activeMembers(g.members);
-  const items = likedItems(likes.data ?? []);
   const memberIds = g.members.filter((m) => m.status === 'active' || m.status === 'invited').map((m) => m.user_id);
 
   const shareLink = async () => {
@@ -107,16 +92,6 @@ function Group({ group: g, me, startWithInvite, refreshing, onRefresh }: { group
     }
   };
 
-  const openToMatch = async () => {
-    try {
-      await api.groups.updateSettings(g.id, { isOpenToMatch: true });
-      await refresh();
-      showToast('Your group is open to Group Match');
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Couldn’t change the setting');
-    }
-  };
-
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -148,87 +123,6 @@ function Group({ group: g, me, startWithInvite, refreshing, onRefresh }: { group
           </Pressable>
           <View style={styles.divider} />
         </View>
-
-        {/* Liked by group */}
-        <SectionTitle title="Liked by group" />
-        {likes.isPending ? (
-          <ActivityIndicator style={styles.state} color={colors.secondary} />
-        ) : items.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Text variant="body16" weight="bold" color="secondary">
-              Nothing liked yet
-            </Text>
-            <Text variant="body14" weight="medium" color="secondaryTint2" align="center">
-              Tap the heart on any experience and choose “Add to Groups” to save it here.
-            </Text>
-            <Button
-              label="Browse experiences"
-              size="small"
-              variant="dark"
-              onPress={() => {
-                exploreStore.reset();
-                router.push('/map');
-              }}
-              style={styles.emptyButton}
-            />
-          </View>
-        ) : (
-          <FlatList
-            horizontal
-            data={items}
-            keyExtractor={(i) => i.key}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.rail}
-            snapToInterval={HOME.card.width + 20}
-            decelerationRate="fast"
-            renderItem={({ item }) => (
-              <LikedCard
-                like={item.like}
-                people={item.people}
-                saved={item.like.listing ? bucket.isSaved(item.like.listing.id) : bucket.isBusinessSaved(item.like.business?.id ?? '')}
-                onToggleSaved={() => (item.like.listing ? bucket.toggle(item.like.listing.id) : bucket.toggleBusiness(item.like.business!.id))}
-                onPress={() => (item.like.listing ? openListing(item.like.listing) : openBusiness(item.like.business!.slug))}
-              />
-            )}
-          />
-        )}
-
-        {/* Group Match */}
-        {g.is_open_to_match ? (
-          <>
-            <SectionTitle title="Group Match" />
-            {matches.isPending ? (
-              <ActivityIndicator style={styles.state} color={colors.secondary} />
-            ) : (matches.data ?? []).length === 0 ? (
-              <Text variant="body14" weight="medium" color="secondaryTint2" style={styles.note}>
-                No groups to match with{g.destination_city ? ` in ${g.destination_city}` : ''} yet. Check back soon.
-              </Text>
-            ) : (
-              <MatchDeck
-                matches={matches.data as Parameters<typeof MatchDeck>[0]['matches']}
-                onHeart={(m) => {
-                  const sent = m.request_status !== null;
-                  sendMatch.mutate({ toGroupId: m.id, sent });
-                  if (!sent) showToast(`Match request sent to ${m.name}`);
-                }}
-              />
-            )}
-          </>
-        ) : (
-          isAdmin && (
-            <View style={styles.prompt}>
-              <View style={styles.promptText}>
-                <Text variant="body16" weight="bold" color="secondary">
-                  Find groups to plan with
-                </Text>
-                <Text variant="body12" weight="medium" color="secondaryTint2">
-                  Open your group to Group Match to meet groups going{g.destination_city ? ` to ${g.destination_city}` : ' your way'}. Your group becomes public.
-                </Text>
-              </View>
-              <Button label="Turn on" size="small" variant="dark" onPress={() => void openToMatch()} />
-            </View>
-          )
-        )}
 
         {/* Recommended Group */}
         <SectionTitle title="Recommended Group" />
@@ -398,34 +292,6 @@ const styles = StyleSheet.create({
   },
   state: {
     marginVertical: 30,
-  },
-  note: {
-    marginHorizontal: INSET,
-  },
-  emptyCard: {
-    marginHorizontal: INSET,
-    padding: 24,
-    borderRadius: 15,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    gap: 6,
-  },
-  emptyButton: {
-    marginTop: 10,
-  },
-  prompt: {
-    marginTop: 30,
-    marginHorizontal: INSET,
-    padding: 16,
-    borderRadius: 15,
-    backgroundColor: colors.primaryTint6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  promptText: {
-    flex: 1,
-    gap: 4,
   },
   options: {
     paddingTop: 8,

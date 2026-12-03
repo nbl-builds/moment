@@ -1,11 +1,10 @@
-import { colors } from '@moment/shared';
+import { colors, v2Space } from '@moment/shared';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useCollapsibleTabBarScroll, useTabBarContentInset } from '@/components/tab-bar';
 import { useLoginSheet } from '@/features/auth/login-sheet-provider';
 import { useSession } from '@/features/auth/use-session';
 import { AreaTile } from '@/features/home/components/area-tile';
@@ -39,8 +38,6 @@ const CARD = HOME.card;
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { permissions } = useLocalSearchParams<{ permissions?: string }>();
-  const onScroll = useCollapsibleTabBarScroll();
-  const bottomInset = useTabBarContentInset();
   const session = useSession();
   const { openLoginSheet } = useLoginSheet();
   const data = useHomeData();
@@ -95,10 +92,9 @@ export default function HomeScreen() {
   return (
     <View style={styles.screen}>
       <Animated.ScrollView
-        onScroll={onScroll}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: headerHeight + HOME.headerBottom / 2, paddingBottom: bottomInset }}
+        contentContainerStyle={{ paddingTop: headerHeight + HOME.headerBottom / 2, paddingBottom: v2Space.screenBottom }}
         refreshControl={
           <RefreshControl refreshing={data.refreshing} onRefresh={data.refresh} progressViewOffset={headerHeight} />
         }
@@ -224,7 +220,7 @@ export default function HomeScreen() {
         <HomeHeader
           onSearch={() => go('/search')}
           onFilters={() => go('/filters')}
-          onBucketList={() => (session ? go('/bucket-list') : openLoginSheet())}
+          onBucketList={() => (session ? go('/bucket-list') : openLoginSheet({ reason: 'save' }))}
         />
       </View>
 

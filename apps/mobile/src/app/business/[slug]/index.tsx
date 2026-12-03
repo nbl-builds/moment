@@ -16,6 +16,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button, Icon, Text } from '@/components/ui';
+import { useGuestGate } from '@/features/auth/guest-gate';
 import { useLoginSheet } from '@/features/auth/login-sheet-provider';
 import { useSession } from '@/features/auth/use-session';
 import { useBucketSheets } from '@/features/bucket-list/bucket-sheets';
@@ -82,6 +83,7 @@ export default function BusinessScreen() {
   const queryClient = useQueryClient();
   const session = useSession();
   const { openLoginSheet } = useLoginSheet();
+  const { requireAccount } = useGuestGate();
   const bucket = useBucketSheets();
   const saved = useSavedListings();
 
@@ -150,8 +152,9 @@ export default function BusinessScreen() {
   const serviceHeading = serviceFilter === 'all' ? 'All Services' : (categories.find((c) => c.value === serviceFilter)?.label ?? 'Services');
 
   const toggleCart = (serviceId: string) => biz && serviceCart.toggle(biz.id, serviceId);
+  // Guests get "Log in to book"; the cart is kept, so they continue from here after signing in.
   const continueToBooking = () =>
-    biz && router.push({ pathname: '/booking/new', params: { businessId: biz.id, services: cart.join(',') } });
+    biz && requireAccount('book', () => router.push({ pathname: '/booking/new', params: { businessId: biz.id, services: cart.join(',') } }));
 
   const writeReview = () => {
     if (!session) {

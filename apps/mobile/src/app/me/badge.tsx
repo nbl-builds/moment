@@ -66,7 +66,7 @@ export default function QuizBadgeScreen() {
             <Button label="Take the quiz" variant="dark" onPress={() => router.push('/quiz')} style={styles.explore} />
           )}
 
-          <Button label="Let’s Explore" onPress={() => router.push('/map')} style={styles.explore} />
+          <Button label="Browse places" onPress={() => router.navigate('/home')} style={styles.explore} />
         </ScrollView>
       )}
     </View>

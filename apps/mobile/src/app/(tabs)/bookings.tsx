@@ -1,10 +1,9 @@
-import { colors } from '@moment/shared';
+import { colors, v2Space } from '@moment/shared';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useCollapsibleTabBarScroll, useTabBarContentInset } from '@/components/tab-bar';
 import { Button, Icon, Text } from '@/components/ui';
 import { useLoginSheet } from '@/features/auth/login-sheet-provider';
 import { useSession } from '@/features/auth/use-session';
@@ -25,8 +24,6 @@ const B = BOOKINGS;
  */
 export default function BookingsTab() {
   const insets = useSafeAreaInsets();
-  const bottomInset = useTabBarContentInset();
-  const onScroll = useCollapsibleTabBarScroll();
   const session = useSession();
   const { openLoginSheet } = useLoginSheet();
   const active = useActiveBookings();
@@ -71,8 +68,8 @@ export default function BookingsTab() {
     body = (
       <Empty
         title="No bookings yet"
-        note="When you book an experience or a service, you’ll see it here."
-        action={{ label: 'Explore', onPress: () => router.push('/map') }}
+        note="When you book a service or a trip, you’ll see it here."
+        action={{ label: 'Browse places', onPress: () => router.navigate('/home') }}
       />
     );
   } else {
@@ -90,10 +87,9 @@ export default function BookingsTab() {
   return (
     <View style={styles.screen}>
       <Animated.ScrollView
-        onScroll={onScroll}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: insets.top + B.titleTop, paddingBottom: bottomInset }}
+        contentContainerStyle={{ paddingTop: insets.top + B.titleTop, paddingBottom: v2Space.screenBottom }}
         refreshControl={<RefreshControl refreshing={active.isRefetching} onRefresh={refresh} />}
       >
         <View style={[styles.inset, styles.header]}>
