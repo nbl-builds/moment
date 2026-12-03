@@ -69,7 +69,7 @@ export default function MembershipsScreen() {
       <State
         title="No memberships yet"
         body="Spas, salons and studios offer monthly plans with sessions included. Find one near you."
-        action={{ label: 'Explore', onPress: () => router.push('/map') }}
+        action={{ label: 'Browse places', onPress: () => router.navigate('/home') }}
       />
     ) : (
       <View style={styles.list}>

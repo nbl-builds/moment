@@ -45,6 +45,8 @@ export const v2Colors = {
   errorBorder: palette.v2ErrorBorder,
   /** Disabled stepper button border. */
   disabledBorder: palette.v2DisabledBorder,
+  /** Outlined social buttons (Login to book 2009:3958). */
+  socialBorder: palette.v2SocialBorder,
 } as const;
 
 export type V2ColorToken = keyof typeof v2Colors;
@@ -117,6 +119,8 @@ export const v2Radii = {
   cardLg: 24,
   /** Bottom sheets. */
   sheet: 28,
+  /** Country code chip inside the phone field ("PK +92"). */
+  chip: 10,
   /** Text fields and OTP cells. */
   field: 16,
   /** Option rows in sheets (radio rows, stepper rows) and filter chips. */
@@ -221,6 +225,14 @@ export const v2Space = {
   navPillTop: 4,
   navIconTop: 8,
   navLabelTop: 42,
+  /** Tab screens: space under the last card, above the bottom bar (Home 2009:3960: 140 bottom padding minus the 100pt bar). */
+  screenBottom: 40,
+  /** Country code chip inside the phone field: 10 / 6. */
+  chipX: 10,
+  chipY: 6,
+  /** Social button icon to label, and between social buttons. */
+  socialIconGap: 8,
+  socialGap: 10,
   avatarPlusGap: 8,
   plusX: 6,
 } as const;

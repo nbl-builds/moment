@@ -9,7 +9,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showToast } from '@/components/toast';
 import { BackButton, Button, Icon, Text } from '@/components/ui';
 import { useLoginSheet } from '@/features/auth/login-sheet-provider';
-import { returnAfterSignIn } from '@/features/auth/sign-in-flow';
 import { useMyProfile, useSession } from '@/features/auth/use-session';
 import { BusinessCard } from '@/features/booking/components/business-card';
 import { Card, Divider, Line, SectionHeader, TextLink } from '@/features/booking/components/card';
@@ -153,8 +152,7 @@ function Confirm({ draft, success, onSuccess }: { draft: BookingDraft; success: 
                 : null;
 
   const askToSignIn = () => {
-    returnAfterSignIn('/booking/confirm');
-    openLoginSheet();
+    openLoginSheet({ reason: 'book', returnTo: '/booking/confirm' });
   };
 
   const pickPhoto = async () => {

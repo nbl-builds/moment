@@ -102,6 +102,7 @@ export const palette = {
   // Mobile v2 (App Design 2), new in v2
   v2CheckBorder: '#B2B8BA', // square checkbox border (sign up 2009:3162, Language sheet 2003:3952)
   v2ErrorBorder: '#F27333', // OTP cell error border (2008:3238)
+  v2SocialBorder: '#E0E3E5', // Apple / Google / Email buttons (Login to book 2009:3958)
   v2DisabledBorder: '#D9D9D9', // disabled stepper button border (Guests sheet 1994:3987)
   // Adventure Quiz thermometer illustration (20:2453)
   thermometerBlue: '#2979C1',

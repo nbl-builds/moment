@@ -7,8 +7,8 @@ import { ComingNext } from '@/features/placeholders/coming-next';
 import { api } from '@/lib/api';
 
 /**
- * Old links to `/listing/<id or slug>`: experiences go to Experience details,
- * services to their business on the Services tab.
+ * Old links to `/listing/<id or slug>`: every listing opens its business
+ * (services on the Services tab). Experience details were removed in v2.
  */
 export default function ListingRedirect() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -17,8 +17,7 @@ export default function ListingRedirect() {
 
   useEffect(() => {
     if (!l) return;
-    if (l.type === 'service') router.replace({ pathname: '/business/[slug]', params: { slug: l.business.slug, tab: 'services' } });
-    else router.replace({ pathname: '/experience/[id]', params: { id: l.id } });
+    router.replace({ pathname: '/business/[slug]', params: l.type === 'service' ? { slug: l.business.slug, tab: 'services' } : { slug: l.business.slug } });
   }, [l]);
 
   if (listing.isError) return <ComingNext title="Not found" note="This listing isn’t available any more." />;

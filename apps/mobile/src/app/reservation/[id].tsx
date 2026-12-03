@@ -149,10 +149,8 @@ function Reservation({ booking: b, refreshing, onRefresh }: { booking: BookingDe
     }
   };
 
-  const bookAgain = () =>
-    b.listing.booking_mode === 'slot'
-      ? router.push({ pathname: '/booking/dates/[listingId]', params: { listingId: b.listing.id } })
-      : router.push({ pathname: '/business/[slug]', params: { slug: b.business.slug, tab: 'services' } });
+  // Experience slot booking was removed with Experiences in v2: every booking is booked again from its business.
+  const bookAgain = () => router.push({ pathname: '/business/[slug]', params: { slug: b.business.slug, tab: 'services' } });
 
   const minutes = Math.round((new Date(endsAt).getTime() - new Date(startsAt).getTime()) / 60_000);
   const lines = b.items.length

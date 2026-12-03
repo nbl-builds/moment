@@ -3,8 +3,9 @@
 Keep this file current: tick items as they land and update **Next up** so any session can pick up where the last one stopped.
 
 ## Next up
+- **Mobile v2 rebuild (current phase)**: see `docs/MOMENT_MOBILE_PLAN.md` and `docs/V2_GAP_LIST.md` (progress table). Phase 2 (navigation shell, guest mode, Login to book sheet) is in review on `feat/mobile-v2-nav`; Explore, Experience details, Host Profile, Group Match and group likes are removed from the app
 - **Business portal (current phase, `apps/web`)**: sign up / login / recovery and the main area (Dashboard, Calendar, Inbox, Listings, Insights, Reviews) Listing Details (`/business/listings/[id]`) and the Create New Listing wizard (`/business/listings/new`, `/business/listings/[id]/edit?step=`) Profile and Account Settings are done. Next: Notifications in the portal, then super admin (`/admin`, incl. listing review). Demo login (local and staging): `portal@moment.test` / `password123` (owner; `manager.portal@` and `staff.portal@` for roles)
-- Maps: Explore uses react-native-maps with the default provider (Apple Maps on iOS, muted style; Google on Android). Decide Mapbox vs Google before launch; Figma's grey map style needs the Google provider (`customMapStyle`) or Mapbox
+- Maps: Explore was removed in v2 (no map for now). Before it went, it used react-native-maps with the default provider (Apple Maps on iOS, muted style; Google on Android). Decide Mapbox vs Google before launch; Figma's grey map style needs the Google provider (`customMapStyle`) or Mapbox
 - Phase 1 remaining: Supabase Auth providers for production (a Pakistan SMS provider for phone OTP, email, Apple, Google, Facebook). Locally, phone OTP works with the test numbers in `supabase/config.toml` (`+92 308 4282001` / `051518`, `+92 300 1234567` / `123456`)
 - Sign-in providers at the end: a Pakistan SMS provider (production phone OTP), Apple, Google and Facebook (buttons show "Coming soon" today), and production SMTP for auth emails (templates in `supabase/templates`)
 - Before launch: rate-limit `email_sign_in_method` (it reveals whether an email has an account), and set `moment://**` as a redirect URL on the hosted project

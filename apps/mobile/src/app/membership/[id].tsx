@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Icon, Text } from '@/components/ui';
+import { useGuestGate } from '@/features/auth/guest-gate';
 import { planPeriodLabel } from '@/features/business/components/plan-card';
 import { Skeleton } from '@/features/home/components/skeleton';
 import { api } from '@/lib/api';
@@ -33,6 +34,7 @@ function planServices(plan: Plan): { title: string; subtitle: string }[] {
 export default function MembershipDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const { requireAccount } = useGuestGate();
   const plan = useQuery({ queryKey: ['membership-plan', id], queryFn: () => api.catalog.getMembershipPlan(id), enabled: Boolean(id) });
   const p = plan.data;
 
@@ -115,7 +117,7 @@ export default function MembershipDetailsScreen() {
       {p && (
         <Button
           label="Apply Membership"
-          onPress={() => router.push({ pathname: '/booking/new', params: { businessId: p.business_id ?? '', planId: p.id } })}
+          onPress={() => requireAccount('book', () => router.push({ pathname: '/booking/new', params: { businessId: p.business_id ?? '', planId: p.id } }))}
           style={[styles.apply, { bottom: insets.bottom + 13 }]}
         />
       )}

@@ -40,7 +40,7 @@ export default function BucketListDetailScreen() {
   const { place } = useUserPlace();
   const queryClient = useQueryClient();
 
-  /** "Invite others": the list becomes a group (same name, cover and items), then Invite opens. */
+  /** "Invite others": the list becomes a group (same name and cover), then Invite opens. Items are not copied: group likes were removed in v2. */
   const inviteOthers = async () => {
     const data = list.data;
     if (!data) return;
@@ -54,11 +54,6 @@ export default function BucketListDetailScreen() {
         destinationCity: place.city ?? undefined,
         coverUrl: data.items.find((i) => i.listing)?.listing?.media[0]?.url ?? data.items.find((i) => i.business)?.business?.cover_url ?? undefined,
       });
-      await Promise.all(
-        data.items.map((i) =>
-          i.listing ? api.groups.like(group.id, { listingId: i.listing.id }) : i.business ? api.groups.like(group.id, { businessId: i.business.id }) : null,
-        ),
-      );
       await queryClient.invalidateQueries({ queryKey: ['groups'] });
       router.push({ pathname: '/group/[id]', params: { id: group.id, invite: '1' } });
     } catch (e) {

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Icon, Text } from '@/components/ui';
+import { useLoginSheetForGuests } from '@/features/auth/guest-gate';
 import { useMyProfile, useSession } from '@/features/auth/use-session';
 import { CHAT } from '@/features/bookings/layout';
 import { uploadVoiceNote } from '@/features/bookings/mock';
@@ -30,6 +31,7 @@ const TYPING_THROTTLE_MS = 2500;
 export default function ChatScreen() {
   const { businessId } = useLocalSearchParams<{ businessId: string }>();
   const session = useSession();
+  useLoginSheetForGuests('message');
   if (session === null) return <ComingNext title="Chat" note="Log in to chat with businesses." />;
   if (!session || !businessId) return <View style={[styles.screen, styles.center]}><ActivityIndicator color={colors.secondary} /></View>;
   return <Chat businessId={businessId} me={session.user.id} />;

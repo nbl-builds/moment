@@ -41,7 +41,14 @@ Biggest pieces of work: Groups v2 (tabs inside a group, suggestions and votes, p
 | 0 Audit | **Done** 2026-12-03 | this file |
 | 1 Foundations: tokens | **Done** 2026-12-03 | `packages/shared/src/tokens/v2.ts` |
 | 1 Foundations: shared components | **Done** 2026-12-03 (3 batches, all on `staging`) | `apps/mobile/src/components/v2` |
-| 2 Navigation shell | Next | wire `BottomBar` into `app/(tabs)`, remove Explore, rename Profile to Menu, guest mode and Login to book sheet |
+| 2 Navigation shell | **In review** on `feat/mobile-v2-nav` | `app/(tabs)/_layout.tsx` (v2 `BottomBar`; Menu shows Profile), `features/auth/login-to-book-sheet.tsx` + `guest-gate.ts`. Removed: Explore (`/map`, store, tab), Experience details, `booking/dates`, Host Profile, Group Match, group likes ("Add to Groups", Liked by group, likes visibility), Moment Groups intro |
+
+Phase 2 notes:
+- Experience and host cards (Home, See all, Search results, bucket lists, group recommendations) now open their business page; Top Hosts becomes Top pros in the Home phase. Old `/listing/<id>` links open the business
+- The Bookings unread badge is gone with the old bar (the v2 bar has no badge); unread shows again in the v2 Bookings and chat entry points
+- Login to book keeps the phone field from Figma because sign-in is still phone OTP (with the dev bypass); the auth phase moves it to email first, with phone behind the OTP flag. "Skip for now" is not in Figma: it closes the sheet (on onboarding it starts guest browsing)
+- Guest gates: book (business Continue, membership Apply, Confirm Reservation), save (hearts, Bucket List), join (New group, group links), message (chat links). After signing in the guest lands back on the screen they were on (15 min)
+- `features/business/components/about-section.tsx` still shows a small map (react-native-maps); it goes with the Business details phase
 
 Temporary: the Components dev screen (`apps/mobile/src/app/dev/components.tsx`, `features/dev/components-batch-2.tsx`) and its dev pill (`components/dev-components-button.tsx`, development builds only). Remove them when Phase 1 checks are no longer needed.
 
@@ -51,7 +58,7 @@ All built in `apps/mobile/src/components/v2` (import from `@/components/v2`), wi
 
 | Component | Node | Status | v2 code | Replaces (old code) | Notes |
 |---|---|---|---|---|---|
-| Nav/Bottom Bar | 1954:2722 | **done** (not wired) | `nav-bars.tsx` (`BottomBar`) | `components/tab-bar/floating-tab-bar.tsx`, `app/(tabs)/_layout.tsx` | Phase 2 wires it and drops Explore and shrink-on-scroll |
+| Nav/Bottom Bar | 1954:2722 | **done** (wired in Phase 2) | `nav-bars.tsx` (`BottomBar`) | `components/tab-bar/floating-tab-bar.tsx`, `app/(tabs)/_layout.tsx` | Phase 2 wires it and drops Explore and shrink-on-scroll |
 | Nav/Group Bar | 1958:3886 | **done** (not wired) | `nav-bars.tsx` (`GroupBar`) | none | Needs a nested tab layout under `app/group/[id]` (Phase 8) |
 | Screen | | **done** | `screen.tsx` | | Grey or white page, safe areas, 20pt margins |
 | BackButton | | **done** | `back-button.tsx` | `components/ui/back-button.tsx` | 44pt white circle |
