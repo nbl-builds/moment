@@ -910,6 +910,7 @@ export type Database = {
           name: string;
           phone: string | null;
           primary_category_id: string | null;
+          provider_type: Database["public"]["Enums"]["provider_type"];
           rating_avg: number;
           rating_count: number;
           slug: string;
@@ -935,6 +936,7 @@ export type Database = {
           name: string;
           phone?: string | null;
           primary_category_id?: string | null;
+          provider_type: Database["public"]["Enums"]["provider_type"];
           rating_avg?: number;
           rating_count?: number;
           slug: string;
@@ -959,6 +961,7 @@ export type Database = {
           name?: string;
           phone?: string | null;
           primary_category_id?: string | null;
+          provider_type?: Database["public"]["Enums"]["provider_type"];
           rating_avg?: number;
           rating_count?: number;
           slug?: string;
@@ -3730,6 +3733,38 @@ export type Database = {
         };
         Returns: string;
       };
+      discover_providers: {
+        Args: {
+          p_category_slugs?: string[];
+          p_city?: string;
+          p_lat?: number;
+          p_limit?: number;
+          p_lng?: number;
+          p_open_now?: boolean;
+          p_sort?: string;
+          p_types?: Database["public"]["Enums"]["provider_type"][];
+        };
+        Returns: {
+          area: string;
+          booking_count: number;
+          category_name: string;
+          city: string;
+          cover_url: string;
+          currency: string;
+          distance_km: number;
+          from_price: number;
+          id: string;
+          is_verified: boolean;
+          logo_url: string;
+          name: string;
+          open_now: boolean;
+          provider_type: Database["public"]["Enums"]["provider_type"];
+          rating_avg: number;
+          rating_count: number;
+          slug: string;
+          tagline: string;
+        }[];
+      };
       duplicate_listing: { Args: { p_listing_id: string }; Returns: string };
       email_sign_in_method: { Args: { p_email: string }; Returns: string };
       explore_businesses: {
@@ -3860,6 +3895,58 @@ export type Database = {
         Returns: {
           listing_id: string;
           score: number;
+        }[];
+      };
+      group_trips: {
+        Args: {
+          p_city?: string;
+          p_limit?: number;
+          p_max_price?: number;
+          p_tag?: string;
+          p_this_month?: boolean;
+        };
+        Returns: {
+          business_id: string;
+          business_name: string;
+          business_slug: string;
+          city: string;
+          cover_url: string;
+          currency: string;
+          duration_minutes: number;
+          id: string;
+          next_starts_at: string;
+          price_amount: number;
+          price_unit: Database["public"]["Enums"]["price_unit"];
+          provider_type: Database["public"]["Enums"]["provider_type"];
+          rating_avg: number;
+          rating_count: number;
+          seats_left: number;
+          slug: string;
+          title: string;
+        }[];
+      };
+      just_for_you: {
+        Args: { p_city?: string; p_kind?: string; p_limit?: number };
+        Returns: {
+          affinity: number;
+          area: string;
+          business_id: string;
+          business_name: string;
+          business_slug: string;
+          city: string;
+          cover_url: string;
+          currency: string;
+          duration_minutes: number;
+          has_badge: boolean;
+          id: string;
+          price_amount: number;
+          price_unit: Database["public"]["Enums"]["price_unit"];
+          provider_type: Database["public"]["Enums"]["provider_type"];
+          rating_avg: number;
+          rating_count: number;
+          slug: string;
+          title: string;
+          type: Database["public"]["Enums"]["listing_type"];
         }[];
       };
       listing_distances: {
@@ -4279,6 +4366,7 @@ export type Database = {
       payout_model: "direct" | "platform_collect";
       payout_status: "pending" | "processing" | "paid" | "failed";
       price_unit: "per_person" | "per_booking";
+      provider_type: "shop" | "solo_pro" | "tour_company";
       quiz_question_kind:
         "photo_list" | "emoji_list" | "glass" | "seat" | "slider";
       recommendation_status: "new" | "reviewed" | "onboarded" | "rejected";
@@ -4458,6 +4546,7 @@ export const Constants = {
       payout_model: ["direct", "platform_collect"],
       payout_status: ["pending", "processing", "paid", "failed"],
       price_unit: ["per_person", "per_booking"],
+      provider_type: ["shop", "solo_pro", "tour_company"],
       quiz_question_kind: [
         "photo_list",
         "emoji_list",

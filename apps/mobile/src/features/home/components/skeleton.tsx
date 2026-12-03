@@ -1,4 +1,4 @@
-import { colors } from '@moment/shared';
+import { colors, v2Colors } from '@moment/shared';
 import { useEffect } from 'react';
 import { type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
@@ -14,11 +14,13 @@ interface SkeletonProps {
   width: DimensionValue;
   height: DimensionValue;
   radius?: number;
+  /** White blocks on the grey v2 pages; grey (default) on white ones. */
+  tone?: 'grey' | 'white';
   style?: StyleProp<ViewStyle>;
 }
 
 /** Grey placeholder block that gently pulses while a section loads (still with Reduce Motion). */
-export function Skeleton({ width, height, radius = 12, style }: SkeletonProps) {
+export function Skeleton({ width, height, radius = 12, tone = 'grey', style }: SkeletonProps) {
   const reduceMotion = useReducedMotion();
   const opacity = useSharedValue(1);
 
@@ -32,7 +34,7 @@ export function Skeleton({ width, height, radius = 12, style }: SkeletonProps) {
 
   return (
     <Animated.View
-      style={[{ width, height, borderRadius: radius, backgroundColor: colors.secondaryTint6 }, pulse, style]}
+      style={[{ width, height, borderRadius: radius, backgroundColor: tone === 'white' ? v2Colors.card : colors.secondaryTint6 }, pulse, style]}
       accessibilityLabel="Loading"
     />
   );

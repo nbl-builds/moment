@@ -220,6 +220,10 @@ export const v2Space = {
   /** Photo card text and pill inset. */
   photoInset: 14,
   photoTextGap: 4,
+  /** Pills on a photo card, and the Group Trips See all title block beside its price (1989:3940 / 3945). */
+  photoPillGap: 6,
+  photoBesideGap: 10,
+  photoBesideLineGap: 3,
   /** Nav bars: tabs start 8 below the bar's top edge; labels sit 42 below the tab top. */
   navTop: 8,
   navPillTop: 4,
@@ -425,6 +429,93 @@ export const v2Onboarding = {
 } as const;
 
 /** Photo card scrim: dark from 0% to 10% (at 35% height) to 92% at the bottom (Home Group Trips 1988:3775). */
+/** v2 Home and its See all screens (Home 1988:3862, See all 1989:3576 / 3724 / 3862 / 3974). */
+export const v2Home = {
+  /** Space between Home blocks (top, categories, sections). */
+  sectionGap: 24,
+  /** Header + search block gap; section title to its content. */
+  topGap: 16,
+  headerToContent: 12,
+  /** Header: city row (pin 18, gap 4), 44pt round buttons 8 apart, 22pt icons. */
+  pin: 18,
+  cityGap: 4,
+  headerButton: 44,
+  headerButtonGap: 8,
+  headerIcon: 22,
+  /** Unread dot on the chat button: 10pt orange at (34, 12) of the 44pt button. */
+  unreadDot: 10,
+  unreadDotInset: 7,
+  /** Search bar: 56 tall, radius 18, 16 / 6 padding, 20pt icon, 44pt dark filter key (radius 14, 18pt icon). */
+  searchHeight: 56,
+  searchLeft: 16,
+  searchRight: 6,
+  searchIcon: 20,
+  filterKey: 44,
+  filterIcon: 18,
+  /** Category row: 58pt tiles, radius 20, 26pt icons, label 8 below, 8 apart. */
+  categoryTile: 58,
+  categoryRadius: 20,
+  categoryIcon: 26,
+  categoryGap: 8,
+  /** Coming up: dark card, radius 22, 12 padding, 64pt photo (radius 16), 44pt chevron key. */
+  comingPadding: 12,
+  comingPhoto: 64,
+  comingPhotoRadius: 16,
+  comingKey: 44,
+  textGap: 4,
+  /** Quiz banner: 180 tall, radius 24, 16 inset; Start key 16 / 10 padding, radius 14. */
+  quizHeight: 180,
+  quizInset: 16,
+  keyX: 16,
+  keyY: 10,
+  /** Popular near you card: 248 wide, 150pt photo, radius 22, pill inset 12, 14 padding, 3pt text gap. */
+  popularWidth: 248,
+  popularPhoto: 150,
+  popularInset: 12,
+  popularPadding: 14,
+  cardTextGap: 3,
+  /** Rating chip on photos: white, radius 14, 8 / 5 padding, 4pt gap, 14pt star. */
+  ratingX: 8,
+  ratingY: 5,
+  ratingRadius: 14,
+  star: 14,
+  /** Top pros tile: 112 wide, radius 20, 10 / 14 padding, 6pt gap, 64pt avatar; rating chip radius 10, 8 / 3, 12pt star. */
+  proWidth: 112,
+  proX: 10,
+  proY: 14,
+  proGap: 6,
+  avatar: 64,
+  proRatingX: 8,
+  proRatingY: 3,
+  proRatingGap: 3,
+  starSm: 12,
+  /** Rails: 12 between cards (Top pros 10). */
+  railGap: 12,
+  proRailGap: 10,
+  /** Group Trips: Home card 300 x 210; See all card full width x 190, two pills 6 apart, price beside the title. */
+  tripWidth: 300,
+  tripHeight: 210,
+  tripListHeight: 190,
+  tripPillGap: 6,
+  tripTextGap: 10,
+  /** List rows (Just for you, See all): radius 20, 10 padding, 12 gap, 72pt photo (radius 16). */
+  rowPadding: 10,
+  rowRadius: 20,
+  rowPhoto: 72,
+  rowPhotoRadius: 16,
+  listGap: 10,
+  /** Invite banner: dark, radius 24, 20 padding. */
+  invitePadding: 20,
+  /** See all filter chips: 16 / 9 padding, radius 18, 8 apart; chips to list 16. */
+  chipX: 16,
+  chipY: 9,
+  chipRadius: 18,
+  chipGap: 8,
+  chipsToList: 16,
+  /** Space under the last block, above the bottom bar (140 bottom padding minus the 100pt bar). */
+  bottom: 40,
+} as const;
+
 export const v2Scrim = {
   colors: [0, 0.1, 0.92] as const,
   locations: [0, 0.35, 1] as const,

@@ -1,81 +1,71 @@
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useState } from 'react';
+import { useSession } from '@/features/auth/use-session';
+import { useActiveBookings } from '@/features/bookings/queries';
 import { api } from '@/lib/api';
-import { getRecentlyViewedIds, RECENTLY_VIEWED_QUERY_KEY } from './recently-viewed';
 import { useUserPlace } from './use-user-place';
 
+export type ProviderCardData = Awaited<ReturnType<typeof api.catalog.discoverProviders>>[number];
+export type TripCardData = Awaited<ReturnType<typeof api.catalog.groupTrips>>[number];
+export type PickData = Awaited<ReturnType<typeof api.catalog.justForYou>>[number];
+/** Old listing and host cards, still used by Search results, bucket lists and groups until their v2 phases. */
 export type ListingCardData = Awaited<ReturnType<typeof api.catalog.popularActivities>>[number];
 export type HostCardData = Awaited<ReturnType<typeof api.catalog.topHosts>>[number];
-export type CategoryData = Awaited<ReturnType<typeof api.catalog.listCategories>>[number];
-export type ServiceBusinessData = Awaited<ReturnType<typeof api.catalog.servicesNearYou>>[number];
 
+/** Cards per Home rail; Just for you shows three rows (1988:4024). */
 const RAIL = 10;
+const PICKS = 3;
+/** A city with fewer providers than this falls back to every city, so rails stay full. */
+const MIN_IN_CITY = 3;
 
 /**
- * Everything Home shows, from local Supabase through `api.*`:
- * - Popular activities: published experiences by popularity (in the user's city when known)
- * - Top Hosts: hosts by rating
- * - Services near you: service businesses, nearest first with location, else
- *   the user's city by rating; the quiz badge breaks ties
- * - More to explore: experience categories
- * - Recently viewed: listings opened on this device
- * - Local fun / Must-trys: curated tags in the user's city
+ * Everything the v2 Home shows (1988:3862), from Supabase through `api.*`:
+ * - Coming up: the signed-in user's next booking (shared with the Bookings tab)
+ * - Popular near you: shops and solo pros, nearest first with location, else the user's city
+ * - Top pros: solo pros by rating, in the user's city
+ * - Group Trips: tour companies' trips with seats left, the user's city first
+ * - Just for you: listings ranked by the quiz badge, falling back to popular
  */
 export function useHomeData() {
   const queryClient = useQueryClient();
+  const userId = useSession()?.user.id;
   const { place, ready } = useUserPlace();
   const city = place.city ?? undefined;
+  const near = place.coords;
   const [refreshing, setRefreshing] = useState(false);
 
-  const recentIds = useQuery({ queryKey: RECENTLY_VIEWED_QUERY_KEY, queryFn: getRecentlyViewedIds });
+  const upcoming = useActiveBookings();
 
-  const [popular, hosts, services, categories, recent, localFun, mustTry] = useQueries({
+  const [popular, pros, trips, picks] = useQueries({
     queries: [
       {
-        queryKey: ['home', 'popular', city],
+        queryKey: ['home', 'popular', near?.lat, near?.lng, city],
         queryFn: async () => {
-          const inCity = await api.catalog.popularActivities({ city, limit: RAIL });
-          // A city with few experiences still gets a full rail.
-          return city && inCity.length < 3 ? api.catalog.popularActivities({ limit: RAIL }) : inCity;
+          const nearby = await api.catalog.discoverProviders({ near, city, limit: RAIL });
+          return !near && city && nearby.length < MIN_IN_CITY ? api.catalog.discoverProviders({ limit: RAIL }) : nearby;
         },
         enabled: ready,
       },
-      { queryKey: ['home', 'hosts'], queryFn: () => api.catalog.topHosts({ limit: RAIL }) },
       {
-        queryKey: ['home', 'services', place.coords?.lat, place.coords?.lng, city],
-        queryFn: () => api.catalog.servicesNearYou({ near: place.coords, city, limit: RAIL }),
-        enabled: ready,
-      },
-      { queryKey: ['home', 'categories'], queryFn: () => api.catalog.listCategories() },
-      {
-        queryKey: ['home', 'recent', recentIds.data],
-        queryFn: () => api.catalog.listingsByIds(recentIds.data ?? []),
-        enabled: recentIds.isSuccess,
-      },
-      {
-        queryKey: ['home', 'local-fun', city],
-        queryFn: () => api.catalog.curated({ tag: 'local-fun', city }),
+        queryKey: ['home', 'pros', city],
+        queryFn: async () => {
+          const inCity = await api.catalog.discoverProviders({ types: ['solo_pro'], sort: 'rating', city, limit: RAIL });
+          return city && inCity.length < MIN_IN_CITY ? api.catalog.discoverProviders({ types: ['solo_pro'], sort: 'rating', limit: RAIL }) : inCity;
+        },
         enabled: ready,
       },
       {
-        queryKey: ['home', 'must-try', city],
-        queryFn: () => api.catalog.curated({ tag: 'must-try', city }),
+        queryKey: ['home', 'trips', city],
+        queryFn: () => api.catalog.groupTrips({ city, limit: RAIL }),
+        enabled: ready,
+      },
+      {
+        // The user id is in the key: the ranking reads the signed-in user's badge.
+        queryKey: ['home', 'for-you', city, userId],
+        queryFn: () => api.catalog.justForYou({ city, limit: PICKS }),
         enabled: ready,
       },
     ],
-  });
-
-  // Distances for every listing on screen, only when location is allowed.
-  const popularData = popular.data;
-  const recentData = recent.data;
-  const listingIds = useMemo(
-    () => [...new Set([popularData, recentData].flatMap((items) => (items ?? []).map((l) => l.id)))].sort(),
-    [popularData, recentData],
-  );
-  const distances = useQuery({
-    queryKey: ['home', 'distances', place.coords?.lat, place.coords?.lng, listingIds],
-    queryFn: () => api.catalog.listingDistances(place.coords as { lat: number; lng: number }, listingIds),
-    enabled: Boolean(place.coords) && listingIds.length > 0,
   });
 
   const refresh = useCallback(async () => {
@@ -83,8 +73,7 @@ export function useHomeData() {
     try {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['home'] }),
-        queryClient.invalidateQueries({ queryKey: RECENTLY_VIEWED_QUERY_KEY }),
-        queryClient.invalidateQueries({ queryKey: ['bucket-list-ids'] }),
+        queryClient.invalidateQueries({ queryKey: ['bookings', 'list'] }),
         queryClient.invalidateQueries({ queryKey: ['device-location'] }),
       ]);
     } finally {
@@ -94,14 +83,11 @@ export function useHomeData() {
 
   return {
     city,
+    nextBooking: upcoming.data?.[0] ?? null,
     popular,
-    hosts,
-    services,
-    categories,
-    recent,
-    localFun,
-    mustTry,
-    distanceKm: (listingId: string) => distances.data?.get(listingId),
+    pros,
+    trips,
+    picks,
     refresh,
     refreshing,
   };

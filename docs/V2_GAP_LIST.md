@@ -43,6 +43,7 @@ Biggest pieces of work: Groups v2 (tabs inside a group, suggestions and votes, p
 | 1 Foundations: shared components | **Done** 2026-12-03 (3 batches, all on `staging`) | `apps/mobile/src/components/v2` |
 | 2 Navigation shell | **Done** 2026-12-03 (on `staging`) | `app/(tabs)/_layout.tsx` (v2 `BottomBar`; Menu shows Profile), `features/auth/login-to-book-sheet.tsx` + `guest-gate.ts`. Removed: Explore (`/map`, store, tab), Experience details, `booking/dates`, Host Profile, Group Match, group likes ("Add to Groups", Liked by group, likes visibility), Moment Groups intro |
 | 3 Onboarding and auth | **Done** 2026-12-03 (on `staging`) | `app/onboarding.tsx`, `sign-in-email.tsx`, `enter-password.tsx`, `forgot-password.tsx`, `reset-password.tsx`, `finish-sign-up.tsx`, `face-id.tsx`, `verify-code.tsx`, `sign-in-phone.tsx`; `features/auth/{auth-parts,login-screen,email-flow}`, `features/onboarding/illustrations.tsx`, `features/permissions/*`. Removed: `create-password`, old login parts and slides |
+| 4a Home and See all | **In review** 2026-12-03 (`feat/mobile-v2-home`, not merged) | `app/(tabs)/home.tsx`, `app/see-all/[section].tsx`, `app/trip/[id].tsx` (placeholder), `features/home/*`, `features/discovery/*`, `features/see-all/sections.ts`, `components/v2/filter-chips.tsx`; migration `20261203000037_provider_type_home.sql`, seed `supabase/seeds/v2_providers.sql`. Removed: area tile, category chip, quiz card, recommend card, service business card, Popular activities / Top Hosts / Services near you / Explore / Local fun / Must-trys / Recently viewed lists |
 
 Phase 2 notes:
 - Experience and host cards (Home, See all, Search results, bucket lists, group recommendations) now open their business page; Top Hosts becomes Top pros in the Home phase. Old `/listing/<id>` links open the business
@@ -58,6 +59,16 @@ Phase 3 notes:
 - Deviations: reset link copy says "1 hour" (real expiry 3600 s; Figma says 30 minutes); onboarding logo row is centred; "Skip for now" in Login to book is not in Figma; Login to book third button is Facebook (Phone with the flag); sheet handle 44x5 (shared) vs 40x4
 - Decided at review: minimum sign-up age is 18 (`MIN_SIGNUP_AGE`, shared validation only; no database check). The area picker (`features/profile/components/location-sheet.tsx`, also used by Show profile) and the date of birth picker (`components/v2/date-picker-sheet.tsx`, native wheel on iOS, system dialog on Android) are restyled in v2; the old `components/date-picker-sheet.tsx` is gone. The bottom bar hides while the after-sign-up sheets show on Home
 - Social buttons (Apple, Google, Facebook) show "Coming soon". The native splash change in `app.json` needs a new build (Expo Go shows its own)
+
+Phase 4a notes:
+- Data is real, no mocks: `businesses.provider_type` (`shop` / `solo_pro` / `tour_company`, backfilled from `kind`: venue -> shop, host -> solo_pro, operator -> tour_company; a trigger keeps it in step with `kind` unless set) and three RPCs: `discover_providers` (Popular near you, Top pros, category taps; "Open now" from `business_hours`), `group_trips` (tour companies' experiences with the next slot that has seats) and `just_for_you` (quiz badge affinity, else popular; mixes shops, solo pros and trips, one listing per business first)
+- Seed (`supabase/seeds/v2_providers.sql`): 12 solo pros (4 per city) and 5 tour companies with 9 trips; categories Makeup, Fitness, Tutoring, Repairs. Staging needs `npx supabase db push --linked` and this seed before Home shows them
+- Config: `offers.first_booking_discount_pct` (60), `referrals.reward_amount` now Rs 1,000 (decision 8), `recommendations.reward_amount` (Rs 500). The promo banner on Offers reads the percent; `useAppSettings` exposes all three
+- Group Trips cards and trip picks open a placeholder (`/trip/[id]`: photo, title, company and "See company"); the trip detail and seat booking come in Phase 9. Multi-day trips are listings with `duration_minutes` of one day or more until the tours data decision
+- Category tiles: Beauty, Tutoring, Fitness, Repairs open Popular near you for that category (title and subtitle from the category); Trips opens Group Trips; More opens the current Search (Search v2 is Phase 4b)
+- Chat button opens the Bookings tab (chat lives there; there is no inbox), with a dot when there are unread messages. Saved opens Bucket List (Login sheet for guests)
+- Lists fall back to every city when the user's city has fewer than 3 results, like the old Home. A guest with no city or location sees "Pakistan" in the header
+- Deviations: Home's "Just for you" row subtitle is "by · area" (Figma mixes "Solo pro" into it, which the pill already shows); Popular rows always say "From Rs"; Top pros shows the Verified pill only for verified pros (`is_verified`). Not built: the "Home visits" flag (no column yet; solo pro subtitles show the area instead)
 
 Temporary: the Components dev screen (`apps/mobile/src/app/dev/components.tsx`, `features/dev/components-batch-2.tsx`) and its dev pill (`components/dev-components-button.tsx`, development builds only). Remove them when Phase 1 checks are no longer needed.
 
@@ -130,8 +141,8 @@ Tokens and fonts: done. `v2Colors`, `v2TextStyles`, `v2Radii`, `v2Space`, `v2Siz
 | Home full scroll | 1988:3572 | rework | same | v2 sections: Coming up, quiz, Popular near you (shops + solo pros), Top pros, Group Trips, Just for you, Invite banner. Old Popular activities, Top Hosts, More to explore, Local fun, Must-trys go |
 | Popular near you | 1989:3576 | rework | `app/see-all/[section].tsx`, `features/see-all/sections.ts` | Chips All / Shops / Solo pros / Open now; Shop or Solo pro pill. "Open now" needs hours logic |
 | Top pros | 1989:3724 | rework | same (`api.catalog.topHosts`) | Hosts become solo pros; booking count and Verified pill |
-| Group Trips | 1989:3862 | new | none | Mock (`features/group-trips/mock.ts`) |
-| Just for you | 1989:3974 | new | none | Mixed personalised list; mock |
+| Group Trips | 1989:3862 | new | none | Real data (`group_trips` RPC); detail is a placeholder until Phase 9 |
+| Just for you | 1989:3974 | new | none | Real data (`just_for_you` RPC) |
 
 ### Search and filters `2003:2918`
 | Screen | Node | Status | Existing code | Notes |
@@ -300,15 +311,14 @@ Screens with no v2 frame (decide: drop or keep): `app/get-started.tsx` (talks ab
 | `bucket_list_items` | exists | Holds a listing or a business; tour items depend on the tours decision |
 | `quiz_results` | exists, needs new columns | Has `trait_scores` jsonb, `badge_id`, `completed_at` (= taken_at). Add: four spectrum scores (`pace`, `setting`, `company`, `style`), `type_code`, `adjusted`. Also: `quiz_question_kind` needs a `statement` value; `badges` needs the 16 types; answer weights move to spectrums |
 | `place_recommendations` | exists, needs new columns | Has `name`, `category_id`, `address`, `city`, `contact_phone`, `note`, `status`. Add: `type` (business/solo_pro), `area`, `contact_handle` (Instagram) |
-| `provider_type` on providers | missing | `businesses.kind` is enum `business_kind` (`host`, `operator`, `venue`). Natural mapping: host → solo_pro, venue → shop, operator → tour_company, but `operator` also covers workshop studios. Decide: new column or rename the enum |
+| `provider_type` on providers | **added** (Phase 4a, new column) | `businesses.kind` is enum `business_kind` (`host`, `operator`, `venue`). Natural mapping: host → solo_pro, venue → shop, operator → tour_company, but `operator` also covers workshop studios. Decide: new column or rename the enum |
 
 Other data gaps found on the screens: `reviews.tags`, a "deals opt-in" and date of birth on profiles, a home-visit flag on services or providers, portfolio media for solo pros, solo-pro verification (only `business_private.verified_at` exists), a "most popular" flag on membership plans, categories Tutoring / Fitness / Repairs, and config keys for the first-booking offer and the recommend reward.
 
 ## Offers in config
 
-- "60% off" is hardcoded in `features/home/promos.ts:24`. Move to config.
-- Invite reward reads `referrals.reward_amount` from config, but the seeded value is Rs 500 (`supabase/migrations/20261126000030_profile_account.sql:276`), not Rs 1,000, and there is a hardcoded 50000 fallback in `features/profile/queries.ts:64` and `features/referrals/mock.ts`.
-- "Rs 500 off when a recommended place joins": no config key yet.
+- Done in Phase 4a: `offers.first_booking_discount_pct` (60) drives the promo copy; `referrals.reward_amount` is Rs 1,000; `recommendations.reward_amount` (Rs 500) is in config and `useAppSettings` (the Recommend screen reads it in its phase).
+- Still left: the 50000 fallback in `features/profile/queries.ts` and `features/referrals/mock.ts`.
 
 ## What v2 removes
 

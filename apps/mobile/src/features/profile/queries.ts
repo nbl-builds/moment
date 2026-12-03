@@ -46,9 +46,13 @@ export function useCompletedBookingCount() {
   });
 }
 
-/** Public app config (referral reward, social links, support contact, store links). */
+/** Public app config (offer and reward amounts, social links, support contact, store links). */
 export interface AppSettings {
   referralReward: number;
+  /** First booking offer, percent off ("up to 60% off"); null hides the copy. */
+  firstBookingDiscountPct: number | null;
+  /** Recommend a place reward, minor units; null hides the amount. */
+  recommendReward: number | null;
   socialLinks: Partial<Record<'instagram' | 'facebook' | 'tiktok' | 'linkedin' | 'x', string>>;
   support: { email?: string; phone?: string; hours?: string };
   storeUrls: { ios?: string; android?: string };
@@ -62,6 +66,8 @@ export function useAppSettings() {
       const s = (await api.catalog.getPublicSettings()) as Record<string, unknown>;
       return {
         referralReward: typeof s['referrals.reward_amount'] === 'number' ? s['referrals.reward_amount'] : 50000,
+        firstBookingDiscountPct: typeof s['offers.first_booking_discount_pct'] === 'number' ? s['offers.first_booking_discount_pct'] : null,
+        recommendReward: typeof s['recommendations.reward_amount'] === 'number' ? s['recommendations.reward_amount'] : null,
         socialLinks: (s['app.social_links'] ?? {}) as AppSettings['socialLinks'],
         support: (s['app.support'] ?? {}) as AppSettings['support'],
         storeUrls: (s['app.store_urls'] ?? {}) as AppSettings['storeUrls'],

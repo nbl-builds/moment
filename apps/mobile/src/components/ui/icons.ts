@@ -55,6 +55,29 @@ export const icons = {
   'v2-mail': { source: require('../../../assets/icons/v2-mail.svg') },
   'v2-eye-scanner': { source: require('../../../assets/icons/v2-eye-scanner.svg') },
   'v2-calendar': { source: require('../../../assets/icons/v2-calendar.svg') },
+  // Home 1988:3862: header, search and the category row.
+  /** Figma: "Huge-icon/navigation maps/outline/pin" (18pt header pin; glyph 14.6 x 15 in an 18pt box). */
+  'v2-pin-outline': { source: require('../../../assets/icons/v2-pin-outline.svg'), glyph: { width: 19.47, height: 20 } },
+  /** Figma: "Huge-icon/communication/outline/chat" (Button/Chat). */
+  'v2-chat-bubble': { source: require('../../../assets/icons/v2-chat-bubble.svg') },
+  /** Figma: "huge-icon/health/outline/heart" (Button/Saved). */
+  'v2-heart': { source: require('../../../assets/icons/v2-heart.svg') },
+  /** Figma: "Icon/Solid/Search". */
+  'v2-search': { source: require('../../../assets/icons/v2-search.svg') },
+  /** Figma: "Icon/Solid/Filter". */
+  'v2-filter': { source: require('../../../assets/icons/v2-filter.svg') },
+  /** Figma: "Huge-icon/interface/outline/diamond" (Category/Beauty). */
+  'v2-cat-beauty': { source: require('../../../assets/icons/v2-cat-beauty.svg') },
+  /** Figma: "huge-icon/education/outline/teacher" (Category/Tutoring). */
+  'v2-cat-tutoring': { source: require('../../../assets/icons/v2-cat-tutoring.svg') },
+  /** Figma: "huge-icon/health/outline/activity" (Category/Fitness). */
+  'v2-cat-fitness': { source: require('../../../assets/icons/v2-cat-fitness.svg') },
+  /** Figma: "Huge-icon/smart house/outline/home" (Category/Repairs). */
+  'v2-cat-repairs': { source: require('../../../assets/icons/v2-cat-repairs.svg') },
+  /** Figma: "huge-icon/education/outline/backpack" (Category/Trips). */
+  'v2-cat-trips': { source: require('../../../assets/icons/v2-cat-trips.svg') },
+  /** Figma: "Huge-icon/menu/outline/apps" (Category/More). */
+  'v2-cat-more': { source: require('../../../assets/icons/v2-cat-more.svg') },
   /** Figma: "Apple" on the login sheet (1825:2884). */
   apple: { source: require('../../../assets/icons/apple.svg') },
   /** Figma: "Huge-icon/time and date/outline/calendar 01" on Finish signing up (12:1059). */

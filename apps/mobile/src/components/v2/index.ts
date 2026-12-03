@@ -10,6 +10,7 @@ export { Card, DarkCard, type CardProps } from './card';
 export { DatePickerSheet, toIsoDate, type DatePickerSheetProps } from './date-picker-sheet';
 export { Checkbox, CheckboxBox, CheckRow, type CheckboxProps, type CheckboxSize, type CheckRowProps } from './checkbox';
 export { EmptyState, type EmptyStateProps } from './empty-state';
+export { FilterChips, type FilterChip, type FilterChipsProps } from './filter-chips';
 export { ListCard, ListRow, ListRowTile, type ListRowProps } from './list-row';
 export { BottomBar, GroupBar, type BottomBarProps, type BottomTab, type GroupBarProps, type GroupTab } from './nav-bars';
 export { OtpBoxes, type OtpBoxesProps } from './otp-boxes';
