@@ -169,4 +169,12 @@ describe('createCartSchema', () => {
     expect(form.couponCode).toBe('SAFFRON20');
     expect(createCartSchema.safeParse({ services: [], idempotencyKey: 'cart-123456' }).success).toBe(false);
   });
+
+  it('takes a trimmed visit address for home visits', () => {
+    const service = { listingId: LISTING, startsAt: '2026-12-01T05:00:00.000Z' };
+    const form = createCartSchema.parse({ services: [service], idempotencyKey: 'cart-123456', visit: { area: ' F-10 ', address: ' House 12, Street 4 ' } });
+    expect(form.visit).toEqual({ area: 'F-10', address: 'House 12, Street 4' });
+    const bad = createCartSchema.safeParse({ services: [service], idempotencyKey: 'cart-123456', visit: { area: 'F-10', address: '12' } });
+    expect(bad.error?.issues[0]?.message).toBe('Add your house number and street');
+  });
 });

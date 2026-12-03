@@ -378,6 +378,8 @@ export type Database = {
           tax_amount: number;
           total_amount: number;
           updated_at: string;
+          visit_address: string | null;
+          visit_area: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -421,6 +423,8 @@ export type Database = {
           tax_amount?: number;
           total_amount: number;
           updated_at?: string;
+          visit_address?: string | null;
+          visit_area?: string | null;
         };
         Update: {
           business_id?: string;
@@ -463,6 +467,8 @@ export type Database = {
           tax_amount?: number;
           total_amount?: number;
           updated_at?: string;
+          visit_address?: string | null;
+          visit_area?: string | null;
         };
         Relationships: [
           {
@@ -3589,6 +3595,8 @@ export type Database = {
           tax_amount: number;
           total_amount: number;
           updated_at: string;
+          visit_address: string | null;
+          visit_area: string | null;
         };
         SetofOptions: {
           from: "*";
@@ -3654,6 +3662,8 @@ export type Database = {
           tax_amount: number;
           total_amount: number;
           updated_at: string;
+          visit_address: string | null;
+          visit_area: string | null;
         };
         SetofOptions: {
           from: "*";
@@ -3670,6 +3680,8 @@ export type Database = {
           p_idempotency_key?: string;
           p_notes?: string;
           p_source?: Database["public"]["Enums"]["booking_source"];
+          p_visit_address?: string;
+          p_visit_area?: string;
         };
         Returns: {
           business_id: string;
@@ -3712,6 +3724,8 @@ export type Database = {
           tax_amount: number;
           total_amount: number;
           updated_at: string;
+          visit_address: string | null;
+          visit_area: string | null;
         }[];
         SetofOptions: {
           from: "*";
@@ -4333,6 +4347,8 @@ export type Database = {
           tax_amount: number;
           total_amount: number;
           updated_at: string;
+          visit_address: string | null;
+          visit_area: string | null;
         };
         SetofOptions: {
           from: "*";

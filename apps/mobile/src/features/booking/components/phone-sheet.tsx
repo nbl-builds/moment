@@ -1,15 +1,14 @@
-import { formatPkPhoneInput, phoneSignInSchema } from '@moment/shared';
+import { formatPkPhoneInput, phoneSignInSchema, v2Colors, v2Radii, v2Space } from '@moment/shared';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Icon, Input, Text } from '@/components/ui';
+import { BottomSheet, Button, TextField, V2Text } from '@/components/v2';
 import { api } from '@/lib/api';
-import { BOOK } from '../layout';
-import { BookingSheet } from './booking-sheet';
 
 /**
- * "Phone number > Add" on Confirm Reservation: a +92 number, then the code
- * screen confirms it (verify-code, mode phone-change). No Figma frame.
+ * Add a phone number ("Needed for this booking" > Add): a +92 number, then
+ * the code screen confirms it (verify-code, mode phone-change). No Figma
+ * frame; built from the v2 sheet and the Login phone field (2009:3958).
  */
 export function PhoneSheet({ visible, onClose, title = 'Add phone number' }: { visible: boolean; onClose: () => void; title?: string }) {
   const [phone, setPhone] = useState('');
@@ -35,52 +34,40 @@ export function PhoneSheet({ visible, onClose, title = 'Add phone number' }: { v
   };
 
   return (
-    <BookingSheet
+    <BottomSheet
       visible={visible}
-      onClose={onClose}
+      onRequestClose={onClose}
       title={title}
-      titleAlign="left"
-      top={BOOK.sheet.top.notes}
-      action={{ label: 'Send code', onPress: send, loading: sending, disabled: phone.replace(/\D/g, '').length < 10 }}
+      subtitle="We’ll text you a code to confirm it, and send booking updates here."
+      footer={<Button label="Send code" onPress={() => void send()} loading={sending} disabled={phone.replace(/\D/g, '').length < 10} />}
     >
-      <Input
-        style={styles.field}
-        label="Phone Number"
-        helperText="We’ll text you a code to confirm it. You’ll get trip updates here."
-        error={error}
-        leading={
-          <View style={styles.code} accessible accessibilityLabel="Country code Pakistan, plus 92">
-            <Text variant="subText16" color="secondary">
-              +92
-            </Text>
-            <Icon name="chevron-down" color="secondary" />
-          </View>
-        }
+      <TextField
         value={phone}
         onChangeText={(t) => {
           setPhone(formatPkPhoneInput(t));
           if (error) setError(null);
         }}
-        onSubmitEditing={send}
-        placeholder="3XX XXXXXXX"
+        onSubmitEditing={() => void send()}
+        placeholder="300 1234567"
         keyboardType="phone-pad"
         textContentType="telephoneNumber"
         autoComplete="tel"
         autoFocus
         maxLength={11}
+        error={error}
+        accessibilityLabel="Phone number"
+        leading={
+          <View style={styles.chip} accessible accessibilityLabel="Pakistan, plus 92">
+            <V2Text variant="body14Bold" color="dark">
+              PK +92
+            </V2Text>
+          </View>
+        }
       />
-    </BookingSheet>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  field: {
-    marginTop: 21,
-    marginHorizontal: BOOK.inset,
-  },
-  code: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
+  chip: { backgroundColor: v2Colors.card, borderRadius: v2Radii.chip, paddingHorizontal: v2Space.chipX, paddingVertical: v2Space.chipY },
 });

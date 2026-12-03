@@ -1,12 +1,16 @@
-import { ApiError, createBookingSchema, createCartSchema, priceBreakdown, type PaymentMethodKey } from '@moment/shared';
+import { ApiError, createBookingSchema, createCartSchema, priceBreakdown } from '@moment/shared';
 import { api } from '@/lib/api';
 import type { BookingDraft } from './draft';
-import { applyForMembership, payForBookings } from './mock';
-import type { SuccessKind } from './components/success-sheet';
+import { applyForMembership, payForBookings, type PayKind } from './mock';
+
+/** What Booking confirmed shows: booked, a request the provider accepts, or a membership request. */
+export type ConfirmedKind = 'confirmed' | 'request' | 'membership';
 
 export interface CheckoutResult {
-  kind: SuccessKind;
+  kind: ConfirmedKind;
   bookingIds: string[];
+  /** The first booking's code ("MB-20418"), shown on the ticket. */
+  code: string | null;
 }
 
 /** Why Confirm & Pay failed, and whether picking another time would help. */
@@ -23,15 +27,15 @@ export interface CheckoutError {
  */
 export async function submitCheckout(draft: BookingDraft, total: number, contactPhone: string | null): Promise<CheckoutResult> {
   const { item } = draft;
-  const method = draft.paymentMethod as PaymentMethodKey;
+  const method = draft.paymentMethod as PayKind;
   const phone = contactPhone ?? undefined;
 
   if (item.kind === 'membership') {
     await applyForMembership({ planId: item.planId, method, amount: total });
-    return { kind: 'membership', bookingIds: [] };
+    return { kind: 'membership', bookingIds: [], code: null };
   }
 
-  let bookings: { id: string; status: string }[];
+  let bookings: { id: string; status: string; code: string }[];
   if (item.kind === 'services') {
     if (!item.visit) throw new ApiError('invalid', 'Pick an appointment time first.');
     const form = createCartSchema.parse({
@@ -40,6 +44,7 @@ export async function submitCheckout(draft: BookingDraft, total: number, contact
       couponCode: draft.couponCode ?? undefined,
       contactPhone: phone,
       idempotencyKey: draft.idempotencyKey,
+      visit: draft.address ?? undefined,
     });
     bookings = await api.bookings.createCart(form);
   } else {
@@ -57,10 +62,11 @@ export async function submitCheckout(draft: BookingDraft, total: number, contact
     bookings = [await api.bookings.create(form)];
   }
 
-  await payForBookings({ bookingIds: bookings.map((b) => b.id), amount: total, method });
+  await payForBookings({ bookingIds: bookings.map((b) => b.id), amount: total, method, methodId: draft.paymentMethodId });
   return {
     kind: bookings.some((b) => b.status === 'pending') ? 'request' : 'confirmed',
     bookingIds: bookings.map((b) => b.id),
+    code: bookings[0]?.code ?? null,
   };
 }
 

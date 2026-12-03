@@ -111,6 +111,23 @@ export const createBookingSchema = z.discriminatedUnion('mode', [
   }),
 ]);
 
+/** Home visits: where the pro should come (`bookings.visit_area` / `visit_address`). */
+export const VISIT_AREA_MAX = 80;
+export const VISIT_ADDRESS_MAX = 300;
+export const visitAddressSchema = z.object({
+  area: z
+    .string()
+    .trim()
+    .min(1, { message: 'Pick or type your area' })
+    .max(VISIT_AREA_MAX, { message: `Area must be ${VISIT_AREA_MAX} characters or fewer` }),
+  address: z
+    .string()
+    .trim()
+    .min(5, { message: 'Add your house number and street' })
+    .max(VISIT_ADDRESS_MAX, { message: `Address must be ${VISIT_ADDRESS_MAX} characters or fewer` }),
+});
+export type VisitAddress = z.output<typeof visitAddressSchema>;
+
 /** Confirm & Pay for a services cart (several appointment services, one visit). */
 export const createCartSchema = z.object({
   services: z
@@ -121,6 +138,8 @@ export const createCartSchema = z.object({
   couponCode: couponCodeSchema.optional(),
   contactPhone: optionalPkPhoneSchema,
   idempotencyKey: z.string().min(8).max(100),
+  /** Required by the server when a service is a home visit; ignored otherwise. */
+  visit: visitAddressSchema.optional(),
 });
 export type CreateCartForm = z.output<typeof createCartSchema>;
 

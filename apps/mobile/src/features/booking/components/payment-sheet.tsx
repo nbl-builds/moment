@@ -1,12 +1,12 @@
-import { colors, PAYMENT_METHODS, type PaymentMethodKey } from '@moment/shared';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { Icon, Text, type IconName } from '@/components/ui';
-import { BOOK } from '../layout';
-import { BookingSheet } from './booking-sheet';
+import { formatPrice, PAYMENT_METHODS, v2Booking, v2Colors, v2Opacity, v2Radii, v2Sizes, type PaymentMethodKey } from '@moment/shared';
+import { useState } from 'react';
+import { Pressable, StyleSheet } from 'react-native';
+import type { IconName } from '@/components/ui';
+import { BottomSheet, Button, RadioRow, V2Text } from '@/components/v2';
+import { payKindLabel, type PayOption } from '../payment';
+import { PayTile } from './confirm-parts';
 
-const R = BOOK.sheet.paymentRow;
-
-/** Card uses the card glyph; the wallets are mobile-account payments. */
+/** Card uses the card glyph; the wallets are mobile-account payments (Menu > Payment methods, Wallet). */
 export const PAYMENT_ICONS: Record<PaymentMethodKey, IconName> = {
   card: 'creditcard',
   jazzcash: 'mobile',
@@ -15,64 +15,69 @@ export const PAYMENT_ICONS: Record<PaymentMethodKey, IconName> = {
 
 export const paymentLabel = (key: string) => PAYMENT_METHODS.find((m) => m.key === key)?.label ?? 'Card';
 
-/** "Payment Method" (47:4827): tap a row to pick it; the picked row is white. */
-export function PaymentSheet({
-  visible,
-  value,
-  onSelect,
-  onClose,
-}: {
+interface PaymentSheetProps {
   visible: boolean;
-  value: string;
-  onSelect: (key: PaymentMethodKey) => void;
+  options: PayOption[];
+  /** The option in use. */
+  value: string | undefined;
+  total: number | null;
+  onSelect: (option: PayOption) => void;
+  onAddCard: () => void;
   onClose: () => void;
-}) {
+}
+
+/**
+ * Pay with (1994:4319): saved methods, wallets not linked yet and the Moment
+ * wallet; the picked row is dark. "+ Add a card" opens Payment methods.
+ * Payments are mocked (features/booking/mock.ts).
+ */
+export function PaymentSheet({ visible, options, value, total, onSelect, onAddCard, onClose }: PaymentSheetProps) {
+  const [picked, setPicked] = useState<string | null>(null);
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) setPicked(null);
+  }
+  const chosen = options.find((o) => o.id === (picked ?? value));
+
   return (
-    <BookingSheet visible={visible} onClose={onClose} title="Payment Method" top={BOOK.sheet.top.payment}>
-      <View style={styles.rows}>
-        {PAYMENT_METHODS.map((m) => {
-          const selected = m.key === value;
-          return (
-            <Pressable
-              key={m.key}
-              onPress={() => onSelect(m.key)}
-              style={[styles.row, selected && styles.rowSelected]}
-              accessibilityRole="radio"
-              accessibilityState={{ selected }}
-              accessibilityLabel={m.label}
-            >
-              <View style={styles.icon}>
-                <Icon name={PAYMENT_ICONS[m.key]} size={24} color="secondary" />
-              </View>
-              <Text variant="body16" weight="bold" color="black">
-                {m.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    </BookingSheet>
+    <BottomSheet
+      visible={visible}
+      onRequestClose={onClose}
+      title="Pay with"
+      subtitle={total !== null ? `Choose how to pay ${formatPrice(total)}` : undefined}
+      footer={<Button label={chosen ? `Use ${payKindLabel(chosen)}` : 'Choose a method'} disabled={!chosen} onPress={() => chosen && onSelect(chosen)} />}
+    >
+      {options.map((o) => (
+        <RadioRow
+          key={o.id}
+          title={o.title}
+          subtitle={o.subtitle}
+          selected={o.id === chosen?.id}
+          onPress={() => !o.disabled && setPicked(o.id)}
+          leading={(on) => <PayTile label={o.tile} tone={on ? 'lime' : 'white'} />}
+          radioSize="sm"
+          style={o.disabled && styles.off}
+        />
+      ))}
+      <Pressable onPress={onAddCard} accessibilityRole="button" style={({ pressed }) => [styles.add, pressed && styles.pressed]}>
+        <V2Text variant="body14Bold" color="dark">
+          + Add a card
+        </V2Text>
+      </Pressable>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  rows: {
-    marginTop: 35,
-    marginHorizontal: BOOK.inset,
-    gap: R.gap,
-    marginBottom: 8,
-  },
-  row: {
-    height: R.height,
-    borderRadius: R.radius,
-    flexDirection: 'row',
+  off: { opacity: v2Opacity.disabled },
+  pressed: { opacity: v2Opacity.pressed },
+  add: {
     alignItems: 'center',
-  },
-  rowSelected: {
-    backgroundColor: colors.surface,
-  },
-  icon: {
-    width: 72,
-    alignItems: 'center',
+    padding: v2Booking.addCardPadding,
+    borderRadius: v2Radii.row,
+    borderWidth: v2Sizes.border,
+    borderStyle: 'dashed',
+    borderColor: v2Colors.mutedOnDark,
   },
 });

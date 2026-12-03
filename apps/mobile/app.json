@@ -67,6 +67,15 @@
       ],
       "expo-notifications",
       [
+        "expo-calendar",
+        {
+          "calendarPermission": "Moment adds your bookings to your calendar when you ask it to.",
+          "writeOnlyCalendarPermission": "Moment adds your bookings to your calendar when you ask it to.",
+          "remindersPermission": false,
+          "writeOnlyAccess": true
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "Moment uses your photos so you can add them to your reviews.",
