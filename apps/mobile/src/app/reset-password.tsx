@@ -1,23 +1,27 @@
-import { colors, passwordSchema, spacing } from '@moment/shared';
+import { passwordSchema, passwordStrength, v2Auth, v2Colors } from '@moment/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { showToast } from '@/components/toast';
-import { Button, Spinner, Text } from '@/components/ui';
+import { Button, TextField, V2Text } from '@/components/v2';
+import { AuthScreen, HeroBadge } from '@/features/auth/auth-parts';
 import { setPassword } from '@/features/auth/email-flow';
-import { PasswordScreen } from '@/features/auth/password-screen';
 import { resetTo, routeAfterSignIn } from '@/features/auth/sign-in-flow';
 import { api } from '@/lib/api';
 
 type LinkState = 'checking' | 'ready' | 'invalid';
 
 /**
- * "Set new password", opened by the link in the reset email
- * (moment://reset-password?code=...). Same layout as Enter Password (Figma 12:979).
+ * Set a new password, opened by the link in the reset email
+ * (moment://reset-password?code=...). No v2 frame: built from Forgot password
+ * (2009:3399) and the password field of Finish signing up (2009:3227).
  */
 export default function ResetPasswordScreen() {
   const params = useLocalSearchParams<{ code?: string }>();
   const [state, setState] = useState<LinkState>('checking');
+  const [password, setPasswordValue] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const exchanged = useRef(false);
 
   useEffect(() => {
@@ -35,62 +39,83 @@ export default function ResetPasswordScreen() {
     })();
   }, [params.code]);
 
-  const onSubmit = async (password: string) => {
+  const submit = async () => {
+    if (busy) return;
     const parsed = passwordSchema.safeParse(password);
-    if (!parsed.success) return parsed.error.issues[0]?.message;
-    await setPassword(parsed.data);
-    showToast('Password updated');
-    resetTo(await routeAfterSignIn());
+    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Enter a new password');
+    setBusy(true);
+    setError(null);
+    try {
+      await setPassword(parsed.data);
+      showToast('Password updated');
+      resetTo(await routeAfterSignIn());
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : 'Something went wrong. Please try again.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   if (state === 'checking') {
     return (
       <View style={styles.center}>
-        <Spinner color="secondary" />
+        <ActivityIndicator color={v2Colors.dark} />
       </View>
     );
   }
 
   if (state === 'invalid') {
     return (
-      <View style={styles.center}>
-        <Text variant="h3" color="secondary" align="center">
-          This link has expired
-        </Text>
-        <Text variant="body15" weight="medium" color="secondaryTint2" align="center" style={styles.body}>
-          Reset links work once and expire after an hour. Ask for a new one from the sign-in screen.
-        </Text>
-        <Button label="Back to Login" onPress={() => resetTo('/sign-in-email')} style={styles.button} />
-      </View>
+      <AuthScreen
+        onBack={() => resetTo('/sign-in-email')}
+        footer={<Button label="Back to login" shape="pill" fullWidth onPress={() => resetTo('/sign-in-email')} />}
+      >
+        <View style={styles.expired}>
+          <HeroBadge icon="v2-mail" />
+          <View style={styles.expiredText}>
+            <V2Text variant="h1" color="dark" align="center" accessibilityRole="header">
+              This link has expired
+            </V2Text>
+            <V2Text variant="body14Medium" color="muted" align="center">
+              Reset links work once and expire after an hour. Ask for a new one from the login screen.
+            </V2Text>
+          </View>
+        </View>
+      </AuthScreen>
     );
   }
 
   return (
-    <PasswordScreen
-      kind="new"
-      title="Set new password"
-      label="New password*"
-      placeholder="Enter a new password"
-      helperText="At least 8 characters, with letters and numbers."
-      buttonLabel="Save password"
-      onSubmit={onSubmit}
+    <AuthScreen
+      title="Set a new password"
+      subtitle="Choose a password you don’t use anywhere else."
       onBack={() => resetTo('/sign-in-email')}
-    />
+      footer={<Button label="Save password" shape="pill" fullWidth loading={busy} onPress={() => void submit()} />}
+    >
+      <TextField
+        label="New password"
+        password
+        value={password}
+        onChangeText={(t) => {
+          setPasswordValue(t);
+          if (error) setError(null);
+        }}
+        placeholder="At least 8 characters"
+        autoFocus
+        autoComplete="new-password"
+        textContentType="newPassword"
+        returnKeyType="go"
+        onSubmitEditing={() => void submit()}
+        strength={passwordStrength(password)}
+        error={error}
+        helperText="Use letters and numbers."
+      />
+    </AuthScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.lg + spacing.xs, // 20, the screen inset
-    backgroundColor: colors.background,
-  },
-  body: {
-    marginTop: spacing.sm,
-  },
-  button: {
-    marginTop: spacing.xxl,
-  },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: v2Colors.card },
+  expired: { marginTop: v2Auth.badgeTop - v2Auth.titleTop, gap: v2Auth.badgeToTitle },
+  expiredText: { gap: v2Auth.heroTextGap },
 });

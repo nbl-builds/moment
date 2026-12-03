@@ -67,6 +67,16 @@ export function createAuthApi(db: MomentSupabaseClient) {
     signInWithPassword: ({ email, password }: { email: string; password: string }) =>
       call(db.auth.signInWithPassword({ email, password })),
 
+    /**
+     * Email sign up with a password (Finish signing up (email), 2009:3227).
+     * `signedIn` is false when the project asks new users to confirm their
+     * email first: no session yet, Supabase has sent a confirmation email.
+     */
+    signUpWithEmail: async ({ email, password }: { email: string; password: string }): Promise<{ signedIn: boolean }> => {
+      const data = await call(db.auth.signUp({ email, password }));
+      return { signedIn: Boolean(data.session) };
+    },
+
     /** Business portal login with a phone number (E.164) and password. */
     signInWithPhonePassword: ({ phone, password }: { phone: string; password: string }) =>
       call(db.auth.signInWithPassword({ phone, password })),

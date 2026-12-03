@@ -292,14 +292,136 @@ export const v2Sizes = {
 /** v2 shadow for floating cards (onboarding / success "floating cards": 0 12 16, 10%). */
 export const v2Shadows = {
   float: { shadowColor: palette.nearBlack, shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.1, shadowRadius: 16, elevation: 6 },
+  /** Login hero avatars: 0 12 32, 10% (2008:3099). */
+  avatar: { shadowColor: palette.nearBlack, shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.1, shadowRadius: 32, elevation: 8 },
 } as const;
 
-/** v2 interaction opacities (not drawn in Figma; shared so every component matches). */
+/** v2 interaction opacities (shared so every component matches). */
 export const v2Opacity = {
+  /** Not drawn in Figma. */
   pressed: 0.85,
-  disabled: 0.4,
+  /** Disabled Continue on the code screen (2008:3135). */
+  disabled: 0.35,
   /** Sheet overlay: dark at 50%. */
   overlay: 0.5,
+} as const;
+
+/**
+ * Onboarding and auth screens (App Design 2 "Sign in and sign up" 2008:2992).
+ * White "floating cards" layout: positions are measured in the 428 x 926 frame.
+ */
+export const v2Auth = {
+  /** Logo row: mark 24.43 x 22, "Moment" Bold 16, 6pt lime dot, 8 apart; top at y60 (16 below the status bar). */
+  logoTop: 16,
+  logoMarkWidth: 24.43,
+  logoMarkHeight: 22,
+  logoDot: 6,
+  logoGap: 8,
+  /** Login hero (orbits and avatars): 300 x 180, top at y110; content starts at y316. */
+  heroTop: 50,
+  heroWidth: 300,
+  heroHeight: 180,
+  heroToContent: 26,
+  avatarBorder: 3,
+  /** Title row: back button bottom to title (y96 -> 112), title to subtitle. */
+  titleTop: 16,
+  titleGap: 6,
+  /** Gap between blocks in the form column; the code screen uses 20. */
+  gap: 16,
+  codeGap: 20,
+  /** Divider ("or") row. */
+  dividerGap: 12,
+  /** Primary button bottom edge sits 32 above the frame bottom. */
+  bottom: 32,
+  /** Hero badge (Reset link sent, Face ID): 120 lime square, radius 36, 56pt icon, top at y240. */
+  badge: 120,
+  badgeRadius: 36,
+  badgeIcon: 56,
+  badgeTop: 144,
+  /** Badge bottom to the hero title (Reset link sent: 360 -> 420; Face ID: 360 -> 500 with its rings). */
+  badgeToTitle: 60,
+  faceIdBadgeToTitle: 140,
+  /** Face ID: outer ring top (y150) below the "Skip for now" line (y64, 21 tall). */
+  faceIdRingTop: 65,
+  /** Face ID dashed rings around the badge. */
+  ringOuter: 300,
+  ringInner: 220,
+  /** Hero title to body. */
+  heroTextGap: 12,
+  /** Stacked buttons at the bottom (Face ID) and the resend row under a button (Reset link sent). */
+  stackGap: 10,
+  resendGap: 14,
+  inlineGap: 6,
+  /** Account chip on Enter password: 12 / 10 padding, radius 20, 28pt avatar. */
+  chipX: 12,
+  chipY: 10,
+  chipRadius: 20,
+  chipAvatar: 28,
+  /** Permission sheets: 72 lime tile, radius 24, 34pt icon. */
+  permissionTile: 72,
+  permissionTileRadius: 24,
+  permissionIcon: 34,
+  /** Onboarding / Face ID "Skip for now" top (y64). */
+  skipTop: 20,
+} as const;
+
+/**
+ * Onboarding 1 to 4 (2005:3040 .. 2005:3285) and Splash (2005:3365). Positions
+ * are in the 428 x 926 frame; the illustration is drawn on a 428 x 400 canvas
+ * (frame y140 to 540) and scaled to the screen.
+ */
+export const v2Onboarding = {
+  canvasWidth: 428,
+  canvasHeight: 400,
+  /** Canvas top (y140) and title top (y596), measured below the 44pt status bar. */
+  canvasTop: 96,
+  textTop: 552,
+  /** Frame height between the status bar and the home indicator (926 - 44 - 34). */
+  frameHeight: 848,
+  titleWidth: 360,
+  bodyWidth: 320,
+  textGap: 12,
+  /** Next / Get started: 56 pill, bottom edge 36 above the home indicator. */
+  ctaBottom: 36,
+  /** Page dots: 8 tall, active 24 wide, 6 apart, 32 above the button. */
+  dot: 8,
+  dotActive: 24,
+  dotGap: 6,
+  dotsToCta: 32,
+  /** Floating cards. */
+  cardRadius: 18,
+  chipRadius: 14,
+  confirmedRadius: 16,
+  cardPadding: 8,
+  rowPadding: 6,
+  rowPhoto: 36,
+  rowPhotoRadius: 10,
+  photoRadius: 12,
+  tileRadius: 20,
+  centerTileRadius: 24,
+  centerTileBorder: 4,
+  tickCircle: 24,
+  checkBox: 18,
+  checkBoxRadius: 6,
+  bar: 6,
+  stackAvatar: 24,
+  stackOverlap: 8,
+  tripPhoto: 64,
+  tripPhotoRadius: 14,
+  heart: 32,
+  heartIcon: 16,
+  star: 11,
+  starLg: 14,
+  tilt: 8,
+  /** Splash: 104 lime badge (radius 32) with a 62 x 56 mark, orbits 360 / 240; text 77 and 121 below the centre. */
+  splashBadge: 104,
+  splashBadgeRadius: 32,
+  splashMarkWidth: 62.18,
+  splashMarkHeight: 56,
+  splashOrbitOuter: 360,
+  splashOrbitInner: 240,
+  splashTitleOffset: 77,
+  splashTaglineOffset: 121,
 } as const;
 
 /** Photo card scrim: dark from 0% to 10% (at 35% height) to 92% at the bottom (Home Group Trips 1988:3775). */

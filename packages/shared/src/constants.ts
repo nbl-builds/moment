@@ -17,8 +17,8 @@ export type LaunchCity = (typeof LAUNCH_CITIES)[number];
 export const OTP_LENGTH = 6;
 /** On-device passcode length (6 digits, confirmed). Stored in secure storage only, never in the database. */
 export const PASSCODE_LENGTH = 6;
-/** Minimum age to create an account (Figma: adults are 13+). */
-export const MIN_SIGNUP_AGE = 13;
+/** Minimum age to create an account; matches "You need to be 18 or older to book" (Finish signing up 2009:3227). */
+export const MIN_SIGNUP_AGE = 18;
 
 export const LIMITS = {
   displayName: 80,
