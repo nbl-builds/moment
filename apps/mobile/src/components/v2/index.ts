@@ -19,6 +19,7 @@ export { ProgressBar, StepProgress, type ProgressBarProps, type StepProgressProp
 export { Radio, RadioRow, type RadioRowProps } from './radio-row';
 export { Screen, type ScreenProps } from './screen';
 export { SegmentedControl, type SegmentedControlProps } from './segmented-control';
+export { Stepper, StepperRow, type StepperProps, type StepperRowProps } from './stepper';
 export { StickyActionBar, type StickyActionBarProps } from './sticky-action-bar';
 export { StrengthMeter, TextField, type TextFieldProps } from './text-field';
 export { V2Text, v2TextStyle, type V2TextProps } from './text';

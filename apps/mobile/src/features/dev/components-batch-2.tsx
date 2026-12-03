@@ -1,6 +1,6 @@
-import { v2Colors, v2Opacity, v2Radii, v2Sizes, v2Space } from '@moment/shared';
+import { v2Radii, v2Space } from '@moment/shared';
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import {
   AvatarStack,
   BottomBar,
@@ -18,6 +18,7 @@ import {
   RadioRow,
   SegmentedControl,
   StepProgress,
+  StepperRow,
   StickyActionBar,
   TextField,
   Toggle,
@@ -310,56 +311,6 @@ function PaymentRadios() {
   );
 }
 
-function Stepper({ label, note, value, min = 0, onChange }: { label: string; note: string; value: number; min?: number; onChange: (v: number) => void }) {
-  return (
-    <View style={styles.stepperRow}>
-      <View style={styles.flex}>
-        <V2Text variant="body15Bold" color="dark">
-          {label}
-        </V2Text>
-        <V2Text variant="body12Medium" color="muted">
-          {note}
-        </V2Text>
-      </View>
-      <View style={styles.stepper}>
-        <StepperButton glyph="–" disabled={value <= min} onPress={() => onChange(value - 1)} accessibilityLabel={`Fewer ${label}`} />
-        <V2Text variant="body16Bold" color="dark">
-          {value}
-        </V2Text>
-        <StepperButton glyph="+" onPress={() => onChange(value + 1)} accessibilityLabel={`More ${label}`} />
-      </View>
-    </View>
-  );
-}
-
-/** Guests sheet stepper button (1994:3987): 40pt dark circle with a lime glyph; disabled is white with a grey ring. */
-function StepperButton({
-  glyph,
-  onPress,
-  disabled,
-  accessibilityLabel,
-}: {
-  glyph: string;
-  onPress: () => void;
-  disabled?: boolean;
-  accessibilityLabel: string;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled }}
-      style={({ pressed }) => [styles.stepperButton, disabled && styles.stepperButtonOff, pressed && styles.pressed]}
-    >
-      <V2Text variant="body16Bold" color={disabled ? 'mutedOnDark' : 'lime'}>
-        {glyph}
-      </V2Text>
-    </Pressable>
-  );
-}
-
 const LANGUAGES = ['English', 'Urdu', 'Arabic', 'Punjabi', 'Pashto'];
 
 export function Batch2Overlays({ overlay, close }: { overlay: DevOverlay; close: () => void }) {
@@ -376,9 +327,9 @@ export function Batch2Overlays({ overlay, close }: { overlay: DevOverlay; close:
         subtitle="Who is coming?"
         footer={<Button label={`Save · ${total} guests`} onPress={close} />}
       >
-        <Stepper label="Adults" note="Ages 13 or above" value={guests.adults} min={1} onChange={(v) => setGuests((g) => ({ ...g, adults: v }))} />
-        <Stepper label="Children" note="Ages 2 to 12" value={guests.children} onChange={(v) => setGuests((g) => ({ ...g, children: v }))} />
-        <Stepper label="Infants" note="Under 2" value={guests.infants} onChange={(v) => setGuests((g) => ({ ...g, infants: v }))} />
+        <StepperRow label="Adults" note="Ages 13 or above" value={guests.adults} min={1} onChange={(v) => setGuests((g) => ({ ...g, adults: v }))} />
+        <StepperRow label="Children" note="Ages 2 to 12" value={guests.children} onChange={(v) => setGuests((g) => ({ ...g, children: v }))} />
+        <StepperRow label="Infants" note="Under 2" value={guests.infants} onChange={(v) => setGuests((g) => ({ ...g, infants: v }))} />
       </BottomSheet>
 
       <BottomSheet
@@ -425,33 +376,5 @@ const styles = StyleSheet.create({
     gap: v2Space.rowGap,
     paddingVertical: v2Space.toggleRowY,
   },
-  stepperRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: v2Space.rowGap,
-    paddingHorizontal: v2Space.bannerX,
-    paddingVertical: v2Space.bannerY,
-    borderRadius: v2Radii.row,
-    backgroundColor: v2Colors.bg,
-  },
-  stepper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: v2Space.stepperGap,
-  },
-  stepperButton: {
-    width: v2Sizes.stepperButton,
-    height: v2Sizes.stepperButton,
-    borderRadius: v2Radii.round,
-    backgroundColor: v2Colors.dark,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepperButtonOff: {
-    backgroundColor: v2Colors.card,
-    borderWidth: v2Sizes.divider,
-    borderColor: v2Colors.disabledBorder,
-  },
-  pressed: { opacity: v2Opacity.pressed },
   navFrame: { borderRadius: v2Radii.card, overflow: 'hidden' },
 });
