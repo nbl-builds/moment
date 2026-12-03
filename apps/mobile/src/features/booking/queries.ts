@@ -1,7 +1,7 @@
 import { addDaysToLocalDate, toLocalDate } from '@moment/shared';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { chainVisits, type FreeTime } from './chain';
+import { chainVisits, type ChainedVisit, type FreeTime } from './chain';
 import { guestCount, type BookingDraft, type DraftService } from './draft';
 
 export type Listing = Awaited<ReturnType<typeof api.catalog.getListing>>;
@@ -78,6 +78,17 @@ export async function firstVisit(serviceIds: string[]) {
     if (visits[0]) return visits[0];
   }
   return null;
+}
+
+/**
+ * Is a saved visit still free? Cart drafts hold no time (decided 2026-12-03),
+ * so Checkout asks again for that day and looks for the same start.
+ */
+export async function stillFree(serviceIds: string[], startsAt: string): Promise<ChainedVisit | null> {
+  if (new Date(startsAt).getTime() <= Date.now()) return null;
+  const date = toLocalDate(startsAt);
+  const perService = await Promise.all(serviceIds.map((listingId) => api.bookings.listAvailableTimes({ listingId, date })));
+  return chainVisits(perService.map(dedupeByStart)).find((v) => v.startsAt === startsAt) ?? null;
 }
 
 /** Several staff can be free at the same time; keep one time per start. */

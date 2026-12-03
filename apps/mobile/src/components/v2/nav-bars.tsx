@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../ui/icon';
 import type { IconName } from '../ui/icons';
 import { V2Text } from './text';
+import { UnreadDot } from './unread-dot';
 
 interface TabDef<T extends string> {
   key: T;
@@ -28,6 +29,8 @@ interface NavBarBaseProps<T extends string> {
   palette: Palette;
   active: T;
   onSelect: (tab: T) => void;
+  /** Tabs with something new (orange dot at the icon's top right; Bookings: unread messages). */
+  dots?: Partial<Record<T, boolean>>;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -36,7 +39,7 @@ interface NavBarBaseProps<T extends string> {
  * a 32-tall lime pill (radius 16) behind the active icon, 24pt icons at the
  * top of the tab and 12pt labels 42pt down. The bottom safe area pads the bar.
  */
-function NavBarBase<T extends string>({ tabs, palette, active, onSelect, style }: NavBarBaseProps<T>) {
+function NavBarBase<T extends string>({ tabs, palette, active, onSelect, dots, style }: NavBarBaseProps<T>) {
   const insets = useSafeAreaInsets();
   return (
     <View
@@ -59,13 +62,14 @@ function NavBarBase<T extends string>({ tabs, palette, active, onSelect, style }
             key={tab.key}
             onPress={() => onSelect(tab.key)}
             accessibilityRole="tab"
-            accessibilityLabel={tab.label}
+            accessibilityLabel={dots?.[tab.key] ? `${tab.label}, new messages` : tab.label}
             accessibilityState={{ selected: on }}
             style={styles.tab}
           >
             {on ? <View style={[styles.pill, { width: palette.pillWidth }]} /> : null}
             <View style={[styles.icon, { top: v2Space.navIconTop - (size - v2Sizes.icon) / 2 }]}>
               <Icon name={on ? tab.activeIcon : tab.icon} size={size} v2Color={on ? 'dark' : palette.icon} />
+              {dots?.[tab.key] ? <UnreadDot ring={on ? null : palette.bar} style={styles.dot} /> : null}
             </View>
             <V2Text
               variant={on ? 'body12Bold' : 'body12Medium'}
@@ -120,6 +124,7 @@ const BOTTOM_PALETTE: Palette = {
 export interface BottomBarProps {
   active: BottomTab;
   onSelect: (tab: BottomTab) => void;
+  dots?: Partial<Record<BottomTab, boolean>>;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -193,5 +198,6 @@ const styles = StyleSheet.create({
     backgroundColor: v2Colors.lime,
   },
   icon: { position: 'absolute' },
+  dot: { position: 'absolute', top: -v2Sizes.avatarBorder, right: -v2Sizes.avatarBorder },
   label: { position: 'absolute', top: v2Space.navLabelTop, left: 0, right: 0 },
 });

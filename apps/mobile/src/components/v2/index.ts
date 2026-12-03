@@ -32,3 +32,4 @@ export { StickyActionBar, type StickyActionBarProps } from './sticky-action-bar'
 export { StrengthMeter, TextField, type TextFieldProps } from './text-field';
 export { V2Text, v2TextStyle, type V2TextProps } from './text';
 export { Toggle, type ToggleProps } from './toggle';
+export { UnreadDot, type UnreadDotProps } from './unread-dot';

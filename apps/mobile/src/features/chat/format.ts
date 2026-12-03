@@ -1,10 +1,10 @@
 import { getZonedParts } from '@moment/shared';
 
-/** "01:10 PM" in Pakistan time (Chat 47:5940). */
+/** "2:10 PM" in Pakistan time (Chat with provider 1996:3684). */
 export function messageTime(iso: string): string {
   const { hour, minute } = getZonedParts(iso);
   const h12 = hour % 12 === 0 ? 12 : hour % 12;
-  return `${String(h12).padStart(2, '0')}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+  return `${h12}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

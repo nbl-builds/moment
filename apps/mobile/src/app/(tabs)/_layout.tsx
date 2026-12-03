@@ -1,7 +1,7 @@
 import type { BottomTabBarProps } from 'expo-router/tabs';
 import { Tabs } from 'expo-router/tabs';
 import { BottomBar, type BottomTab } from '@/components/v2';
-import { PickReservationProvider } from '@/features/bookings/pick-reservation';
+import { useUnread } from '@/features/bookings/queries';
 import { TabBarVisibilityProvider, useTabBarHidden } from '@/features/navigation/tab-bar-visibility';
 
 /** Tab routes behind each v2 bottom bar tab. Menu shows the Profile screen until the v2 Menu (Phase 11). */
@@ -11,11 +11,13 @@ const TAB_OF: Record<string, BottomTab> = { home: 'home', bookings: 'bookings', 
 /** The v2 Nav/Bottom Bar (1954:2722) as the tab bar. Explore and its raised button are gone in v2. */
 function V2TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const hidden = useTabBarHidden();
+  const unread = useUnread();
   if (hidden) return null;
   const current = state.routes[state.index];
   return (
     <BottomBar
       active={TAB_OF[current?.name ?? 'home'] ?? 'home'}
+      dots={{ bookings: unread.total > 0 }}
       onSelect={(tab) => {
         const route = state.routes.find((r) => r.name === ROUTE_OF[tab]);
         if (!route) return;
@@ -29,14 +31,12 @@ function V2TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
 export default function TabsLayout() {
   return (
     <TabBarVisibilityProvider>
-      <PickReservationProvider>
-        <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <V2TabBar {...props} />}>
-          <Tabs.Screen name="home" options={{ title: 'Home' }} />
-          <Tabs.Screen name="bookings" options={{ title: 'Bookings' }} />
-          <Tabs.Screen name="groups" options={{ title: 'Groups' }} />
-          <Tabs.Screen name="profile" options={{ title: 'Menu' }} />
-        </Tabs>
-      </PickReservationProvider>
+      <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <V2TabBar {...props} />}>
+        <Tabs.Screen name="home" options={{ title: 'Home' }} />
+        <Tabs.Screen name="bookings" options={{ title: 'Bookings' }} />
+        <Tabs.Screen name="groups" options={{ title: 'Groups' }} />
+        <Tabs.Screen name="profile" options={{ title: 'Menu' }} />
+      </Tabs>
     </TabBarVisibilityProvider>
   );
 }

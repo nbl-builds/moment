@@ -1,3 +1,5 @@
+import type { DraftVisit } from './draft';
+
 // A services cart is one visit: services run back to back. For each start
 // time of the first service, find a free time for each next service that
 // starts when the previous one ends (or within a short wait).
@@ -40,4 +42,13 @@ export function chainVisits(timesPerService: FreeTime[][]): ChainedVisit[] {
     if (ok) visits.push({ times, startsAt: start.starts_at, endsAt: times[times.length - 1]!.ends_at });
   }
   return visits;
+}
+
+/** The visit as the checkout keeps it: one time per service, in cart order. */
+export function toDraftVisit(v: ChainedVisit, serviceIds: string[]): DraftVisit {
+  return {
+    startsAt: v.startsAt,
+    endsAt: v.endsAt,
+    times: v.times.map((t, i) => ({ listingId: serviceIds[i] ?? '', startsAt: t.starts_at, staffId: t.staff_id })),
+  };
 }

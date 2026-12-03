@@ -13,7 +13,7 @@ import { requireUserId, unwrap, unwrapRequired, type MomentSupabaseClient } from
 export const BOOKING_LIST_SELECT = `
   id, code, status, payment_status, starts_at, ends_at, guest_count, total_amount, currency, source,
   listing:listings!inner(id, slug, title, type, duration_minutes, media:listing_media(url, alt, sort_order)),
-  business:businesses!inner(id, slug, name, logo_url, cover_url, timezone, is_verified, rating_avg, rating_count),
+  business:businesses!inner(id, slug, name, logo_url, cover_url, timezone, is_verified, rating_avg, rating_count, provider_type),
   location:business_locations(area, city)
 ` as const;
 
@@ -174,7 +174,7 @@ export function createBookingsApi(db: MomentSupabaseClient) {
             `*,
             listing:listings!inner(id, slug, title, type, booking_mode, duration_minutes, cancellation_policy, meeting_point_notes,
               media:listing_media(url, alt, sort_order)),
-            business:businesses!inner(id, slug, name, logo_url, phone, timezone),
+            business:businesses!inner(id, slug, name, logo_url, cover_url, phone, timezone, provider_type, comes_to_you),
             location:business_locations(id, name, address_line1, address_line2, area, city),
             staff:staff_members(id, display_name, avatar_url, title),
             items:booking_items(id, option_id, name, quantity, unit_amount, total_amount),
