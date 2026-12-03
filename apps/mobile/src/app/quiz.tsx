@@ -83,9 +83,9 @@ export default function QuizScreen() {
     try {
       const [result] = await Promise.all([api.quiz.submit(answerIds), sleep(QUIZ.analyzingMinMs)]);
       setBadge(result.badge);
-      // "Services near you" uses the badge to break ties.
-      void queryClient.invalidateQueries({ queryKey: ['home', 'services'] });
-      void queryClient.invalidateQueries({ queryKey: ['see-all', 'services'] });
+      // Just for you ranks by the badge.
+      void queryClient.invalidateQueries({ queryKey: ['home'] });
+      void queryClient.invalidateQueries({ queryKey: ['see-all'] });
       void queryClient.invalidateQueries({ queryKey: ['me'] });
       setPhase('result');
     } catch {

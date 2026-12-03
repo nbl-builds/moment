@@ -2,7 +2,7 @@ import type { Enums } from '../types';
 import type { SearchFilters } from '../validation/discovery';
 import { ApiError, fromPostgrestError, unwrap, unwrapRequired, type MomentSupabaseClient } from './errors';
 
-// Discovery: Home (Popular Activities, Top Hosts, Services near you), Search,
+// Discovery: Home (v2: Popular near you, Top pros, Group Trips, Just for you), Search,
 // Business details, Experience details and host profiles. Anonymous users can
 // call all of these; RLS only returns published listings and active businesses.
 
@@ -110,6 +110,72 @@ export function createCatalogApi(db: MomentSupabaseClient) {
           p_limit: limit,
         }),
       ),
+
+    /**
+     * v2 Home "Popular near you" (shops + solo pros) and "Top pros" (solo pros,
+     * `sort: 'rating'`), with their See all filters. With `near` they come
+     * nearest first with `distance_km`; otherwise the `city` (all cities when
+     * omitted). `categorySlugs` matches a listing's category or its group.
+     */
+    discoverProviders: ({
+      types,
+      categorySlugs,
+      near,
+      city,
+      openNow,
+      sort = 'nearby',
+      limit = 20,
+    }: {
+      types?: Enums<'provider_type'>[];
+      categorySlugs?: string[];
+      near?: { lat: number; lng: number } | null;
+      city?: string;
+      openNow?: boolean;
+      sort?: 'nearby' | 'rating';
+      limit?: number;
+    } = {}) =>
+      unwrap(
+        db.rpc('discover_providers', {
+          p_types: types?.length ? types : undefined,
+          p_category_slugs: categorySlugs?.length ? categorySlugs : undefined,
+          p_lat: near?.lat,
+          p_lng: near?.lng,
+          p_city: near ? undefined : city,
+          p_open_now: openNow ?? false,
+          p_sort: sort,
+          p_limit: limit,
+        }),
+      ),
+
+    /**
+     * v2 Home "Group Trips": tour companies' experiences with an upcoming
+     * departure and seats left (the Group Trips model comes in Phase 9).
+     * Trips leaving from `city` come first. `maxPrice` is per person, minor units.
+     */
+    groupTrips: ({
+      city,
+      thisMonth,
+      tag,
+      maxPrice,
+      limit = 20,
+    }: { city?: string; thisMonth?: boolean; tag?: string; maxPrice?: number; limit?: number } = {}) =>
+      unwrap(
+        db.rpc('group_trips', {
+          p_city: city,
+          p_this_month: thisMonth ?? false,
+          p_tag: tag,
+          p_max_price: maxPrice,
+          p_limit: limit,
+        }),
+      ),
+
+    /**
+     * v2 Home "Just for you": listings ranked by the signed-in user's quiz
+     * badge, then popularity (guests and users without a badge get popular).
+     * Listings in `city` come first. `kind` narrows to shops, solo pros or trips.
+     */
+    justForYou: ({ city, kind, limit = 20 }: { city?: string; kind?: 'shop' | 'solo_pro' | 'trips'; limit?: number } = {}) =>
+      unwrap(db.rpc('just_for_you', { p_city: city, p_kind: kind, p_limit: limit })),
 
     /**
      * Explore map, experiences mode: published experiences inside the visible

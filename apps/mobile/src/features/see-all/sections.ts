@@ -1,73 +1,126 @@
+import type { ProviderCardData, PickData, TripCardData } from '@/features/home/use-home-data';
 import { api } from '@/lib/api';
-import type { HostCardData, ListingCardData, ServiceBusinessData } from '@/features/home/use-home-data';
-import { getRecentlyViewedIds } from '@/features/home/recently-viewed';
 
-// Home "See all" screens (Figma 18:1085, 20:1479, 20:1676, 20:1897). Local fun,
-// Must-trys and Recently viewed have no frame and reuse the list layout.
+// Home "See all" screens (App Design 2): Popular near you 1989:3576, Top pros
+// 1989:3724, Group Trips 1989:3862, Just for you 1989:3974. Each chip reloads
+// the list from Supabase with that filter.
 
 const LIMIT = 50;
+/** A city with fewer results than this falls back to every city, as on Home. */
+const MIN_IN_CITY = 3;
+/** "Under 30k" on Group Trips, in minor units (PKR paisa). */
+const UNDER_30K = 30_000 * 100;
 
-type ListingSection = {
-  kind: 'listings';
-  title: string;
-  /** 'wide': Popular (392pt cards). 'wideShort': Explore (304pt). */
-  card: 'wide' | 'wideShort';
-  load: (city: string | undefined) => Promise<ListingCardData[]>;
-};
-type BusinessSection = {
-  kind: 'businesses';
-  title: string;
-  load: (city: string | undefined, near: { lat: number; lng: number } | null) => Promise<ServiceBusinessData[]>;
-};
-type HostSection = {
-  kind: 'hosts';
-  title: string;
-  load: () => Promise<HostCardData[]>;
-};
-export type SeeAllSection = ListingSection | BusinessSection | HostSection;
+export interface SeeAllContext {
+  city: string | undefined;
+  near: { lat: number; lng: number } | null;
+}
 
-export const SEE_ALL_SECTIONS = {
-  popular: {
-    kind: 'listings',
-    title: 'Popular activities',
-    card: 'wide',
-    load: async (city) => {
-      const inCity = await api.catalog.popularActivities({ city, limit: LIMIT });
-      return city && inCity.length < 3 ? api.catalog.popularActivities({ limit: LIMIT }) : inCity;
-    },
-  },
-  hosts: { kind: 'hosts', title: 'Top Hosts', load: () => api.catalog.topHosts({ limit: LIMIT }) },
-  /** 20:1676 (was "Just For You"): same cards as the Home rail, full width. */
-  services: {
-    kind: 'businesses',
-    title: 'Services near you',
-    load: (city, near) => api.catalog.servicesNearYou({ near, city, limit: LIMIT }),
-  },
-  explore: {
-    kind: 'listings',
-    title: 'Explore',
-    card: 'wideShort',
-    load: async () => (await api.catalog.searchListings({ type: 'experience', sort: 'recommended', limit: LIMIT, offset: 0 })).items,
-  },
-  'local-fun': {
-    kind: 'listings',
-    title: 'Local fun',
-    card: 'wide',
-    load: (city) => api.catalog.curated({ tag: 'local-fun', city, limit: LIMIT }),
-  },
-  'must-try': {
-    kind: 'listings',
-    title: 'Must-trys',
-    card: 'wide',
-    load: (city) => api.catalog.curated({ tag: 'must-try', city, limit: LIMIT }),
-  },
-  recent: {
-    kind: 'listings',
-    title: 'Recently viewed',
-    card: 'wide',
-    load: async () => api.catalog.listingsByIds(await getRecentlyViewedIds()),
-  },
-} satisfies Record<string, SeeAllSection>;
+interface Section<K extends string, T> {
+  kind: K;
+  title: string;
+  subtitle: string;
+  chips: readonly { value: string; label: string }[];
+  load: (chip: string, ctx: SeeAllContext, categorySlugs?: string[]) => Promise<T[]>;
+  /** Empty list copy for the All chip. */
+  empty: string;
+}
+
+async function inCityOrAll<T>(load: (city: string | undefined) => Promise<T[]>, city: string | undefined): Promise<T[]> {
+  const inCity = await load(city);
+  return city && inCity.length < MIN_IN_CITY ? load(undefined) : inCity;
+}
+
+const popular: Section<'providers', ProviderCardData> = {
+  kind: 'providers',
+  title: 'Popular near you',
+  subtitle: 'Top rated shops and solo pros nearby',
+  chips: [
+    { value: 'all', label: 'All' },
+    { value: 'shop', label: 'Shops' },
+    { value: 'solo_pro', label: 'Solo pros' },
+    { value: 'open', label: 'Open now' },
+  ],
+  load: (chip, { city, near }, categorySlugs) =>
+    inCityOrAll(
+      (c) =>
+        api.catalog.discoverProviders({
+          types: chip === 'shop' ? ['shop'] : chip === 'solo_pro' ? ['solo_pro'] : undefined,
+          openNow: chip === 'open',
+          categorySlugs,
+          near: c ? near : null,
+          city: c,
+          limit: LIMIT,
+        }),
+      city,
+    ),
+  empty: 'Check back soon for shops and pros near you.',
+};
+
+const pros: Section<'pros', ProviderCardData> = {
+  kind: 'pros',
+  title: 'Top pros',
+  subtitle: 'Independent pros, verified by Moment',
+  chips: [
+    { value: 'all', label: 'All' },
+    { value: 'tutoring', label: 'Tutors' },
+    { value: 'beauty', label: 'Beauty' },
+    { value: 'fitness', label: 'Fitness' },
+  ],
+  load: (chip, { city }) =>
+    inCityOrAll(
+      (c) =>
+        api.catalog.discoverProviders({
+          types: ['solo_pro'],
+          sort: 'rating',
+          categorySlugs: chip === 'all' ? undefined : [chip],
+          city: c,
+          limit: LIMIT,
+        }),
+      city,
+    ),
+  empty: 'Check back soon for pros near you.',
+};
+
+const trips: Section<'trips', TripCardData> = {
+  kind: 'trips',
+  title: 'Group Trips',
+  subtitle: 'Join a trip by a tour company or local guide',
+  chips: [
+    { value: 'all', label: 'All' },
+    { value: 'month', label: 'This month' },
+    { value: 'north', label: 'North' },
+    { value: 'under30k', label: 'Under 30k' },
+  ],
+  // Every city's trips, the user's city first (trips leave from anywhere).
+  load: (chip, { city }) =>
+    api.catalog.groupTrips({
+      city,
+      thisMonth: chip === 'month',
+      tag: chip === 'north' ? 'north' : undefined,
+      maxPrice: chip === 'under30k' ? UNDER_30K : undefined,
+      limit: LIMIT,
+    }),
+  empty: 'Check back soon for new trips.',
+};
+
+const forYou: Section<'picks', PickData> = {
+  kind: 'picks',
+  title: 'Just for you',
+  subtitle: 'Picked from your interests and badge',
+  chips: [
+    { value: 'all', label: 'All' },
+    { value: 'shop', label: 'Shops' },
+    { value: 'solo_pro', label: 'Solo pros' },
+    { value: 'trips', label: 'Trips' },
+  ],
+  load: (chip, { city }) =>
+    api.catalog.justForYou({ city, kind: chip === 'all' ? undefined : (chip as 'shop' | 'solo_pro' | 'trips'), limit: LIMIT }),
+  empty: 'Take the quiz and we’ll pick places for you.',
+};
+
+export const SEE_ALL_SECTIONS = { popular, pros, trips, 'for-you': forYou } as const;
+export type SeeAllSection = (typeof SEE_ALL_SECTIONS)[keyof typeof SEE_ALL_SECTIONS];
 
 export type SeeAllKey = keyof typeof SEE_ALL_SECTIONS;
 export const isSeeAllKey = (key: string | undefined): key is SeeAllKey => key !== undefined && key in SEE_ALL_SECTIONS;

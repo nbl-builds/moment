@@ -3,7 +3,8 @@ import { router } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Button, Text } from '@/components/ui';
 import { HOME } from '../layout';
-import { promos, type Promo } from '../promos';
+import { useAppSettings } from '@/features/profile/queries';
+import { buildPromos, type Promo } from '../promos';
 
 const P = HOME.promo;
 const ART = 106;
@@ -15,6 +16,7 @@ const ART = 106;
 export function PromoCarousel() {
   const { width } = useWindowDimensions();
   const sidePadding = (width - P.width) / 2;
+  const promos = buildPromos(useAppSettings().data?.firstBookingDiscountPct ?? null);
 
   return (
     <FlatList

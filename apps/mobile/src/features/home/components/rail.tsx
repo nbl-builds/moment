@@ -1,5 +1,5 @@
+import { v2Space } from '@moment/shared';
 import { FlatList, StyleSheet, type ListRenderItem } from 'react-native';
-import { HOME } from '../layout';
 
 interface RailProps<T> {
   data: readonly T[];
@@ -11,7 +11,7 @@ interface RailProps<T> {
   accessibilityLabel: string;
 }
 
-/** Horizontal rail that snaps card by card, starting at the page inset (Figma: 20pt). */
+/** Horizontal v2 rail that snaps card by card, starting at the 20pt page margin. */
 export function Rail<T>({ data, keyOf, renderItem, itemWidth, gap, accessibilityLabel }: RailProps<T>) {
   return (
     <FlatList
@@ -25,18 +25,11 @@ export function Rail<T>({ data, keyOf, renderItem, itemWidth, gap, accessibility
       decelerationRate="fast"
       disableIntervalMomentum
       contentContainerStyle={[styles.content, { gap }]}
-      // Room for card shadows so they are not clipped.
-      style={styles.list}
       accessibilityLabel={accessibilityLabel}
     />
   );
 }
 
 const styles = StyleSheet.create({
-  list: {
-    overflow: 'visible',
-  },
-  content: {
-    paddingHorizontal: HOME.inset,
-  },
+  content: { paddingHorizontal: v2Space.screenX },
 });

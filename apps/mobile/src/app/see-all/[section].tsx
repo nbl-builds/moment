@@ -1,276 +1,182 @@
-import { colors } from '@moment/shared';
+import { v2Colors, v2Home, v2Radii, v2Space } from '@moment/shared';
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useState, type ReactElement } from 'react';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Icon, Text } from '@/components/ui';
-import { HostCard } from '@/features/home/components/host-card';
-import { ListingCard } from '@/features/home/components/listing-card';
-import { ServiceBusinessCard } from '@/features/home/components/service-business-card';
+import { BackButton, EmptyState, FilterChips, PageTitle, PhotoCard } from '@/components/v2';
+import { openBusiness } from '@/features/business/navigation';
+import { DiscoveryRow } from '@/features/discovery/discovery-row';
+import { priceText, providerPill, providerSubtitle, ratingText, seatsText, tripPrice, tripRunnerLabel, tripTitle } from '@/features/discovery/labels';
+import { openPick, pickRow } from '@/features/discovery/picks';
+import { homeCategory } from '@/features/home/categories';
 import { Skeleton } from '@/features/home/components/skeleton';
-import { HOME } from '@/features/home/layout';
-import { useBucketList } from '@/features/home/use-bucket-list';
-import type { HostCardData, ListingCardData, ServiceBusinessData } from '@/features/home/use-home-data';
+import type { PickData, ProviderCardData, TripCardData } from '@/features/home/use-home-data';
 import { useUserPlace } from '@/features/home/use-user-place';
-import { GroupChip } from '@/features/search/components/group-chip';
-import { CATEGORY_GROUPS, hostCategoryLabel } from '@/features/search/filters';
 import { isSeeAllKey, SEE_ALL_SECTIONS, type SeeAllKey } from '@/features/see-all/sections';
-import { openHost, openListing } from '@/features/business/navigation';
 import { api } from '@/lib/api';
 
-// Figma: "Popular Activites" (18:1085, chip selected 20:1354), "Top Hosts"
-// (20:1479), "Services near you" (20:1676, was "Just For You") and "Explore" (20:1897). Measured in the
-// 428 x 926 frame below the 44pt status bar.
-const GAP = {
-  top: 16,
-  closeToTitle: 30,
-  titleToRule: 5,
-  ruleToChips: 20,
-  chipsToList: 20,
-  chips: 16,
-  cards: 20,
-} as const;
-const INSET = 20;
-/** Figma's row starts Adventure, Tours, Food, Health & Wellness; the rest follow. */
-const CHIP_ORDER = ['adventure', 'tours', 'food', 'wellness'];
-const CHIPS = [...CATEGORY_GROUPS].sort(
-  (a, b) => (CHIP_ORDER.indexOf(a.key) + 1 || 99) - (CHIP_ORDER.indexOf(b.key) + 1 || 99),
-);
-/** Service businesses only filter by the groups that hold service categories. */
-const SERVICE_CHIPS = CATEGORY_GROUPS.filter((g) => g.key === 'beauty' || g.key === 'wellness');
+type Item = ProviderCardData | TripCardData | PickData;
 
-/** A Home section's full list, with category chips that filter it in place. */
+/**
+ * A Home section's full list (App Design 2: 1989:3576 / 3724 / 3862 / 3974):
+ * back button, title and subtitle, filter chips, then rows or trip cards.
+ * Popular near you opened from a Home category (`?category=beauty`) shows that
+ * category under its own title.
+ */
 export default function SeeAllScreen() {
-  const { section } = useLocalSearchParams<{ section?: string }>();
+  const { section, category } = useLocalSearchParams<{ section?: string; category?: string }>();
   const key: SeeAllKey = isSeeAllKey(section) ? section : 'popular';
   const config = SEE_ALL_SECTIONS[key];
+  const cat = key === 'popular' ? homeCategory(category) : undefined;
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const { place, ready } = useUserPlace();
-  const bucket = useBucketList();
-  const [group, setGroup] = useState<string | null>(null);
+  const [chip, setChip] = useState('all');
   const city = place.city ?? undefined;
+  const near = place.coords;
 
-  const categories = useQuery({ queryKey: ['categories', 'all'], queryFn: () => api.catalog.listCategories() });
-  const near = config.kind === 'businesses' ? place.coords : null;
   const list = useQuery({
-    queryKey: ['see-all', key, city, near?.lat, near?.lng],
-    queryFn: (): Promise<ListingCardData[] | HostCardData[] | ServiceBusinessData[]> =>
-      config.kind === 'hosts' ? config.load() : config.kind === 'businesses' ? config.load(city, near) : config.load(city),
+    queryKey: ['see-all', key, chip, cat?.key, city, near?.lat, near?.lng],
+    queryFn: (): Promise<Item[]> => config.load(chip, { city, near }, cat?.slugs),
     enabled: ready,
   });
-  const listings = config.kind === 'listings' ? ((list.data ?? []) as ListingCardData[]) : [];
-  const hosts = config.kind === 'hosts' ? ((list.data ?? []) as HostCardData[]) : [];
-  const businesses = config.kind === 'businesses' ? ((list.data ?? []) as ServiceBusinessData[]) : [];
-
-  const ids = listings.map((l) => l.id);
-  const distances = useQuery({
-    queryKey: ['see-all', 'distances', place.coords?.lat, place.coords?.lng, ids],
-    queryFn: () => api.catalog.listingDistances(place.coords as { lat: number; lng: number }, ids),
-    enabled: Boolean(place.coords) && ids.length > 0,
-  });
-
-  // Chip filter: listings by category, hosts by what most of their experiences are.
-  const selected = CATEGORY_GROUPS.find((g) => g.key === group) ?? null;
-  const slugOf = (categoryId: string | null) => categories.data?.find((c) => c.id === categoryId)?.slug;
-  const shownListings = selected ? listings.filter((l) => selected.slugs.includes(slugOf(l.category_id) ?? '')) : listings;
-  const shownHosts = selected
-    ? hosts.filter((h) => h.listings.some((l) => selected.slugs.includes(slugOf(l.listing?.category_id ?? null) ?? '')))
-    : hosts;
-  const shownBusinesses = selected ? businesses.filter((b) => b.category_slugs.some((slug) => selected.slugs.includes(slug))) : businesses;
-
-  const hostWidth = (width - INSET * 2 - HOME.hostGrid.gap) / 2;
-  const isPending = list.isPending || categories.isPending;
-  const isError = list.isError || categories.isError;
+  const items = list.data ?? [];
+  const trips = config.kind === 'trips';
+  const chipLabel = config.chips.find((c) => c.value === chip)?.label;
 
   const header = (
-    <View>
+    <View style={styles.header}>
       <View style={styles.inset}>
-        <Pressable onPress={() => router.back()} hitSlop={10} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
-          <Icon name="close" size={28} color="secondary" />
-        </Pressable>
-        <Text variant="h3" color="secondary" style={styles.title} accessibilityRole="header">
-          {config.title}
-        </Text>
-        <View style={styles.rule} />
+        <BackButton />
+        <PageTitle title={cat?.label ?? config.title} subtitle={cat?.subtitle ?? config.subtitle} />
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipRow}>
-        {(config.kind === 'businesses' ? SERVICE_CHIPS : CHIPS).map((g) => (
-          <GroupChip
-            key={g.key}
-            label={g.label}
-            icon={g.icon}
-            selected={group === g.key}
-            onPress={() => setGroup(group === g.key ? null : g.key)}
-            onRemove={group === g.key ? () => setGroup(null) : undefined}
-          />
-        ))}
-      </ScrollView>
+      <FilterChips chips={config.chips} value={chip} onChange={setChip} accessibilityLabel={`Filter ${config.title}`} />
     </View>
   );
 
-  const empty = isPending ? (
-    <View style={[styles.inset, styles.skeletons]}>
-      {config.kind === 'hosts' ? (
-        <View style={styles.hostRow}>
-          <Skeleton width={hostWidth} height={236} radius={15} />
-          <Skeleton width={hostWidth} height={236} radius={15} />
-        </View>
-      ) : (
-        [0, 1].map((i) => (
-          <Skeleton key={i} width="100%" height={HOME.card[config.kind === 'businesses' ? 'wideShort' : config.card].height} radius={HOME.card.radius} />
-        ))
+  const empty = list.isPending ? (
+    <View style={[styles.inset, styles.gap(trips)]}>
+      {[0, 1, 2, 3].map((i) =>
+        trips ? (
+          <Skeleton key={i} width="100%" height={v2Home.tripListHeight} radius={v2Radii.photo} tone="white" />
+        ) : (
+          <Skeleton key={i} width="100%" height={v2Home.rowPhoto + v2Home.rowPadding * 2} radius={v2Home.rowRadius} tone="white" />
+        ),
       )}
     </View>
-  ) : isError ? (
-    <View style={styles.state}>
-      <Text variant="h4" color="secondary" align="center">
-        Couldn’t load {config.title.toLowerCase()}
-      </Text>
-      <Text variant="body14" color="secondaryTint2" align="center">
-        Check your connection and try again.
-      </Text>
-      <Button
-        label="Try again"
-        size="small"
-        variant="dark"
-        onPress={() => (categories.isError ? categories.refetch() : list.refetch())}
-        style={styles.stateButton}
-      />
-    </View>
+  ) : list.isError ? (
+    <EmptyState
+      title={`Couldn’t load ${config.title.toLowerCase()}`}
+      body="Check your connection and try again."
+      action={{ label: 'Try again', onPress: () => void list.refetch() }}
+      style={styles.inset}
+    />
   ) : (
-    <View style={styles.state}>
-      <Text variant="h4" color="secondary" align="center">
-        {selected ? `No ${selected.label} here yet` : 'Nothing here yet'}
-      </Text>
-      <Text variant="body14" color="secondaryTint2" align="center">
-        {selected
-          ? 'Try another category.'
-          : key === 'recent'
-            ? 'Experiences you open show up here.'
-            : config.kind === 'businesses'
-              ? 'Check back soon for spas and salons near you.'
-              : 'Check back soon for new experiences.'}
-      </Text>
-      {selected && <Button label="Show all" size="small" variant="dark" onPress={() => setGroup(null)} style={styles.stateButton} />}
-    </View>
+    <EmptyState
+      title={chip === 'all' ? 'Nothing here yet' : `Nothing for ${chipLabel} yet`}
+      body={chip === 'all' ? config.empty : 'Try another filter.'}
+      action={chip === 'all' ? undefined : { label: 'Show all', onPress: () => setChip('all') }}
+      style={styles.inset}
+    />
   );
 
-  const common = {
-    ListHeaderComponent: header,
-    ListEmptyComponent: empty,
-    ItemSeparatorComponent: Separator,
-    keyExtractor: (item: { id: string }) => item.id,
-    contentContainerStyle: { paddingTop: insets.top + GAP.top, paddingBottom: insets.bottom + 24 },
-    refreshing: list.isRefetching,
-    onRefresh: () => void list.refetch(),
+  const renderItem = ({ item }: { item: Item }): ReactElement => {
+    switch (config.kind) {
+      case 'trips': {
+        const t = item as TripCardData;
+        return (
+          <View style={styles.inset}>
+            <PhotoCard
+              image={{ uri: api.media.url(t.cover_url) ?? undefined }}
+              title={tripTitle(t.title, t.duration_minutes)}
+              subtitle={t.provider_type === 'solo_pro' ? `${t.business_name}, local guide` : t.business_name}
+              price={tripPrice(t.price_amount, t.currency, t.price_unit) ?? undefined}
+              pill={{ label: seatsText(t.seats_left), variant: 'lime' }}
+              extraPills={[{ label: tripRunnerLabel(t.provider_type), variant: 'card' }]}
+              priceLayout="beside"
+              width="100%"
+              height={v2Home.tripListHeight}
+              onPress={() => router.push({ pathname: '/trip/[id]', params: { id: t.id } })}
+            />
+          </View>
+        );
+      }
+      case 'picks': {
+        const p = item as PickData;
+        return (
+          <View style={styles.inset}>
+            <DiscoveryRow image={api.media.url(p.cover_url)} {...pickRow(p)} onPress={() => openPick(p)} />
+          </View>
+        );
+      }
+      case 'pros': {
+        const p = item as ProviderCardData;
+        const bookings = Number(p.booking_count) || 0;
+        return (
+          <View style={styles.inset}>
+            <DiscoveryRow
+              image={api.media.url(p.logo_url ?? p.cover_url)}
+              imageShape="avatar"
+              title={p.name}
+              subtitle={[p.tagline ?? p.category_name, bookings ? `${bookings} booking${bookings === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ')}
+              rating={ratingText(p.rating_avg)}
+              price={priceText(p.from_price, p.currency)}
+              pill={p.is_verified ? { label: 'Verified', variant: 'limeSoft' } : null}
+              onPress={() => openBusiness(p.slug)}
+            />
+          </View>
+        );
+      }
+      default: {
+        const p = item as ProviderCardData;
+        return (
+          <View style={styles.inset}>
+            <DiscoveryRow
+              image={api.media.url(p.cover_url ?? p.logo_url)}
+              title={p.name}
+              subtitle={providerSubtitle(p)}
+              rating={ratingText(p.rating_avg)}
+              price={priceText(p.from_price, p.currency, true)}
+              pill={providerPill(p.provider_type, 'row')}
+              onPress={() => openBusiness(p.slug)}
+            />
+          </View>
+        );
+      }
+    }
   };
 
   return (
     <View style={styles.screen}>
-      {config.kind === 'hosts' ? (
-        <FlatList
-          {...common}
-          data={shownHosts}
-          numColumns={2}
-          columnWrapperStyle={[styles.inset, styles.hostRow]}
-          renderItem={({ item, index }) => (
-            <HostCard
-              host={item}
-              index={index}
-              variant="grid"
-              width={hostWidth}
-              category={hostCategoryLabel(item, categories.data ?? [])}
-              onPress={() => openHost(item)}
-            />
-          )}
-        />
-      ) : config.kind === 'businesses' ? (
-        <FlatList
-          {...common}
-          data={shownBusinesses}
-          renderItem={({ item }) => (
-            <View style={styles.inset}>
-              <ServiceBusinessCard
-                business={item}
-                size="wideShort"
-                saved={bucket.isBusinessSaved(item.id)}
-                onPress={() => router.push({ pathname: '/business/[slug]', params: { slug: item.slug } })}
-                onToggleSaved={() => bucket.toggleBusiness(item.id)}
-              />
-            </View>
-          )}
-        />
-      ) : (
-        <FlatList
-          {...common}
-          data={shownListings}
-          renderItem={({ item }) => (
-            <View style={styles.inset}>
-              <ListingCard
-                listing={item}
-                size={config.card}
-                distanceKm={distances.data?.get(item.id)}
-                saved={bucket.isSaved(item.id)}
-                onPress={() => openListing(item)}
-                onToggleSaved={() => bucket.toggle(item.id)}
-              />
-            </View>
-          )}
-        />
-      )}
+      <FlatList
+        data={items}
+        keyExtractor={(item) => item.id}
+        renderItem={renderItem}
+        ListHeaderComponent={header}
+        ListEmptyComponent={empty}
+        ItemSeparatorComponent={trips ? TripSeparator : RowSeparator}
+        contentContainerStyle={{ paddingTop: insets.top + v2Space.headerTop, paddingBottom: insets.bottom + v2Space.screenBottom }}
+        refreshing={list.isRefetching}
+        onRefresh={() => void list.refetch()}
+        showsVerticalScrollIndicator={false}
+      />
     </View>
   );
 }
 
-function Separator() {
-  return <View style={{ height: GAP.cards }} />;
+function RowSeparator() {
+  return <View style={{ height: v2Home.listGap }} />;
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.backgroundMuted,
-  },
-  inset: {
-    paddingHorizontal: INSET,
-  },
-  close: {
-    alignSelf: 'flex-start',
-  },
-  title: {
-    marginTop: GAP.closeToTitle,
-  },
-  rule: {
-    marginTop: GAP.titleToRule,
-    height: 1,
-    backgroundColor: colors.divider,
-  },
-  // The chip row scrolls sideways to the screen edge; 8pt of it is room for the x badge.
-  chipRow: {
-    marginTop: GAP.ruleToChips - 8,
-    marginBottom: GAP.chipsToList,
-  },
-  chips: {
-    paddingHorizontal: INSET,
-    gap: GAP.chips,
-  },
-  hostRow: {
-    flexDirection: 'row',
-    gap: HOME.hostGrid.gap,
-  },
-  skeletons: {
-    gap: GAP.cards,
-  },
-  state: {
-    alignItems: 'center',
-    gap: 6,
-    paddingTop: 60,
-    paddingHorizontal: 40,
-  },
-  stateButton: {
-    marginTop: 14,
-    alignSelf: 'center',
-  },
-});
+function TripSeparator() {
+  return <View style={{ height: v2Home.railGap }} />;
+}
+
+const styles = {
+  ...StyleSheet.create({
+    screen: { flex: 1, backgroundColor: v2Colors.bg },
+    inset: { paddingHorizontal: v2Space.screenX },
+    header: { marginBottom: v2Home.chipsToList },
+  }),
+  gap: (trips: boolean) => ({ gap: trips ? v2Home.railGap : v2Home.listGap }),
+};

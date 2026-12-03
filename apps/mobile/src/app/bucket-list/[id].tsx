@@ -153,7 +153,7 @@ export default function BucketListDetailScreen() {
                 label="Browse experiences"
                 size="small"
                 variant="dark"
-                onPress={() => router.push({ pathname: '/see-all/[section]', params: { section: 'explore' } })}
+                onPress={() => router.push({ pathname: '/see-all/[section]', params: { section: 'popular' } })}
                 style={styles.stateButton}
               />
             </View>

@@ -3,8 +3,8 @@ import type { Href } from 'expo-router';
 
 /**
  * Promo banners at the top of Home (Figma 13:1492: "Invite and earn" with its
- * blue and coral neighbours). Static for now: edit this list to change them.
- * Later they can come from `platform_settings` without touching the screen.
+ * blue and coral neighbours). The first booking offer comes from config
+ * (`offers.first_booking_discount_pct`); without it the banner drops the amount.
  */
 export interface Promo {
   id: string;
@@ -17,11 +17,11 @@ export interface Promo {
   href: Href;
 }
 
-export const promos: Promo[] = [
+export const buildPromos = (discountPct: number | null): Promo[] => [
   {
     id: 'invite-and-earn',
     title: 'Invite and earn',
-    subtitle: 'Get 60% off on your first order',
+    subtitle: discountPct ? `Get up to ${discountPct}% off your first booking` : 'Get a discount on your first booking',
     cta: 'Share Link',
     background: promoColors.teal,
     art: require('../../../assets/illustrations/piggy-bank.svg'),

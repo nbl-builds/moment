@@ -6,8 +6,9 @@ import { V2Text } from './text';
  * limeSoft: confirmed / added ("✓ Added" 1993:3655). orangeSoft: pending.
  * dark: checked in / official / small actions (lime label, "Add" 1993:3661).
  * lime: highlights such as ratings and "Default" (1993:3604, 2015:2575).
+ * card: white, on photos ("Shop", "Company" 1988:3937). bg: grey, on white rows ("Shop" 1988:4050).
  */
-export type PillVariant = 'limeSoft' | 'orangeSoft' | 'dark' | 'lime';
+export type PillVariant = 'limeSoft' | 'orangeSoft' | 'dark' | 'lime' | 'card' | 'bg';
 
 export interface PillProps {
   label: string;
@@ -15,8 +16,8 @@ export interface PillProps {
   style?: StyleProp<ViewStyle>;
 }
 
-const FILL: Record<PillVariant, V2ColorToken> = { limeSoft: 'limeSoft', orangeSoft: 'orangeSoft', dark: 'dark', lime: 'lime' };
-const LABEL: Record<PillVariant, V2ColorToken> = { limeSoft: 'dark', orangeSoft: 'dark', dark: 'lime', lime: 'dark' };
+const FILL: Record<PillVariant, V2ColorToken> = { limeSoft: 'limeSoft', orangeSoft: 'orangeSoft', dark: 'dark', lime: 'lime', card: 'card', bg: 'bg' };
+const LABEL: Record<PillVariant, V2ColorToken> = { limeSoft: 'dark', orangeSoft: 'dark', dark: 'lime', lime: 'dark', card: 'dark', bg: 'dark' };
 
 /** v2 status pill: Bold 12, 10 / 5 padding, radius 20. */
 export function Pill({ label, variant = 'limeSoft', style }: PillProps) {
