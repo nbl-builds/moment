@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthBypassBadge } from '@/components/auth-bypass-badge';
 import { BrandSplash } from '@/components/brand-splash';
+import { DevTokensButton } from '@/components/dev-tokens-button';
 import { ToastHost } from '@/components/toast';
 import { LoginSheetProvider } from '@/features/auth/login-sheet-provider';
 import { BucketSheetsProvider } from '@/features/bucket-list/bucket-sheets';
@@ -56,6 +57,7 @@ export default function RootLayout() {
         )}
         {showSplash && <BrandSplash onLayout={onSplashLayout} />}
         {appReady && !showSplash && <AuthBypassBadge />}
+        {appReady && !showSplash && <DevTokensButton />}
         {appReady && <ToastHost />}
         {appReady && <LiveBookings />}
       </GestureHandlerRootView>
