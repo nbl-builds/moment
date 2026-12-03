@@ -82,3 +82,97 @@ export const v2FontFamilyByWeight: Record<Weight, string> = {
   [fontWeight.bold]: fontFamily.bold,
   [fontWeight.extrabold]: fontFamily.extrabold,
 };
+
+/**
+ * v2 corner radii, read from App Design 2 (Payment methods 2015:2542, Confirm
+ * booking 1993:3570, Booking details 1996:3401, Bookings empty 1995:3300,
+ * Onboarding 1 2005:3040).
+ */
+export const v2Radii = {
+  /** Small leading tiles in rows (VISA / JAZZ). */
+  tileSm: 8,
+  /** Inner info tiles (Date / Start / Ends), small bar buttons. */
+  tile: 14,
+  /** Rounded buttons (56 or 52 tall). */
+  button: 16,
+  /** Small buttons inside bars ("Confirm and pay"). */
+  buttonSm: 14,
+  /** Pills. */
+  pill: 20,
+  /** Banners (status, coupon applied), sticky action bar. */
+  banner: 20,
+  /** White and dark cards. */
+  card: 22,
+  /** Large cards (empty state, payment card visual). */
+  cardLg: 24,
+  /** Bottom sheets. */
+  sheet: 28,
+  /** Fully round (circles, pill buttons). */
+  round: 999,
+} as const;
+
+/** v2 spacing used by the shared components (Figma auto-layout values). */
+export const v2Space = {
+  /** Screen side margin (frames are 428 wide with 388-wide content). */
+  screenX: 20,
+  /** Back button top offset below the status bar (y 52 on a 44pt status bar). */
+  headerTop: 8,
+  /** Back button bottom to page title (y 96 → 112). */
+  titleTop: 16,
+  /** Page title to its subtitle. */
+  titleSubtitle: 4,
+  /** Page title (or subtitle) to the first content. */
+  titleBottom: 20,
+  /** Gap between stacked cards. */
+  stack: 12,
+  /** Card padding. */
+  card: 16,
+  /** Banners and single-row cards (status, "Need help?"): 16 / 14. */
+  bannerX: 16,
+  bannerY: 14,
+  /** Gap inside a card. */
+  cardGap: 10,
+  /** List row padding (inside a list card with 8 / 6 padding). */
+  rowX: 8,
+  rowY: 10,
+  rowGap: 12,
+  listCardX: 8,
+  listCardY: 6,
+  /** Two-line text blocks. */
+  lineGap: 2,
+  /** Empty state card. */
+  emptyX: 20,
+  emptyY: 28,
+  emptyGap: 14,
+  /** Pills. */
+  pillX: 10,
+  pillY: 5,
+  /** Pill buttons ("Next" on onboarding). */
+  buttonPillX: 40,
+  buttonX: 16,
+  buttonSmX: 20,
+  buttonSmY: 12,
+} as const;
+
+/** v2 fixed sizes. */
+export const v2Sizes = {
+  backButton: 44,
+  icon: 24,
+  button: 56,
+  /** Side-by-side buttons (Reschedule / Cancel booking). */
+  buttonCompact: 52,
+  rowTileWidth: 44,
+  rowTileHeight: 32,
+  segmented: 52,
+} as const;
+
+/** v2 shadow for floating cards (onboarding / success "floating cards": 0 12 16, 10%). */
+export const v2Shadows = {
+  float: { shadowColor: palette.nearBlack, shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.1, shadowRadius: 16, elevation: 6 },
+} as const;
+
+/** v2 interaction opacities (not drawn in Figma; shared so every component matches). */
+export const v2Opacity = {
+  pressed: 0.85,
+  disabled: 0.4,
+} as const;
