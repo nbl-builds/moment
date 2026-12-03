@@ -1,161 +1,136 @@
 import { formatPrice } from '@moment/shared';
-import type { IconName } from '@/components/ui';
+import { MONTH_NAMES } from '@/components/v2';
 
-// Filters screen state (Figma "Search Filter", 22:1336). Kept as plain JSON so
-// it can travel in route params between Filters and Search Results.
+// v2 Search and filters (App Design 2 2003:2918). The state is plain JSON so it
+// travels in route params between Search, Results and Filters.
+
+/** Where to search: near the device, or a city (optionally one area of it). */
+export type SearchWhere = { kind: 'near' } | { kind: 'place'; city: string; area: string | null };
 
 export interface SearchFilterState {
-  /** Text typed on the Search screen. */
+  /** Text typed on Search. */
   query: string | null;
-  /** "Host": show hosts instead of experiences. */
-  hostedOnly: boolean;
-  /** "Pick Category" chips, by key (see CATEGORY_GROUPS). */
-  categoryGroups: string[];
-  /** "Destination": a city, optionally narrowed to one of its areas. */
-  city: string | null;
-  area: string | null;
-  /** "Distance": km from the user; null = any. Needs location. */
+  /** Category chips, by key (CATEGORY_CHIPS). */
+  categories: string[];
+  /** One category picked from a Search suggestion that is not a chip ("Skin Care"). */
+  subcategory: { slug: string; label: string } | null;
+  /** Where sheet; null is anywhere. */
+  where: SearchWhere | null;
+  /** When sheet: one day, "YYYY-MM-DD"; null is any day. */
+  date: string | null;
+  /** Language sheet: ISO codes; pros who speak any of them. */
+  languages: string[];
+  /** "Solo pros only" (and the Solo pros quick chip). */
+  soloOnly: boolean;
+  /** Distance slider in km; null is any distance (the "20 km+" end). Needs location. */
   maxDistanceKm: number | null;
-  /** "Price Range": minimum and maximum, minor units (PKR paisa); null = open-ended. */
-  minPrice: number | null;
+  /** Price slider "Up to", minor units; null is any price (the "Rs 20,000+" end). */
   maxPrice: number | null;
-  /** "Rating": minimum stars; null = any. */
+  /** Rating chips: 3.5, 4 or 4.5; null is any. */
   minRating: number | null;
-  /** "Date": YYYY-MM-DD range. */
-  dates: { from: string; to: string } | null;
-  /** "Language": ISO code (en, ur, ...). */
-  language: string | null;
+  /** "Open now" quick chip on Results. */
+  openNow: boolean;
 }
 
 export const EMPTY_FILTERS: SearchFilterState = {
   query: null,
-  hostedOnly: false,
-  categoryGroups: [],
-  city: null,
-  area: null,
+  categories: [],
+  subcategory: null,
+  where: null,
+  date: null,
+  languages: [],
+  soloOnly: false,
   maxDistanceKm: null,
-  minPrice: null,
   maxPrice: null,
   minRating: null,
-  dates: null,
-  language: null,
+  openNow: false,
 };
 
 /**
- * Figma's seven chips, each covering one or more catalogue categories.
- * Order and widths follow the design: three per row, Health & Wellness alone.
+ * Filters "Category" chips (2003:3330), in Figma's order. Each covers category
+ * groups (and their children) by slug. Trips are the Tours and Adventure
+ * groups, where tour companies and guides list their trips.
  */
-export const CATEGORY_GROUPS: { key: string; label: string; icon: IconName; slugs: string[] }[] = [
-  { key: 'adventure', label: 'Adventure', icon: 'category-adventure', slugs: ['outdoor-adventure'] },
-  { key: 'tours', label: 'Tours', icon: 'category-tours-solid', slugs: ['tours-walks', 'day-trips'] },
-  { key: 'food', label: 'Food', icon: 'category-food', slugs: ['food-drink'] },
-  { key: 'entertainment', label: 'Entertainment', icon: 'category-entertainment', slugs: ['water-activities'] },
-  { key: 'art', label: 'Art & Culture', icon: 'category-art', slugs: ['arts-workshops'] },
-  { key: 'beauty', label: 'Beauty', icon: 'category-beauty', slugs: ['hair', 'nails', 'grooming', 'skin-care'] },
-  { key: 'wellness', label: 'Health & Wellness', icon: 'category-wellness', slugs: ['spa-massage'] },
+export const CATEGORY_CHIPS: { key: string; label: string; slugs: string[] }[] = [
+  { key: 'beauty', label: 'Beauty', slugs: ['beauty'] },
+  { key: 'wellness', label: 'Health & Wellness', slugs: ['health-wellness'] },
+  { key: 'tutoring', label: 'Tutoring', slugs: ['tutoring'] },
+  { key: 'trips', label: 'Trips', slugs: ['tours', 'adventure'] },
+  { key: 'food', label: 'Food', slugs: ['food'] },
+  { key: 'art', label: 'Art & Culture', slugs: ['art-culture'] },
+  { key: 'entertainment', label: 'Entertainment', slugs: ['entertainment'] },
 ];
 
-/**
- * What a host does, for host cards: the chip label of the category most of
- * their experiences are in ("Adventure", "Food", ...).
- */
-export function hostCategoryLabel(
-  host: { listings: { listing: { category_id: string | null } | null }[] },
-  categories: { id: string; slug: string }[],
-): string | null {
-  const counts = new Map<string, number>();
-  for (const { listing } of host.listings) {
-    const slug = categories.find((c) => c.id === listing?.category_id)?.slug;
-    const group = CATEGORY_GROUPS.find((g) => slug && g.slugs.includes(slug));
-    if (group) counts.set(group.label, (counts.get(group.label) ?? 0) + 1);
-  }
-  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-}
-
-/** Home "More to explore" chips open results for the group holding that category. */
-export const groupForCategorySlug = (slug: string) => CATEGORY_GROUPS.find((g) => g.slugs.includes(slug))?.key ?? null;
-
-/** Destinations with listings today: launch cities and their areas (business location `area`). */
-export const DESTINATIONS: { city: string; areas: string[] }[] = [
-  { city: 'Islamabad', areas: ['F-6', 'F-7 Markaz', 'Rawal Town'] },
-  { city: 'Lahore', areas: ['Androon Shehar', 'Gulberg III', 'Model Town'] },
-  { city: 'Karachi', areas: ['DHA Phase 6', 'Kiamari', 'Saddar'] },
-  { city: 'Hunza', areas: ['Karimabad'] },
+export const categorySlugs = (f: Pick<SearchFilterState, 'categories' | 'subcategory'>) => [
+  ...CATEGORY_CHIPS.filter((c) => f.categories.includes(c.key)).flatMap((c) => c.slugs),
+  ...(f.subcategory ? [f.subcategory.slug] : []),
 ];
 
-/** Picker value for a destination: "Lahore" or "Lahore|Gulberg III". */
-export const destinationValue = (city: string, area: string | null) => (area ? `${city}|${area}` : city);
-export function parseDestination(value: string | null): { city: string | null; area: string | null } {
-  if (!value) return { city: null, area: null };
-  const [city, area] = value.split('|');
-  return { city: city ?? null, area: area ?? null };
-}
-export const destinationLabel = (f: Pick<SearchFilterState, 'city' | 'area'>) =>
-  f.city ? (f.area ? `${f.area}, ${f.city}` : f.city) : null;
-export const DESTINATION_OPTIONS = DESTINATIONS.flatMap(({ city, areas }) => [
-  { value: city, label: city },
-  ...areas.map((area) => ({ value: destinationValue(city, area), label: `${area}, ${city}` })),
-]);
-
-/** Languages hosts speak (listing `languages` codes). */
+/** Language sheet options (2003:3952), as listing `languages` codes. */
 export const LANGUAGES: { code: string; label: string }[] = [
   { code: 'en', label: 'English' },
   { code: 'ur', label: 'Urdu' },
+  { code: 'ar', label: 'Arabic' },
   { code: 'pa', label: 'Punjabi' },
-  { code: 'sd', label: 'Sindhi' },
   { code: 'ps', label: 'Pashto' },
-  { code: 'bal', label: 'Balochi' },
-  { code: 'bsk', label: 'Burushaski' },
 ];
 
-/** Slider ranges (Figma shows miles and $; Pakistan uses km and PKR). */
-export const DISTANCE = { min: 1, max: 50, step: 1 } as const;
-export const PRICE = { min: 50000, max: 2000000, step: 50000 } as const; // Rs 500 .. Rs 20,000
-export const RATING = { min: 1, max: 5, step: 1 } as const;
+/** Sliders (2003:3378 / 3390): the top end means "any". */
+export const DISTANCE = { min: 1, max: 20, step: 1 } as const;
+export const PRICE = { min: 50000, max: 2000000, step: 50000 } as const; // Rs 500 to Rs 20,000
+export const RATINGS = [3.5, 4, 4.5] as const;
+
+/** Results quick chips (2003:3044): shortcuts for filters. */
+export const NEAR_ME_KM = 5;
+export const UNDER_PRICE = 500000; // Rs 5,000
+/** "Use my current location" without a distance: within the slider's top end. */
+export const NEAR_RADIUS_KM = DISTANCE.max;
+/** How far ahead the When sheet offers days. */
+export const WHEN_DAYS_AHEAD = 90;
 
 export const distanceLabel = (km: number | null) => (km === null ? 'Any distance' : `Within ${km} km`);
-export function priceLabel(min: number | null, max: number | null) {
-  if (min === null && max === null) return 'Any price';
-  if (min === null) return `Up to ${formatPrice(max as number)}`;
-  if (max === null) return `${formatPrice(min)}+`;
-  return `${formatPrice(min)} – ${formatPrice(max)}`;
-}
-export const ratingLabel = (stars: number | null) =>
-  stars === null ? 'Any rating' : stars === 5 ? '5 Stars' : `${stars} Star${stars === 1 ? '' : 's'} & up`;
+export const priceLabel = (max: number | null) => (max === null ? 'Any price' : `Up to ${formatPrice(max)}`);
+export const ratingLabel = (r: number) => `${r.toFixed(1)}+`;
 
-const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const shortDate = (d: string) => `${Number(d.slice(8, 10))} ${SHORT_MONTHS[Number(d.slice(5, 7)) - 1]}`;
-export const datesLabel = (dates: SearchFilterState['dates']) =>
-  dates ? (dates.from === dates.to ? shortDate(dates.from) : `${shortDate(dates.from)} – ${shortDate(dates.to)}`) : null;
-export const languageLabel = (code: string | null) => LANGUAGES.find((l) => l.code === code)?.label ?? null;
-
-/** Removable chips on Search Results, one per active filter. */
-export function activeFilterChips(f: SearchFilterState): { key: string; label: string; clear: (f: SearchFilterState) => SearchFilterState }[] {
-  const chips: ReturnType<typeof activeFilterChips> = [];
-  if (f.query) chips.push({ key: 'query', label: `“${f.query}”`, clear: (s) => ({ ...s, query: null }) });
-  if (f.hostedOnly) chips.push({ key: 'host', label: 'Host', clear: (s) => ({ ...s, hostedOnly: false }) });
-  for (const key of f.categoryGroups) {
-    const group = CATEGORY_GROUPS.find((g) => g.key === key);
-    if (group) {
-      chips.push({ key: `cat-${key}`, label: group.label, clear: (s) => ({ ...s, categoryGroups: s.categoryGroups.filter((k) => k !== key) }) });
-    }
-  }
-  const destination = destinationLabel(f);
-  if (destination) chips.push({ key: 'city', label: destination, clear: (s) => ({ ...s, city: null, area: null }) });
-  if (f.maxDistanceKm !== null) chips.push({ key: 'distance', label: distanceLabel(f.maxDistanceKm), clear: (s) => ({ ...s, maxDistanceKm: null }) });
-  if (f.minPrice !== null || f.maxPrice !== null) {
-    chips.push({ key: 'price', label: priceLabel(f.minPrice, f.maxPrice), clear: (s) => ({ ...s, minPrice: null, maxPrice: null }) });
-  }
-  if (f.minRating !== null) chips.push({ key: 'rating', label: ratingLabel(f.minRating), clear: (s) => ({ ...s, minRating: null }) });
-  const dates = datesLabel(f.dates);
-  if (dates) chips.push({ key: 'dates', label: dates, clear: (s) => ({ ...s, dates: null }) });
-  const language = languageLabel(f.language);
-  if (language) chips.push({ key: 'language', label: language, clear: (s) => ({ ...s, language: null }) });
-  return chips;
+export function whereLabel(where: SearchWhere | null): string {
+  if (!where) return 'Anywhere';
+  if (where.kind === 'near') return 'Near you';
+  return where.area ? `${where.area}, ${where.city}` : where.city;
 }
 
-/** How many filters are set (the badge on filter icons). The search text does not count. */
-export const activeFilterCount = (f: SearchFilterState) => activeFilterChips(f).filter((c) => c.key !== 'query').length;
+const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+
+/** "2026-01-24" -> "Sat, 24 Jan". */
+export function dayLabel(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
+  const date = new Date(y, m - 1, d);
+  return `${SHORT_DAYS[date.getDay()]}, ${d} ${MONTH_NAMES[m - 1]?.slice(0, 3)}`;
+}
+
+export const whenLabel = (date: string | null) => (date ? dayLabel(date) : 'Any day');
+
+export function languagesLabel(codes: string[]): string {
+  const names = LANGUAGES.filter((l) => codes.includes(l.code)).map((l) => l.label);
+  return names.length ? names.join(', ') : 'Any language';
+}
+
+/** How many filters are set: the "Filters · N" chip. Search text does not count. */
+export function activeFilterCount(f: SearchFilterState): number {
+  return [
+    f.categories.length > 0 || f.subcategory !== null,
+    f.where !== null,
+    f.date !== null,
+    f.languages.length > 0,
+    f.soloOnly,
+    f.maxDistanceKm !== null,
+    f.maxPrice !== null,
+    f.minRating !== null,
+    f.openNow,
+  ].filter(Boolean).length;
+}
+
+/** Same filters, nothing set; keeps the search text. */
+export const clearFilters = (f: SearchFilterState): SearchFilterState => ({ ...EMPTY_FILTERS, query: f.query });
 
 export const encodeFilters = (f: SearchFilterState) => JSON.stringify(f);
 

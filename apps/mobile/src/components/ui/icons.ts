@@ -66,6 +66,12 @@ export const icons = {
   'v2-search': { source: require('../../../assets/icons/v2-search.svg') },
   /** Figma: "Icon/Solid/Filter". */
   'v2-filter': { source: require('../../../assets/icons/v2-filter.svg') },
+  // Search and filters 2003:2918. Rotated 45 degrees, the plus is the close cross
+  // (Button/close 2003:3323 at 22pt, the search field's clear key 2003:2955 at 14pt).
+  /** Figma: "Huge-icon/interface/outline/plus" (22pt). */
+  'v2-plus': { source: require('../../../assets/icons/v2-plus-22.svg') },
+  /** Figma: "Huge-icon/interface/outline/plus" (14pt, keeps its 1.5 stroke). */
+  'v2-plus-sm': { source: require('../../../assets/icons/v2-plus-14.svg') },
   /** Figma: "Huge-icon/interface/outline/diamond" (Category/Beauty). */
   'v2-cat-beauty': { source: require('../../../assets/icons/v2-cat-beauty.svg') },
   /** Figma: "huge-icon/education/outline/teacher" (Category/Tutoring). */
@@ -120,8 +126,6 @@ export const icons = {
   heart: { source: require('../../../assets/icons/heart.svg') },
   /** "vuesax/linear/heart" on card photos: white outline over a 50% black fill (13:1551). */
   'heart-on-photo': { source: require('../../../assets/icons/heart-on-photo.svg'), multicolor: true },
-  /** "Huge-icon/health/solid/heart" (4:31324): a saved listing. */
-  'heart-solid': { source: require('../../../assets/icons/heart-solid.svg') },
   /** Rating star on cards (13:1540), 14pt, its own amber. */
   star: { source: require('../../../assets/icons/star.svg'), multicolor: true },
   /** "location.fill" next to the distance on card photos (13:1544), 20pt white. */
@@ -169,8 +173,6 @@ export const icons = {
   // Bucket List (Figma 22:2329 ... 25:1723)
   /** "heart" on the save sheet (23:1230), 28pt. */
   'heart-outline': { source: require('../../../assets/icons/heart-outline-28.svg') },
-  /** Saved listing on card photos: 50% red fill, white outline (24:2189). */
-  'heart-saved': { source: require('../../../assets/icons/heart-saved.svg'), multicolor: true },
   /** "users" on "Add to Groups" (23:1236), 28pt. */
   users: { source: require('../../../assets/icons/users.svg') },
   /** "plus" on "Create a new bucketlist" (24:1429), 28pt. */

@@ -1,8 +1,9 @@
-import { colors, formatDistanceKm, formatPrice, priceUnitLabel, type PriceUnit } from '@moment/shared';
+import { colors, formatDistanceKm, v2Search, formatPrice, priceUnitLabel, type PriceUnit } from '@moment/shared';
 import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon, Text } from '@/components/ui';
+import { HeartCircle } from '@/components/v2';
 import { api } from '@/lib/api';
 import { openBusiness } from '@/features/business/navigation';
 import { HOME } from '../layout';
@@ -10,6 +11,8 @@ import type { ListingCardData } from '../use-home-data';
 
 const CARD = HOME.card;
 const HEART_HIT_SLOP = 10;
+/** The unsaved heart-on-photo icon is 24pt. */
+const HEART_ICON = 24;
 
 export interface ListingCardProps {
   listing: ListingCardData;
@@ -175,7 +178,8 @@ export function PhotoCard(p: PhotoCardProps) {
         accessibilityLabel={p.saved ? `Remove ${p.title} from bucket list` : `Add ${p.title} to bucket list`}
         accessibilityState={{ selected: p.saved }}
       >
-        {p.saved ? <Icon name="heart-saved" /> : <Icon name="heart-on-photo" />}
+        {/* Saved: the v2 lime circle (Bucket List items 1999:3345), centred where the 24pt heart sits. */}
+        {p.saved ? <HeartCircle saved style={styles.savedHeart} /> : <Icon name="heart-on-photo" />}
       </Pressable>
     </View>
   );
@@ -228,6 +232,7 @@ const styles = StyleSheet.create({
     top: CARD.padding + CARD.chip.inset,
     right: CARD.padding + CARD.chip.inset,
   },
+  savedHeart: { margin: -(v2Search.heart - HEART_ICON) / 2 },
   distance: {
     position: 'absolute',
     bottom: 10,

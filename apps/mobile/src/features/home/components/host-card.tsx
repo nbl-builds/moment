@@ -16,7 +16,7 @@ interface HostCardProps {
   onPress: () => void;
   /** 'rail': Home Top Hosts (17:1074). 'grid': See all > Top Hosts, two per row (20:1479). */
   variant?: 'rail' | 'grid';
-  /** Grid only: what the host does, e.g. "Adventure" (see `hostCategoryLabel`). */
+  /** Grid only: what the host does, e.g. "Adventure". */
   category?: string | null;
   /** Grid only: card width (two columns fill the screen). */
   width?: number;

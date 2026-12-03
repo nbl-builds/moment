@@ -1,395 +1,332 @@
-import { colors } from '@moment/shared';
+import { formatPrice, v2Colors, v2Opacity, v2Radii, v2Search, v2Sizes, v2Space, withAlpha } from '@moment/shared';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BottomSheet } from '@/components/bottom-sheet';
-import { PickerSheet } from '@/components/picker-sheet';
-import { RangeCalendar } from '@/components/range-calendar';
-import { Button, Icon, Input, RangeSlider, Slider, Text, Toggle } from '@/components/ui';
+import { Icon } from '@/components/ui/icon';
+import type { IconName } from '@/components/ui/icons';
+import { Button, Chip, Pill, Slider, Toggle, V2Text } from '@/components/v2';
+import { useMyProfile } from '@/features/auth/use-session';
 import { useUserPlace } from '@/features/home/use-user-place';
+import { LanguageSheet } from '@/features/search/components/language-sheet';
+import { WhenSheet } from '@/features/search/components/when-sheet';
+import { WhereSheet } from '@/features/search/components/where-sheet';
 import {
-  CATEGORY_GROUPS,
-  datesLabel,
+  activeFilterCount,
+  CATEGORY_CHIPS,
+  clearFilters,
   decodeFilters,
-  DESTINATION_OPTIONS,
-  destinationLabel,
-  destinationValue,
-  parseDestination,
   DISTANCE,
   distanceLabel,
-  EMPTY_FILTERS,
   encodeFilters,
-  LANGUAGES,
-  languageLabel,
+  languagesLabel,
   PRICE,
   priceLabel,
-  RATING,
+  RATINGS,
   ratingLabel,
+  whenLabel,
+  whereLabel,
   type SearchFilterState,
 } from '@/features/search/filters';
+import { ensureLocation } from '@/features/search/location';
+import { searchCount } from '@/features/search/search';
 
-// Figma: "Search Filter" (20:3702) / "Search Filter Long" (22:1336), with the
-// "Select Location" (22:1475), "Select Date" (22:1789) and "Select Language"
-// (22:2017) sheets. Measured in the 428 x 926 frame below the 44pt status bar.
-const GAP = {
-  top: 16,
-  closeToTitle: 30,
-  titleToRule: 5,
-  card: 20,
-  cardPadding: 20,
-  chipGap: 14,
-  field: 20,
-  sliderToValue: 10,
-  labelToSlider: 10,
-  applyAboveSafeArea: 11,
-} as const;
-const INSET = 20;
-const CARD_RADIUS = 15;
-
-type Sheet = 'location' | 'date' | 'language' | null;
+type Sheet = 'where' | 'when' | 'language' | null;
+const COUNT_DEBOUNCE_MS = 300;
 
 /**
- * Filters. Opened from Home (filter icon), Search (filter icon, keeps the
- * typed text) and Search Results (filter icon, prefilled). Apply shows the results.
+ * Filters (2003:3176, full scroll 2003:3298). Opened from Home's filter key,
+ * Search and Results (prefilled). "Show N results" counts live and opens Results.
  */
 export default function FiltersScreen() {
   const params = useLocalSearchParams<{ filters?: string; from?: string }>();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const queryClient = useQueryClient();
+  const { place, ready } = useUserPlace();
+  const { data: me } = useMyProfile();
   const [f, setF] = useState<SearchFilterState>(() => decodeFilters(params.filters));
   const [sheet, setSheet] = useState<Sheet>(null);
-  const { place } = useUserPlace();
-  const hasLocation = place.coords !== null;
+  const [counted, setCounted] = useState(f);
+
+  useEffect(() => {
+    const t = setTimeout(() => setCounted(f), COUNT_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [f]);
+
+  const count = useQuery({
+    queryKey: ['search-count', encodeFilters(counted), place.coords?.lat, place.coords?.lng],
+    queryFn: () => searchCount(counted, place.coords),
+    enabled: ready,
+    placeholderData: keepPreviousData,
+  });
 
   const update = (patch: Partial<SearchFilterState>) => setF((s) => ({ ...s, ...patch }));
-  const toggleGroup = (key: string) =>
-    update({ categoryGroups: f.categoryGroups.includes(key) ? f.categoryGroups.filter((k) => k !== key) : [...f.categoryGroups, key] });
+  const toggleCategory = (key: string) =>
+    update({ categories: f.categories.includes(key) ? f.categories.filter((k) => k !== key) : [...f.categories, key] });
+
+  const setDistance = async (km: number) => {
+    const next = km >= DISTANCE.max ? null : km;
+    if (next !== null && !place.coords && !(await ensureLocation(queryClient))) return update({ maxDistanceKm: null });
+    update({ maxDistanceKm: next });
+  };
 
   const apply = () => {
     const href = { pathname: '/search-results', params: { filters: encodeFilters(f) } } as const;
-    // From Search Results: go back to it with the new filters. From Home: show results in place of Filters.
+    // From Results: back to it with the new filters. From Home or Search: Results in place of Filters.
     if (params.from === 'results') router.dismissTo(href);
     else router.replace(href);
   };
 
-  const dirty = encodeFilters({ ...f, query: null }) !== encodeFilters(EMPTY_FILTERS);
-  // Three chips per row inside the card (Figma: 106pt each, 14pt apart).
-  const chipWidth = (width - INSET * 2 - GAP.cardPadding * 2 - GAP.chipGap * 2) / 3;
+  const dirty = activeFilterCount(f) > 0;
+  const n = count.data;
+  const showLabel = n === undefined ? 'Show results' : `Show ${n} ${n === 1 ? 'result' : 'results'}`;
+  const bottom = Math.max(insets.bottom, v2Space.stack);
 
   return (
     <View style={styles.screen}>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + GAP.top, paddingBottom: insets.bottom + 120 }]}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + v2Space.headerTop, paddingBottom: bottom + v2Sizes.button + v2Search.blockGap }]}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.topRow}>
-          <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close filters">
-            <Icon name="close" size={28} color="secondary" />
+          <Pressable
+            onPress={() => router.back()}
+            accessibilityRole="button"
+            accessibilityLabel="Close filters"
+            style={({ pressed }) => [styles.close, pressed && styles.pressed]}
+          >
+            <Icon name="v2-plus" size={v2Search.closeIcon} v2Color="dark" style={styles.cross} />
           </Pressable>
           {/* Reset keeps the search text: it clears the filters only. */}
           <Pressable
-            onPress={() => setF({ ...EMPTY_FILTERS, query: f.query })}
+            onPress={() => setF(clearFilters(f))}
             disabled={!dirty}
             hitSlop={10}
             accessibilityRole="button"
+            accessibilityLabel="Reset filters"
             accessibilityState={{ disabled: !dirty }}
           >
-            <Text variant="body14" weight="semibold" color={dirty ? 'secondary' : 'textDisabled'}>
+            <V2Text variant="body14Bold" color={dirty ? 'dark' : 'subtle'}>
               Reset
-            </Text>
+            </V2Text>
           </Pressable>
         </View>
-        <Text variant="h3" color="secondary" style={styles.title}>
+        <V2Text variant="h2" color="dark" style={styles.title}>
           Filters
-        </Text>
-        <View style={styles.rule} />
+        </V2Text>
 
-        <View style={[styles.card, styles.hostCard]}>
-          <Text variant="body18" weight="bold" color="secondary">
-            Host
-          </Text>
-          <Toggle value={f.hostedOnly} onChange={(v) => update({ hostedOnly: v })} accessibilityLabel="Show hosts instead of experiences" />
-        </View>
+        <View style={styles.groups}>
+          <Group title="Category">
+            <View style={styles.chips}>
+              {CATEGORY_CHIPS.map((c) => (
+                <Chip key={c.key} label={c.label} fill="bg" role="checkbox" selected={f.categories.includes(c.key)} onPress={() => toggleCategory(c.key)} />
+              ))}
+              {f.subcategory ? (
+                <Chip label={f.subcategory.label} fill="bg" role="checkbox" selected onPress={() => update({ subcategory: null })} />
+              ) : null}
+            </View>
+          </Group>
 
-        <View style={[styles.card, styles.padded]}>
-          <Text variant="body18" weight="bold" color="secondary">
-            Pick Category
-          </Text>
-          <View style={styles.chips}>
-            {CATEGORY_GROUPS.map((g, i) => {
-              const selected = f.categoryGroups.includes(g.key);
-              const wide = i === CATEGORY_GROUPS.length - 1;
-              return (
-                <Pressable
-                  key={g.key}
-                  onPress={() => toggleGroup(g.key)}
-                  style={[styles.chip, wide ? styles.chipWide : { width: chipWidth }, selected && styles.chipSelected]}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: selected }}
-                  accessibilityLabel={g.label}
-                >
-                  <Icon name={g.icon} color="secondary" />
-                  <Text variant="body12" color="secondary" numberOfLines={1}>
-                    {g.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+          <View style={[styles.card, styles.rows]}>
+            <PickRow icon="v2-pin-outline" label="Where" value={whereLabel(f.where)} onPress={() => setSheet('where')} />
+            <PickRow icon="v2-calendar" label="When" value={whenLabel(f.date)} onPress={() => setSheet('when')} />
+            <PickRow icon="v2-chat-bubble" label="Language" value={languagesLabel(f.languages)} onPress={() => setSheet('language')} />
           </View>
-        </View>
 
-        <View style={[styles.card, styles.padded, styles.detailsCard]}>
-          <Input
-            label="Destination"
-            placeholder="Select your location"
-            value={destinationLabel(f) ?? ''}
-            onPress={() => setSheet('location')}
-            trailing={<Icon name="chevron-left" color="secondary" style={styles.flip} />}
-          />
+          <View style={[styles.card, styles.soloRow]}>
+            <View style={styles.flex}>
+              <V2Text variant="body16Bold" color="dark">
+                Solo pros only
+              </V2Text>
+              <V2Text variant="body12Medium" color="muted">
+                Independent tutors, guides and artists
+              </V2Text>
+            </View>
+            <Toggle value={f.soloOnly} onChange={(v) => update({ soloOnly: v })} accessibilityLabel="Solo pros only" />
+          </View>
 
-          <Text variant="body14" weight="medium" color="secondary" style={styles.fieldLabel}>
-            Distance
-          </Text>
-          <View style={styles.slider}>
+          <Group title="Distance" value={distanceLabel(f.maxDistanceKm)}>
             <Slider
               value={f.maxDistanceKm ?? DISTANCE.max}
               min={DISTANCE.min}
               max={DISTANCE.max}
               step={DISTANCE.step}
-              onChange={(v) => update({ maxDistanceKm: v >= DISTANCE.max ? null : v })}
-              disabled={!hasLocation}
+              onChange={(km) => void setDistance(km)}
               accessibilityLabel="Distance"
               accessibilityValueText={distanceLabel(f.maxDistanceKm)}
             />
-          </View>
-          <Text variant="body15" weight="bold" color="secondary" style={styles.value}>
-            {distanceLabel(f.maxDistanceKm)}
-          </Text>
-          {!hasLocation && (
-            <Text variant="body12" color="secondaryTint2">
-              Allow location to filter by distance.
-            </Text>
-          )}
+            <Ends from={`${DISTANCE.min} km`} to={`${DISTANCE.max} km+`} />
+          </Group>
 
-          <Text variant="body14" weight="medium" color="secondary" style={styles.fieldLabel}>
-            Price Range
-          </Text>
-          <View style={styles.slider}>
-            <RangeSlider
-              low={f.minPrice ?? PRICE.min}
-              high={f.maxPrice ?? PRICE.max}
+          <Group title="Price" value={priceLabel(f.maxPrice)}>
+            <Slider
+              value={f.maxPrice ?? PRICE.max}
               min={PRICE.min}
               max={PRICE.max}
               step={PRICE.step}
-              onChange={(lo, hi) => update({ minPrice: lo <= PRICE.min ? null : lo, maxPrice: hi >= PRICE.max ? null : hi })}
-              accessibilityLabel="Price range"
-              lowValueText={priceLabel(f.minPrice ?? PRICE.min, null)}
-              highValueText={f.maxPrice === null ? 'No maximum' : priceLabel(null, f.maxPrice)}
+              onChange={(v) => update({ maxPrice: v >= PRICE.max ? null : v })}
+              accessibilityLabel="Price"
+              accessibilityValueText={priceLabel(f.maxPrice)}
             />
-          </View>
-          <Text variant="body15" weight="bold" color="secondary" style={styles.value}>
-            {priceLabel(f.minPrice, f.maxPrice)}
-          </Text>
+            <Ends from={formatPrice(PRICE.min)} to={`${formatPrice(PRICE.max)}+`} />
+          </Group>
 
-          <Text variant="body14" weight="medium" color="secondary" style={styles.fieldLabel}>
-            Rating
-          </Text>
-          <View style={styles.slider}>
-            <Slider
-              value={f.minRating ?? RATING.min}
-              min={RATING.min}
-              max={RATING.max}
-              step={RATING.step}
-              onChange={(v) => update({ minRating: v <= RATING.min ? null : v })}
-              accessibilityLabel="Minimum rating"
-              accessibilityValueText={ratingLabel(f.minRating)}
-            />
-          </View>
-          <Text variant="body15" weight="bold" color="secondary" style={styles.value}>
-            {ratingLabel(f.minRating)}
-          </Text>
-
-          <Input
-            style={styles.field}
-            label="Date"
-            placeholder="Select your day"
-            value={datesLabel(f.dates) ?? ''}
-            onPress={() => setSheet('date')}
-            trailing={<Icon name="chevron-left" color="secondary" style={styles.flip} />}
-          />
-          <Input
-            style={styles.field}
-            label="Language"
-            placeholder="Select your language"
-            value={languageLabel(f.language) ?? ''}
-            onPress={() => setSheet('language')}
-            trailing={<Icon name="chevron-left" color="secondary" style={styles.flip} />}
-          />
+          <Group title="Rating">
+            <View style={styles.ratings}>
+              <Chip label="Any" fill="bg" role="checkbox" selected={f.minRating === null} onPress={() => update({ minRating: null })} style={styles.flex} />
+              {RATINGS.map((r) => (
+                <Chip
+                  key={r}
+                  label={ratingLabel(r)}
+                  fill="bg"
+                  role="checkbox"
+                  selected={f.minRating === r}
+                  onPress={() => update({ minRating: r })}
+                  accessibilityLabel={`${ratingLabel(r)} stars`}
+                  style={styles.flex}
+                />
+              ))}
+            </View>
+          </Group>
         </View>
       </ScrollView>
 
-      <Button label="Apply Filters" onPress={apply} style={[styles.apply, { bottom: insets.bottom + GAP.applyAboveSafeArea }]} />
+      <View style={styles.bottom} pointerEvents="box-none">
+        <LinearGradient
+          pointerEvents="none"
+          colors={[withAlpha(v2Colors.bg, 0), v2Colors.bg, v2Colors.bg]}
+          locations={[0, 0.4, 1]}
+          style={[styles.fade, { height: v2Search.fade + bottom }]}
+        />
+        <Button label={showLabel} onPress={apply} style={[styles.show, { marginBottom: bottom }]} />
+      </View>
 
-      <PickerSheet
-        visible={sheet === 'location'}
-        title="Choose a destination"
-        searchPlaceholder="Search cities or areas"
-        options={DESTINATION_OPTIONS}
-        selected={f.city ? destinationValue(f.city, f.area) : null}
-        anyLabel="Anywhere"
-        onSelect={(value) => update(parseDestination(value))}
+      <WhereSheet
+        visible={sheet === 'where'}
+        value={f.where}
+        homeCity={me?.profile.home_city ?? null}
+        onDone={(where) => {
+          update({ where });
+          setSheet(null);
+        }}
         onClose={() => setSheet(null)}
       />
-      <PickerSheet
+      <WhenSheet
+        visible={sheet === 'when'}
+        value={f.date}
+        onDone={(date) => {
+          update({ date });
+          setSheet(null);
+        }}
+        onClose={() => setSheet(null)}
+      />
+      <LanguageSheet
         visible={sheet === 'language'}
-        title="Select Language"
-        searchPlaceholder="Search languages"
-        options={LANGUAGES.map((l) => ({ value: l.code, label: l.label }))}
-        selected={f.language}
-        anyLabel="Any language"
-        onSelect={(language) => update({ language })}
+        value={f.languages}
+        onDone={(languages) => {
+          update({ languages });
+          setSheet(null);
+        }}
         onClose={() => setSheet(null)}
       />
-      <BottomSheet
-        visible={sheet === 'date'}
-        onRequestClose={() => setSheet(null)}
-        accessibilityLabel="Select Date"
-        backgroundColor={colors.backgroundMuted}
-      >
-        <View style={[styles.dateSheet, { paddingBottom: insets.bottom + 16 }]}>
-          <View style={styles.dateHeader}>
-            <Text variant="h4" color="secondary" align="center">
-              Select Date
-            </Text>
-            <Pressable onPress={() => setSheet(null)} hitSlop={10} style={styles.dateClose} accessibilityRole="button" accessibilityLabel="Close">
-              <Icon name="x" size={28} />
-            </Pressable>
-          </View>
-          <View style={styles.calendar}>
-            <RangeCalendar
-              value={f.dates}
-              onChange={(dates) => {
-                update({ dates });
-                setSheet(null);
-              }}
-            />
-          </View>
-          {f.dates && (
-            <Button
-              label="Clear dates"
-              variant="ghost"
-              size="small"
-              onPress={() => {
-                update({ dates: null });
-                setSheet(null);
-              }}
-              style={styles.clearDates}
-            />
-          )}
-        </View>
-      </BottomSheet>
+    </View>
+  );
+}
+
+/** White filter card (2003:3328): Bold 16 title, an optional soft lime value pill, content 12 below. */
+function Group({ title, value, children }: { title: string; value?: string; children: ReactNode }) {
+  return (
+    <View style={[styles.card, styles.group]}>
+      <View style={styles.groupHeader}>
+        <V2Text variant="body16Bold" color="dark">
+          {title}
+        </V2Text>
+        {value ? <Pill label={value} variant="limeSoft" style={styles.pill} /> : null}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/** Where / When / Language row (2003:3346): grey icon circle, muted label over a bold value, "›". */
+function PickRow({ icon, label, value, onPress }: { icon: IconName; label: string; value: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${value}`}
+      style={({ pressed }) => [styles.pickRow, pressed && styles.pressed]}
+    >
+      <View style={styles.iconCircle}>
+        <Icon name={icon} size={v2Search.rowIcon} v2Color="dark" />
+      </View>
+      <View style={styles.flex}>
+        <V2Text variant="body12Medium" color="muted">
+          {label}
+        </V2Text>
+        <V2Text variant="body15Bold" color="dark" numberOfLines={1}>
+          {value}
+        </V2Text>
+      </View>
+      <V2Text variant="h4" color="muted">
+        ›
+      </V2Text>
+    </Pressable>
+  );
+}
+
+/** Slider end labels ("1 km" / "20 km+"). */
+function Ends({ from, to }: { from: string; to: string }) {
+  return (
+    <View style={styles.ends}>
+      <V2Text variant="body12Medium" color="muted">
+        {from}
+      </V2Text>
+      <V2Text variant="body12Medium" color="muted">
+        {to}
+      </V2Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.backgroundMuted,
-  },
-  content: {
-    paddingHorizontal: INSET,
-  },
-  topRow: {
-    flexDirection: 'row',
+  screen: { flex: 1, backgroundColor: v2Colors.bg },
+  content: { paddingHorizontal: v2Space.screenX },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  close: {
+    width: v2Sizes.backButton,
+    height: v2Sizes.backButton,
+    borderRadius: v2Radii.round,
+    backgroundColor: v2Colors.card,
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  title: {
-    marginTop: GAP.closeToTitle,
-  },
-  rule: {
-    marginTop: GAP.titleToRule,
-    height: 1,
-    backgroundColor: colors.divider,
-  },
-  card: {
-    marginTop: GAP.card,
-    borderRadius: CARD_RADIUS,
-    backgroundColor: colors.white,
-  },
-  hostCard: {
-    height: 60,
-    paddingHorizontal: GAP.cardPadding,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  padded: {
-    padding: GAP.cardPadding,
-    paddingBottom: GAP.cardPadding - 1,
-  },
-  detailsCard: {
-    paddingBottom: 25,
-  },
-  chips: {
-    marginTop: 20,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: GAP.chipGap,
-  },
-  chip: {
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.secondaryTint5,
-  },
-  chipWide: {
-    paddingHorizontal: 24,
-  },
-  chipSelected: {
-    borderColor: colors.secondary,
-  },
-  fieldLabel: {
-    marginTop: GAP.field,
-  },
-  slider: {
-    marginTop: GAP.labelToSlider,
-  },
-  value: {
-    marginTop: GAP.sliderToValue,
-  },
-  field: {
-    marginTop: GAP.field,
-  },
-  flip: {
-    transform: [{ rotate: '180deg' }],
-  },
-  apply: {
-    position: 'absolute',
-    left: INSET,
-    right: INSET,
-  },
-  dateSheet: {
-    paddingTop: 20,
-    paddingHorizontal: 18,
-  },
-  dateHeader: {
     justifyContent: 'center',
-    minHeight: 28,
   },
-  dateClose: {
-    position: 'absolute',
-    right: 2,
+  cross: { transform: [{ rotate: '45deg' }] },
+  pressed: { opacity: v2Opacity.pressed },
+  title: { marginTop: v2Search.titleTop },
+  groups: { marginTop: v2Search.titleToGroups, gap: v2Space.stack },
+  card: { backgroundColor: v2Colors.card, borderRadius: v2Radii.card },
+  group: { padding: v2Space.card, gap: v2Space.stack },
+  groupHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  pill: { paddingHorizontal: v2Search.pillX, paddingVertical: v2Search.pillY },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: v2Search.chipGap },
+  rows: { paddingHorizontal: v2Space.card, paddingVertical: v2Search.rowsY },
+  pickRow: { flexDirection: 'row', alignItems: 'center', gap: v2Space.rowGap, paddingVertical: v2Search.rowY },
+  iconCircle: {
+    width: v2Search.rowIconCircle,
+    height: v2Search.rowIconCircle,
+    borderRadius: v2Radii.round,
+    backgroundColor: v2Colors.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  calendar: {
-    marginTop: 28,
-  },
-  clearDates: {
-    alignSelf: 'center',
-    marginTop: 8,
-  },
+  flex: { flex: 1 },
+  soloRow: { flexDirection: 'row', alignItems: 'center', gap: v2Space.rowGap, padding: v2Space.card },
+  ends: { flexDirection: 'row', justifyContent: 'space-between' },
+  ratings: { flexDirection: 'row', gap: v2Search.chipGap },
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, justifyContent: 'flex-end' },
+  fade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  show: { marginHorizontal: v2Space.screenX },
 });
