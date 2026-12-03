@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showToast } from '@/components/toast';
 import { Button, Icon, Text } from '@/components/ui';
 import { useLoginSheet } from '@/features/auth/login-sheet-provider';
-import { useMyProfile, useSession } from '@/features/auth/use-session';
+import { useSession } from '@/features/auth/use-session';
 import { Bubble, type ChatItem } from '@/features/chat/bubble';
 import { dayKey, messageDay } from '@/features/chat/format';
 import { PageHeader, TextLink } from '@/features/profile/components/page-header';
@@ -74,7 +74,6 @@ export default function SupportScreen() {
 
 function Thread({ me, bottomInset }: { me: string; bottomInset: number }) {
   const queryClient = useQueryClient();
-  const profile = useMyProfile();
   const ticket = useOpenTicket();
   const ticketId = ticket.data?.id;
   const messages = useTicketMessages(ticketId);
@@ -117,7 +116,6 @@ function Thread({ me, bottomInset }: { me: string; bottomInset: number }) {
     })),
   ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-  const myAvatar = profile.data?.profile.avatar_url ?? null;
   const loading = ticket.isPending || (Boolean(ticketId) && messages.isPending);
   const failed = ticket.isError || messages.isError;
 
@@ -174,7 +172,7 @@ function Thread({ me, bottomInset }: { me: string; bottomInset: number }) {
                     {item.staff ? 'Moment Support' : 'Support team'}
                   </Text>
                 )}
-                <Bubble item={item} avatarUrl={item.mine ? myAvatar : null} showAvatar={item.mine} />
+                <Bubble item={item} />
               </View>
             );
           }}
@@ -227,6 +225,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   list: {
+    paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 24,
   },
@@ -237,8 +236,6 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   sender: {
-    // Lines up with the bubble: row inset 20 + avatar column 45 + gap 13.
-    marginLeft: 78,
     marginBottom: 6,
   },
   composer: {

@@ -1,11 +1,11 @@
-import { colors, LIMITS } from '@moment/shared';
+import { LIMITS, v2Bookings, v2Colors, v2Opacity, v2Radii, v2Sizes, v2Space } from '@moment/shared';
 import { getRecordingPermissionsAsync, RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { Icon, Text, textStyle } from '@/components/ui';
-import { CHAT } from '@/features/bookings/layout';
+import { Icon } from '@/components/ui/icon';
+import { V2Text, v2TextStyle } from '@/components/v2';
 
-const C = CHAT.composer;
+const C = v2Bookings;
 
 interface ComposerProps {
   onSend: (text: string) => void;
@@ -14,13 +14,15 @@ interface ComposerProps {
   /** Called while typing (throttled by the caller). */
   onTyping: () => void;
   disabled?: boolean;
+  /** "Message Vertex Med Spa". */
+  placeholder?: string;
 }
 
 /**
- * Chat composer (47:5940): white pill with "+", the text field and the black
- * send button. "+" opens the attachments (52:9442): photo and voice note.
+ * Chat composer (1996:3693): a round white "+", the white field and the lime
+ * send key, 48pt each, 10 apart. "+" opens photo and voice note above it.
  */
-export function Composer({ onSend, onPickPhoto, onVoiceNote, onTyping, disabled }: ComposerProps) {
+export function Composer({ onSend, onPickPhoto, onVoiceNote, onTyping, disabled, placeholder = 'Type a message' }: ComposerProps) {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -78,66 +80,68 @@ export function Composer({ onSend, onPickPhoto, onVoiceNote, onTyping, disabled 
 
   const recording = recordingSince !== null;
   const seconds = Math.floor(elapsed / 1000);
+  const canSend = Boolean(text.trim()) && !disabled;
 
   return (
-    <View>
+    <View style={styles.wrap}>
       {open && (
         <View style={styles.options}>
           <Option icon="add-file" label="Send a photo" onPress={() => (setOpen(false), onPickPhoto())} />
           <Option icon="mic" label="Record a voice note" onPress={() => void startRecording()} />
         </View>
       )}
-      <View style={styles.pill}>
+      <View style={styles.row}>
         {recording ? (
           <>
-            <Pressable onPress={() => void stopRecording(false)} style={styles.plus} accessibilityRole="button" accessibilityLabel="Discard voice note">
-              <Icon name="trash" size={22} color="secondaryTint2" />
+            <Pressable onPress={() => void stopRecording(false)} style={styles.round} accessibilityRole="button" accessibilityLabel="Discard voice note">
+              <Icon name="trash" size={v2Sizes.fieldIcon} v2Color="muted" />
             </Pressable>
-            <View style={styles.recording} accessibilityLiveRegion="polite">
+            <View style={[styles.field, styles.recording]} accessibilityLiveRegion="polite">
               <View style={styles.recDot} />
-              <Text variant="body14" weight="medium" color="secondary">
+              <V2Text variant="body14Medium" color="dark">
                 Recording {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
-              </Text>
+              </V2Text>
             </View>
-            <Pressable onPress={() => void stopRecording(true)} style={styles.send} accessibilityRole="button" accessibilityLabel="Send voice note">
-              <Icon name="send" size={16} color="white" />
+            <Pressable onPress={() => void stopRecording(true)} style={[styles.round, styles.send]} accessibilityRole="button" accessibilityLabel="Send voice note">
+              <Icon name="v2-send" size={C.cartIcon} v2Color="dark" />
             </Pressable>
           </>
         ) : (
           <>
             <Pressable
               onPress={() => setOpen((v) => !v)}
-              style={[styles.plus, open && styles.plusOpen]}
+              style={({ pressed }) => [styles.round, open && styles.plusOpen, pressed && styles.pressed]}
               accessibilityRole="button"
               accessibilityLabel="Attachments"
               accessibilityState={{ expanded: open }}
             >
-              <Icon name="plus" size={24} color="secondaryTint2" />
+              <Icon name="v2-plus" size={C.cartIcon} v2Color="dark" />
             </Pressable>
-            <TextInput
-              value={text}
-              onChangeText={(t) => {
-                setText(t);
-                if (t) onTyping();
-              }}
-              placeholder="Type a message"
-              placeholderTextColor={colors.secondaryTint2}
-              style={styles.input}
-              multiline
-              autoCorrect={false}
-              maxLength={LIMITS.messageBody}
-              accessibilityLabel="Message"
-              onFocus={() => setOpen(false)}
-            />
+            <View style={styles.field}>
+              <TextInput
+                value={text}
+                onChangeText={(t) => {
+                  setText(t);
+                  if (t) onTyping();
+                }}
+                placeholder={placeholder}
+                placeholderTextColor={v2Colors.muted}
+                style={styles.input}
+                multiline
+                maxLength={LIMITS.messageBody}
+                accessibilityLabel="Message"
+                onFocus={() => setOpen(false)}
+              />
+            </View>
             <Pressable
               onPress={send}
-              disabled={!text.trim() || disabled}
-              style={[styles.send, (!text.trim() || disabled) && styles.sendDisabled]}
+              disabled={!canSend}
+              style={({ pressed }) => [styles.round, styles.send, !canSend && styles.disabled, pressed && styles.pressed]}
               accessibilityRole="button"
               accessibilityLabel="Send"
-              accessibilityState={{ disabled: !text.trim() || disabled }}
+              accessibilityState={{ disabled: !canSend }}
             >
-              <Icon name="send" size={16} color="white" />
+              <Icon name="v2-send" size={C.cartIcon} v2Color="dark" />
             </Pressable>
           </>
         )}
@@ -158,83 +162,43 @@ async function microphonePermission() {
 
 function Option({ icon, label, onPress }: { icon: 'add-file' | 'mic'; label: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={styles.option} accessibilityRole="button" accessibilityLabel={label}>
-      <Icon name={icon} size={24} color="secondary" />
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.round, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={label}>
+      <Icon name={icon} size={v2Sizes.fieldIcon} v2Color="dark" />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  options: {
-    marginLeft: 9,
-    marginBottom: 8,
-    gap: 12,
-  },
-  option: {
-    width: CHAT.option,
-    height: CHAT.option,
-    borderRadius: CHAT.option / 2,
-    backgroundColor: colors.iconButtonMuted,
+  wrap: { gap: C.composerGap },
+  options: { gap: C.composerGap },
+  row: { flexDirection: 'row', alignItems: 'flex-end', gap: C.composerGap },
+  round: {
+    width: C.composer,
+    height: C.composer,
+    borderRadius: v2Radii.round,
+    backgroundColor: v2Colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pill: {
-    minHeight: C.height,
-    borderRadius: C.radius,
-    backgroundColor: colors.surface,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 10,
-    paddingRight: 15,
-    paddingVertical: 9,
-    gap: 14,
-    // Figma: 10 24 54 rgba(51,51,51,0.03).
-    shadowColor: colors.black,
-    shadowOpacity: 0.04,
-    shadowRadius: 27,
-    shadowOffset: { width: 10, height: 24 },
-    elevation: 2,
-  },
-  plus: {
-    width: C.plus,
-    height: C.plus,
-    borderRadius: C.plus / 2,
-    backgroundColor: colors.iconButtonMuted,
-    alignItems: 'center',
+  plusOpen: { backgroundColor: v2Colors.mutedOnDark },
+  send: { backgroundColor: v2Colors.lime },
+  disabled: { opacity: v2Opacity.disabled },
+  pressed: { opacity: v2Opacity.pressed },
+  field: {
+    flex: 1,
+    minHeight: C.composer,
+    borderRadius: C.composer / 2,
+    backgroundColor: v2Colors.card,
+    paddingHorizontal: v2Space.fieldX,
     justifyContent: 'center',
-  },
-  plusOpen: {
-    backgroundColor: colors.secondaryTint5,
   },
   input: {
-    ...textStyle('subText12', 'medium'),
-    flex: 1,
-    maxHeight: 110,
-    color: colors.secondary,
-    paddingTop: 0,
-    paddingBottom: 0,
+    ...v2TextStyle('body14Medium'),
+    color: v2Colors.dark,
+    maxHeight: C.composerMaxHeight,
+    paddingTop: v2Space.cardGap,
+    paddingBottom: v2Space.cardGap,
   },
-  send: {
-    width: C.send.width,
-    height: C.send.height,
-    borderRadius: C.send.radius,
-    backgroundColor: colors.black,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sendDisabled: {
-    opacity: 0.35,
-  },
-  recording: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  recDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: colors.badge,
-  },
+  recording: { flexDirection: 'row', alignItems: 'center', gap: v2Space.cardGap },
+  recDot: { width: v2Sizes.unreadDot, height: v2Sizes.unreadDot, borderRadius: v2Radii.round, backgroundColor: v2Colors.orange },
 });

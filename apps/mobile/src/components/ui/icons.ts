@@ -70,8 +70,14 @@ export const icons = {
   'v2-filter': { source: require('../../../assets/icons/v2-filter.svg') },
   // Search and filters 2003:2918. Rotated 45 degrees, the plus is the close cross
   // (Button/close 2003:3323 at 22pt, the search field's clear key 2003:2955 at 14pt).
+  /** Figma: "Huge-icon/ecommerce/outline/cart" (22pt, Bookings header 1996:3393). */
+  'v2-cart': { source: require('../../../assets/icons/v2-cart.svg') },
+  /** Figma: "Huge-icon/communication/outline/send" (22pt, Chat composer 1996:3699). */
+  'v2-send': { source: require('../../../assets/icons/v2-send.svg') },
+  /** Figma: "Huge-icon/navigation maps/outline/pin", the pin on a stand (Booking details address 1996:3453; glyph 17.5 x 18 in a 22pt box). */
+  'v2-landmark': { source: require('../../../assets/icons/v2-landmark.svg'), glyph: { width: 19.11, height: 19.64 } },
   /** Figma: "Huge-icon/interface/outline/plus" (22pt). */
-  'v2-plus': { source: require('../../../assets/icons/v2-plus-22.svg') },
+  'v2-plus':{ source: require('../../../assets/icons/v2-plus-22.svg') },
   /** Figma: "Huge-icon/interface/outline/plus" (14pt, keeps its 1.5 stroke). */
   'v2-plus-sm': { source: require('../../../assets/icons/v2-plus-14.svg') },
   /** Figma: "Huge-icon/interface/outline/diamond" (Category/Beauty). */

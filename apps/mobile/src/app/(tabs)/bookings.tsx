@@ -1,208 +1,177 @@
-import { colors, v2Space } from '@moment/shared';
-import { Image } from 'expo-image';
+import { v2Bookings, v2Colors, v2Home, v2Opacity, v2Radii, v2Space } from '@moment/shared';
 import { router } from 'expo-router';
-import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Icon, Text } from '@/components/ui';
+import { EmptyState, SegmentedControl, V2Text } from '@/components/v2';
 import { useLoginSheet } from '@/features/auth/login-sheet-provider';
 import { useSession } from '@/features/auth/use-session';
-import { BusinessCard } from '@/features/booking/components/business-card';
-import { CountBadge } from '@/features/bookings/components/count-badge';
-import { usePickReservation } from '@/features/bookings/pick-reservation';
-import { BOOKINGS } from '@/features/bookings/layout';
-import { useActiveBookings, useUnread, type BookingRow } from '@/features/bookings/queries';
+import { BookingRow } from '@/features/bookings/components/booking-row';
+import { CartButton } from '@/features/bookings/components/cart-button';
+import { BookingsEmptyArt } from '@/features/bookings/components/empty-art';
+import { FilterSheet } from '@/features/bookings/components/filter-sheet';
+import { NextBookingCard } from '@/features/bookings/components/next-booking-card';
+import { filterLabel, matchesFilter, SEGMENTS, segmentOf, type BookingsFilter, type BookingsSegment } from '@/features/bookings/labels';
+import { useActiveBookings, useBookingHistory, useUnread, type BookingRow as Booking } from '@/features/bookings/queries';
 import { useServiceCarts } from '@/features/business/cart';
-import { useBusinessLocation } from '@/features/business/queries';
 import { Skeleton } from '@/features/home/components/skeleton';
 
-const B = BOOKINGS;
+const B = v2Bookings;
+
+const LIST_TITLE: Record<BookingsSegment, string> = { upcoming: 'Later', past: 'Past bookings', cancelled: 'Cancelled bookings' };
 
 /**
- * Bookings tab (52:8373 empty, 52:8565 with items): one row per business with
- * active bookings, its unread chat count, the cart and All Bookings in the header.
+ * Bookings tab (1995:3182, empty 1995:3300, filter 1995:3393): Upcoming, Past
+ * and Cancelled. Upcoming leads with the next booking as a photo card, then
+ * "Later". Each tab can be filtered by kind of provider or the last (next)
+ * 30 days. The cart sits in the header. Replaces the old All bookings screen.
  */
 export default function BookingsTab() {
   const insets = useSafeAreaInsets();
   const session = useSession();
   const { openLoginSheet } = useLoginSheet();
   const active = useActiveBookings();
+  const history = useBookingHistory();
   const unread = useUnread();
   const carts = useServiceCarts();
-  const open = usePickReservation();
+  const [segment, setSegment] = useState<BookingsSegment>('upcoming');
+  const [filter, setFilter] = useState<BookingsFilter>('all');
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
 
-  // One row per business, soonest reservation first.
-  const groups = new Map<string, BookingRow[]>();
-  for (const b of active.data ?? []) groups.set(b.business.id, [...(groups.get(b.business.id) ?? []), b]);
-  const rows = [...groups.values()];
+  const source = segment === 'upcoming' ? active : history;
+  const all = (source.data ?? []).filter((b) => segmentOf(b, now) === segment);
+  const shown = all.filter((b) => matchesFilter(b, filter, now));
+  const hero = segment === 'upcoming' ? shown[0] : undefined;
+  const list = hero ? shown.slice(1) : shown;
 
   const refresh = () => {
+    setNow(Date.now());
     void active.refetch();
+    void history.refetch();
     void unread.refetch();
   };
+  const open = (b: Booking) => router.push({ pathname: '/reservation/[id]', params: { id: b.id } });
+  const hasUnread = (b: Booking) => (unread.byBusiness.get(b.business.id) ?? 0) > 0;
+  const findSomething = { label: 'Find something to book', onPress: () => router.navigate('/home') };
 
   let body;
   if (session === null) {
     body = (
-      <Empty
+      <EmptyState
+        art={<BookingsEmptyArt />}
         title="Log in to see your bookings"
-        note="Your reservations and messages from hosts show up here."
+        body="Your appointments, trips and messages from providers show up here."
         action={{ label: 'Log in', onPress: () => openLoginSheet() }}
       />
     );
-  } else if (session === undefined || active.isPending) {
+  } else if (session === undefined || source.isPending) {
     body = (
-      <View style={styles.cards}>
+      <View style={styles.content}>
+        {segment === 'upcoming' ? <Skeleton width="100%" height={B.heroHeight} radius={v2Radii.photo} /> : null}
         {[0, 1].map((i) => (
-          <View key={i} style={styles.inset}>
-            <Skeleton width="100%" height={B.card.height} radius={B.card.radius} />
-          </View>
+          <Skeleton key={i} width="100%" height={v2Home.rowPhoto + v2Home.rowPadding * 2} radius={v2Home.rowRadius} />
         ))}
       </View>
     );
-  } else if (active.isError) {
-    body = (
-      <Empty title="Couldn’t load your bookings" note="Check your connection and try again." action={{ label: 'Try again', onPress: refresh }} />
-    );
-  } else if (rows.length === 0) {
-    body = (
-      <Empty
-        title="No bookings yet"
-        note="When you book a service or a trip, you’ll see it here."
-        action={{ label: 'Browse places', onPress: () => router.navigate('/home') }}
-      />
-    );
+  } else if (source.isError) {
+    body = <EmptyState title="Couldn’t load your bookings" body="Check your connection and try again." action={{ label: 'Try again', onPress: refresh }} />;
+  } else if (all.length === 0) {
+    body =
+      segment === 'upcoming' ? (
+        <EmptyState
+          art={<BookingsEmptyArt />}
+          title="No bookings yet"
+          body="When you book a shop, a solo pro or a group trip, it shows up here."
+          action={findSomething}
+        />
+      ) : segment === 'past' ? (
+        <EmptyState title="No past bookings" body="Bookings you’ve been to show up here, ready to book again or review." action={findSomething} />
+      ) : (
+        <EmptyState title="Nothing cancelled" body="Bookings you or a provider cancel show up here." />
+      );
   } else {
     body = (
-      <View style={styles.cards}>
-        {rows.map((bookings) => {
-          const first = bookings[0];
-          if (!first) return null;
-          return <BusinessRow key={first.business.id} bookings={bookings} unread={unread.byBusiness.get(first.business.id) ?? 0} onPress={() => open(bookings)} />;
-        })}
+      <View style={styles.content}>
+        {hero ? <NextBookingCard booking={hero} now={now} unread={hasUnread(hero)} onPress={() => open(hero)} /> : null}
+        {list.length > 0 || filter !== 'all' || !hero ? (
+          <View style={styles.listHeader}>
+            <V2Text variant="h4" color="dark" accessibilityRole="header">
+              {LIST_TITLE[segment]}
+            </V2Text>
+            <Pressable
+              onPress={() => setFilterOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={filter === 'all' ? 'Filter' : `Filter: ${filterLabel(segment, filter)}`}
+              style={({ pressed }) => [styles.chip, filter !== 'all' && styles.chipOn, pressed && styles.pressed]}
+            >
+              <V2Text variant="body12Bold" color={filter === 'all' ? 'dark' : 'lime'}>
+                {filter === 'all' ? 'Filter' : filterLabel(segment, filter)}
+              </V2Text>
+            </Pressable>
+          </View>
+        ) : null}
+        {list.map((b) => (
+          <BookingRow key={b.id} booking={b} unread={hasUnread(b)} onPress={() => open(b)} />
+        ))}
+        {shown.length === 0 ? (
+          <EmptyState title="No bookings match" body="Try another filter." action={{ label: 'Show all bookings', onPress: () => setFilter('all') }} />
+        ) : null}
       </View>
     );
   }
 
   return (
     <View style={styles.screen}>
-      <Animated.ScrollView
-        scrollEventThrottle={16}
+      <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: insets.top + B.titleTop, paddingBottom: v2Space.screenBottom }}
-        refreshControl={<RefreshControl refreshing={active.isRefetching} onRefresh={refresh} />}
+        contentContainerStyle={{ paddingTop: insets.top + B.headerTop, paddingBottom: v2Space.screenBottom, paddingHorizontal: v2Space.screenX }}
+        refreshControl={session ? <RefreshControl refreshing={source.isRefetching} onRefresh={refresh} /> : undefined}
       >
-        <View style={[styles.inset, styles.header]}>
-          <Text variant="h3" color="secondary" accessibilityRole="header">
-            Bookings
-          </Text>
-          <View style={styles.headerIcons}>
-            <Pressable
-              onPress={() => router.push('/cart')}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={carts.size ? `Cart, ${carts.size} saved` : 'Cart'}
-            >
-              <Icon name="cart" size={28} color="black" />
-              <CountBadge count={carts.size} size={14} style={styles.iconBadge} />
-            </Pressable>
-            <Pressable onPress={() => router.push('/all-bookings')} hitSlop={8} accessibilityRole="button" accessibilityLabel="All bookings">
-              <Icon name="more-dots" size={28} color="black" />
-            </Pressable>
+        <View style={styles.header}>
+          <View style={styles.flex}>
+            <V2Text variant="h2" color="dark" accessibilityRole="header">
+              Bookings
+            </V2Text>
+            <V2Text variant="body14Medium" color="muted">
+              Your appointments and trips
+            </V2Text>
           </View>
+          <CartButton count={carts.size} />
         </View>
-        <View style={styles.divider} />
+        <SegmentedControl
+          options={SEGMENTS}
+          value={segment}
+          onChange={(s) => {
+            setSegment(s);
+            setNow(Date.now());
+          }}
+          style={styles.tabs}
+        />
         {body}
-      </Animated.ScrollView>
-    </View>
-  );
-}
-
-function BusinessRow({ bookings, unread, onPress }: { bookings: BookingRow[]; unread: number; onPress: () => void }) {
-  const biz = bookings[0]!.business;
-  const { distanceKm } = useBusinessLocation(biz.id);
-  return (
-    <View>
-      <BusinessCard
-        name={biz.name}
-        logoUrl={biz.logo_url}
-        verified={biz.is_verified}
-        distanceKm={distanceKm}
-        area={[bookings[0]?.location?.area, bookings[0]?.location?.city].filter(Boolean).join(', ') || null}
-        rating={Number(biz.rating_avg)}
-        trailing={<CountBadge count={unread} />}
-        onPress={onPress}
-        accessibilityLabel={`${biz.name}, ${bookings.length} active reservation${bookings.length === 1 ? '' : 's'}${unread ? `, ${unread} unread messages` : ''}`}
+      </ScrollView>
+      <FilterSheet
+        visible={filterOpen}
+        segment={segment}
+        value={filter}
+        onApply={(f) => {
+          setFilter(f);
+          setFilterOpen(false);
+        }}
+        onClose={() => setFilterOpen(false)}
       />
     </View>
   );
 }
 
-function Empty({ title, note, action }: { title: string; note: string; action: { label: string; onPress: () => void } }) {
-  return (
-    <View style={styles.empty}>
-      <Image source={require('../../../assets/illustrations/koala-empty.svg')} style={styles.koala} contentFit="contain" accessible={false} />
-      <Text variant="h4" color="secondary" align="center" style={styles.emptyTitle}>
-        {title}
-      </Text>
-      <Text variant="body14" weight="medium" color="secondaryTint2" align="center" style={styles.emptyNote}>
-        {note}
-      </Text>
-      <Button label={action.label} variant="dark" size="small" onPress={action.onPress} style={styles.emptyButton} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.backgroundMuted,
-  },
-  inset: {
-    paddingHorizontal: B.inset,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  headerIcons: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: B.headerIconGap,
-  },
-  iconBadge: {
-    position: 'absolute',
-    top: -3,
-    right: -5,
-  },
-  divider: {
-    marginTop: B.dividerTop,
-    marginHorizontal: B.inset,
-    height: 1,
-    backgroundColor: colors.secondaryTint5,
-  },
-  cards: {
-    marginTop: B.listTop,
-    gap: B.card.gap,
-  },
-  empty: {
-    marginTop: B.emptyTop,
-    paddingHorizontal: 56,
-    alignItems: 'center',
-  },
-  koala: {
-    width: 130,
-    height: 85,
-  },
-  emptyTitle: {
-    marginTop: 29,
-  },
-  emptyNote: {
-    marginTop: 14,
-  },
-  emptyButton: {
-    marginTop: 24,
-    alignSelf: 'center',
-  },
+  screen: { flex: 1, backgroundColor: v2Colors.bg },
+  flex: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: v2Bookings.gap },
+  tabs: { marginTop: B.headerToTabs, marginBottom: B.tabsToContent },
+  content: { gap: B.gap },
+  listHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  chip: { paddingHorizontal: B.chipX, paddingVertical: B.chipY, borderRadius: B.chipRadius, backgroundColor: v2Colors.card },
+  chipOn: { backgroundColor: v2Colors.dark },
+  pressed: { opacity: v2Opacity.pressed },
 });

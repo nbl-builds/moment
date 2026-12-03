@@ -291,6 +291,8 @@ export const v2Sizes = {
   avatarOverlapLg: 9,
   /** Bottom space a scrolling screen leaves so its last card clears a sticky action bar. */
   stickyBarSpace: 96,
+  /** Orange unread dot (new chat messages): 10pt, on the Bookings tab icon, booking rows and Message. */
+  unreadDot: 10,
 } as const;
 
 /** v2 shadow for floating cards (onboarding / success "floating cards": 0 12 16, 10%). */
@@ -768,4 +770,96 @@ export const v2Booking = {
   ticketLogoRadius: 14,
   /** Buttons at the bottom: 10 apart. */
   doneButtonGap: 10,
+} as const;
+
+/**
+ * Bookings (App Design 2 "Bookings" 1995:3181): Bookings 1995:3182, Empty
+ * 1995:3300, Filter sheet 1995:3393, Cart 1995:3492 / 3591, Booking details
+ * 1996:3527 (full scroll 1996:3401) and Chat with provider 1996:3638.
+ * Booking rows use the v2Home list row (radius 20, 10 padding, 72pt photo).
+ */
+export const v2Bookings = {
+  /** Header 12pt below the status bar; 48pt white cart button with a 22pt icon. */
+  headerTop: 12,
+  cartButton: 48,
+  cartIcon: 22,
+  /** Orange count on the cart: 20pt circle at (30, -2) of the button. */
+  cartBadge: 20,
+  cartBadgeLeft: 30,
+  cartBadgeTop: -2,
+  /** Header (y56, 57 tall) to the segmented control (y136); control to the content (y208); 12 between blocks. */
+  headerToTabs: 23,
+  tabsToContent: 20,
+  gap: 12,
+  /** Next booking photo card: 190 tall; lime "Details" key 14 / 9, radius 14. */
+  heroHeight: 190,
+  detailsX: 14,
+  detailsY: 9,
+  /** "Filter" chip beside Later: white, 12 / 7, radius 14. */
+  chipX: 12,
+  chipY: 7,
+  chipRadius: 14,
+  /** Empty art (1995:3348): 230 x 124, a 104pt photo between two 96pt ones turned 6 degrees, 4pt white borders. */
+  artWidth: 230,
+  artHeight: 124,
+  artPhoto: 96,
+  artCenter: 104,
+  artCenterLeft: 63,
+  artLeftLeft: 4.75,
+  artLeftTop: 16.7,
+  artRightLeft: 128.7,
+  artRightTop: 26.7,
+  artBorder: 4,
+  artTilt: 6,
+  /** Filter sheet: options 10 apart, 14 padding, radius 16. */
+  optionGap: 10,
+  optionPadding: 14,
+  optionRadius: 16,
+  /** Cart card: 16 padding, 10 gap; 44pt logo (radius 14), 12 beside it; Checkout 16 / 10, radius 14. */
+  logo: 44,
+  logoRadius: 14,
+  logoGap: 12,
+  checkoutX: 16,
+  checkoutY: 10,
+  /** Placeholder while a cart card loads (a card with two services). */
+  cartSkeleton: 189,
+  /** Cart empty (1995:3621): 80pt soft lime circle with a ✓. */
+  emptyTick: 80,
+  /** Booking details: status banner 10pt dot, 12 gap; ticket 52pt logo (radius 14), boxes 8 apart. */
+  statusDot: 10,
+  ticketLogo: 52,
+  ticketLogoRadius: 14,
+  boxGap: 8,
+  /** Address card icon; quick action tiles 8 / 14, radius 18, 6 gap, 40pt grey circle with a 20pt icon, 10 apart. */
+  addressIcon: 22,
+  actionX: 8,
+  actionY: 14,
+  actionGap: 6,
+  actionCircle: 40,
+  actionIcon: 20,
+  actionsGap: 10,
+  /** Chat header: 44pt round logo 12 after the back button, 10 to the name; 8pt status dot, 6 to its label; 20 to the messages. */
+  chatHeaderGap: 12,
+  chatAvatar: 44,
+  chatNameGap: 10,
+  chatDot: 8,
+  chatDotGap: 6,
+  chatTop: 20,
+  /** Booking card on top of the chat: 12 padding, 48pt photo (radius 12), radius 18. */
+  chatCardPadding: 12,
+  chatCardPhoto: 48,
+  chatCardPhotoRadius: 12,
+  /** Bubbles: 14 / 10, radius 18 with a 6pt corner on the sender side, 4 between text and time, 260pt text; 12 apart. */
+  bubbleX: 14,
+  bubbleY: 10,
+  bubbleRadius: 18,
+  bubbleTail: 6,
+  bubbleGap: 4,
+  bubbleText: 260,
+  messageGap: 12,
+  chatPhoto: 200,
+  /** Composer: 48pt round "+", field and lime send key, 10 apart; field 16 side padding. */
+  composer: 48,
+  composerGap: 10,
+  composerMaxHeight: 120,
 } as const;

@@ -1,14 +1,13 @@
-import { colors } from '@moment/shared';
+import { v2Bookings, v2Colors, v2Opacity, v2Radii } from '@moment/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
-import { Text } from '@/components/ui';
-import { CHAT } from '@/features/bookings/layout';
+import { V2Text } from '@/components/v2';
 import { api } from '@/lib/api';
 import { messageTime } from './format';
 import { VoiceNote } from './voice-note';
 
-const A = CHAT.bubbleAvatar;
+const C = v2Bookings;
 
 export interface ChatItem {
   id: string;
@@ -25,56 +24,43 @@ export interface ChatItem {
 }
 
 /**
- * One message (47:5940): theirs on the left in white with the business logo,
- * mine on the right in near-black with my photo; the time sits by the avatar.
+ * One message (Chat with provider 1996:3681 / 3685): theirs white on the
+ * left, mine dark on the right, radius 18 with a 6pt corner by the sender,
+ * the time under the text. A day label shows above the first message of a day.
  */
-export function Bubble({ item, avatarUrl, showAvatar, day }: { item: ChatItem; avatarUrl: string | null; showAvatar: boolean; day?: string }) {
-  const avatar = api.media.url(avatarUrl);
-  const side = (
-    <View style={styles.side}>
-      {showAvatar ? (
-        <>
-          {!item.mine && <Avatar uri={avatar} />}
-          <Text variant="body10" color="secondary" numberOfLines={1} style={item.mine ? styles.timeMine : styles.timeTheirs}>
-            {item.sending ? 'Sending' : item.failed ? 'Not sent' : messageTime(item.createdAt)}
-          </Text>
-          {item.mine && <Avatar uri={avatar} />}
-        </>
-      ) : null}
-    </View>
-  );
+export function Bubble({ item, day }: { item: ChatItem; day?: string }) {
+  const time = item.sending ? 'Sending' : item.failed ? 'Not sent' : messageTime(item.createdAt);
   const row = (
-    <View style={[styles.row, item.mine && styles.rowMine]} accessible accessibilityLabel={`${item.mine ? 'You' : 'They'} said ${item.body ?? (item.voice ? 'a voice note' : 'a photo')}, ${messageTime(item.createdAt)}`}>
-      {!item.mine && side}
-      <View style={[styles.content, item.mine && styles.contentMine]}>
-        {item.photos.map((path) => (
-          <Photo key={path} path={path} />
-        ))}
-        {item.voice && <VoiceNote uri={item.voice.uri} durationMs={item.voice.durationMs} mine={item.mine} />}
+    <View
+      style={[styles.row, item.mine && styles.rowMine]}
+      accessible
+      accessibilityLabel={`${item.mine ? 'You' : 'They'} said ${item.body ?? (item.voice ? 'a voice note' : 'a photo')}, ${time}`}
+    >
+      {item.photos.map((path) => (
+        <Photo key={path} path={path} />
+      ))}
+      {item.voice && <VoiceNote uri={item.voice.uri} durationMs={item.voice.durationMs} mine={item.mine} />}
+      <View style={[styles.bubble, item.mine ? styles.mine : styles.theirs, item.failed && styles.failed, !item.body && styles.timeOnly]}>
         {item.body ? (
-          <View style={[styles.bubble, item.mine ? styles.mine : styles.theirs, item.failed && styles.failed]}>
-            <Text variant="body14" weight={item.mine ? 'regular' : 'medium'} color={item.mine ? 'white' : 'secondary'} style={item.mine ? undefined : styles.theirsText}>
-              {item.body}
-            </Text>
-          </View>
+          <V2Text variant="body14Medium" color={item.mine ? 'textOnDark' : 'dark'} style={styles.text}>
+            {item.body}
+          </V2Text>
         ) : null}
+        <V2Text variant="body12Medium" color={item.mine ? 'mutedOnDark' : 'muted'}>
+          {time}
+        </V2Text>
       </View>
-      {item.mine && side}
     </View>
   );
   if (!day) return row;
   return (
-    <View>
-      <Text variant="body12" weight="medium" color="secondaryTint3" align="center" style={styles.day} accessibilityRole="header">
+    <View style={styles.dayBlock}>
+      <V2Text variant="body12Medium" color="muted" align="center" accessibilityRole="header">
         {day}
-      </Text>
+      </V2Text>
       {row}
     </View>
   );
-}
-
-function Avatar({ uri }: { uri: string | null | undefined }) {
-  return <View style={styles.avatar}>{uri && <Image source={uri} style={StyleSheet.absoluteFill} contentFit="cover" />}</View>;
 }
 
 /** A photo from the private bucket (short-lived signed URL). */
@@ -87,16 +73,13 @@ function Photo({ path }: { path: string }) {
   );
 }
 
-/** "…" while the business is typing (47:5940: 62 x 32 white pill, grey dots). */
-export function TypingBubble({ avatarUrl }: { avatarUrl: string | null }) {
+/** "…" while the provider is typing: a small white bubble with three dots. */
+export function TypingBubble() {
   return (
     <View style={styles.row} accessible accessibilityLabel="Typing">
-      <View style={styles.side}>
-        <Avatar uri={api.media.url(avatarUrl)} />
-      </View>
-      <View style={styles.typing}>
+      <View style={[styles.bubble, styles.theirs, styles.typing]}>
         <View style={styles.dot} />
-        <View style={[styles.dot, styles.dotBig]} />
+        <View style={styles.dot} />
         <View style={styles.dot} />
       </View>
     </View>
@@ -104,99 +87,28 @@ export function TypingBubble({ avatarUrl }: { avatarUrl: string | null }) {
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    paddingHorizontal: CHAT.inset,
-    gap: 13,
-  },
-  rowMine: {
-    justifyContent: 'flex-end',
-    alignItems: 'flex-end',
-    gap: 23,
-  },
-  side: {
-    width: A + 10,
-    alignItems: 'center',
-  },
-  avatar: {
-    width: A,
-    height: A,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: colors.white,
-    backgroundColor: colors.textDisabled,
-    overflow: 'hidden',
-  },
-  day: {
-    marginBottom: 20,
-  },
-  timeTheirs: {
-    marginTop: 6,
-  },
-  timeMine: {
-    marginBottom: 6,
-  },
-  content: {
-    maxWidth: CHAT.bubbleMax,
-    flexShrink: 1,
-    gap: 6,
-  },
-  contentMine: {
-    alignItems: 'flex-end',
-  },
+  row: { alignItems: 'flex-start', gap: C.bubbleGap },
+  rowMine: { alignItems: 'flex-end' },
+  dayBlock: { gap: C.messageGap },
   bubble: {
-    paddingHorizontal: 20,
-    paddingVertical: 18,
+    maxWidth: C.bubbleText + C.bubbleX * 2,
+    paddingHorizontal: C.bubbleX,
+    paddingVertical: C.bubbleY,
+    gap: C.bubbleGap,
+    borderRadius: C.bubbleRadius,
   },
-  theirs: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 5,
-    borderTopRightRadius: 12,
-    borderBottomRightRadius: 12,
-    borderBottomLeftRadius: 12,
-  },
-  theirsText: {
-    lineHeight: 23.7,
-  },
-  mine: {
-    backgroundColor: colors.secondary,
-    borderTopLeftRadius: 30,
-    borderTopRightRadius: 30,
-    borderBottomLeftRadius: 30,
-    borderBottomRightRadius: 4,
-    paddingHorizontal: 22,
-  },
-  failed: {
-    opacity: 0.5,
-  },
+  text: { maxWidth: C.bubbleText },
+  theirs: { backgroundColor: v2Colors.card, borderBottomLeftRadius: C.bubbleTail },
+  mine: { backgroundColor: v2Colors.dark, borderBottomRightRadius: C.bubbleTail },
+  timeOnly: { paddingVertical: C.bubbleGap },
+  failed: { opacity: v2Opacity.overlay },
   photo: {
-    width: 200,
-    height: 200,
-    borderRadius: 12,
+    width: C.chatPhoto,
+    height: C.chatPhoto,
+    borderRadius: C.bubbleRadius,
     overflow: 'hidden',
-    backgroundColor: colors.secondaryTint6,
+    backgroundColor: v2Colors.card,
   },
-  typing: {
-    width: 62,
-    height: 32,
-    borderRadius: 16,
-    borderTopLeftRadius: 3,
-    backgroundColor: colors.surface,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-  },
-  dot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: colors.divider,
-  },
-  dotBig: {
-    width: 9,
-    height: 9,
-    borderRadius: 4.5,
-  },
+  typing: { flexDirection: 'row', alignItems: 'center', gap: C.bubbleGap },
+  dot: { width: C.chatDot, height: C.chatDot, borderRadius: v2Radii.round, backgroundColor: v2Colors.subtle },
 });

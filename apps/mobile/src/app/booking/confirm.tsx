@@ -31,9 +31,9 @@ import { NotesSheet } from '@/features/booking/components/notes-sheet';
 import { PaymentSheet } from '@/features/booking/components/payment-sheet';
 import { PhoneSheet } from '@/features/booking/components/phone-sheet';
 import { TimeSheet, type StaffInfo } from '@/features/booking/components/time-sheet';
-import type { ChainedVisit } from '@/features/booking/chain';
+import { toDraftVisit, type ChainedVisit } from '@/features/booking/chain';
 import { checkoutError, checkoutTotal, submitCheckout } from '@/features/booking/checkout';
-import { bookingDraft, guestCount, guestsLabel, needsAddress, useBookingDraft, type BookingDraft, type DraftVisit } from '@/features/booking/draft';
+import { bookingDraft, guestCount, guestsLabel, needsAddress, useBookingDraft, type BookingDraft } from '@/features/booking/draft';
 import { clock, shortDay, visitLength } from '@/features/booking/format';
 import { chosenPayOption, payKindLabel, usePayOptions } from '@/features/booking/payment';
 import { firstVisit, useListing, useQuote } from '@/features/booking/queries';
@@ -113,6 +113,13 @@ function Confirm({ draft, onConfirmed }: { draft: BookingDraft; onConfirmed: (in
       active = false;
     };
   }, [needsVisit, serviceKey]);
+
+  // The cart keeps the picked time, so it waits there if this checkout isn't finished (Cart 1995:3492).
+  const cartBusinessId = item.kind === 'services' ? item.businessId : null;
+  const cartVisit = item.kind === 'services' ? item.visit : null;
+  useEffect(() => {
+    if (cartBusinessId) serviceCart.saveVisit(cartBusinessId, serviceKey.split(','), cartVisit);
+  }, [cartBusinessId, serviceKey, cartVisit]);
 
   const signedIn = Boolean(session);
   const phone = me.data?.private?.phone ?? null;
@@ -515,14 +522,6 @@ function Confirm({ draft, onConfirmed }: { draft: BookingDraft; onConfirmed: (in
 }
 
 const TAX_PERCENT = BOOKING_CHARGES.taxPercent;
-
-function toDraftVisit(v: ChainedVisit, serviceIds: string[]): DraftVisit {
-  return {
-    startsAt: v.startsAt,
-    endsAt: v.endsAt,
-    times: v.times.map((t, i) => ({ listingId: serviceIds[i] ?? '', startsAt: t.starts_at, staffId: t.staff_id })),
-  };
-}
 
 /** "2 services", "4 guests", "Private group", "Membership". */
 function itemsLabel(draft: BookingDraft): string {

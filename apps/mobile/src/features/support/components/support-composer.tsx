@@ -2,9 +2,9 @@ import { colors, LIMITS } from '@moment/shared';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Icon, textStyle } from '@/components/ui';
-import { CHAT } from '@/features/bookings/layout';
+import { SUPPORT_COMPOSER } from '../layout';
 
-const C = CHAT.composer;
+const C = SUPPORT_COMPOSER;
 
 /** Text-only version of the chat composer (47:5940): white pill, field and black send button. */
 export function SupportComposer({ onSend, disabled }: { onSend: (text: string) => void; disabled?: boolean }) {
