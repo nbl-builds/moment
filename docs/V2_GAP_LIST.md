@@ -34,34 +34,48 @@ Paths are relative to `apps/mobile/src` unless they start with `supabase/` or `p
 
 Biggest pieces of work: Groups v2 (tabs inside a group, suggestions and votes, plans, checklist, split payment), Group Trips (no data model), Adventure Quiz v2 (40 questions, 4 spectrums, 16 types), Home and Search (shops and solo pros instead of experiences and hosts), and email-first auth with an OTP flag.
 
+## Progress
+
+| Phase | Status | Where |
+|---|---|---|
+| 0 Audit | **Done** 2026-12-03 | this file |
+| 1 Foundations: tokens | **Done** 2026-12-03 | `packages/shared/src/tokens/v2.ts` |
+| 1 Foundations: shared components | **Done** 2026-12-03 (3 batches, all on `staging`) | `apps/mobile/src/components/v2` |
+| 2 Navigation shell | Next | wire `BottomBar` into `app/(tabs)`, remove Explore, rename Profile to Menu, guest mode and Login to book sheet |
+
+Temporary: the Components dev screen (`apps/mobile/src/app/dev/components.tsx`, `features/dev/components-batch-2.tsx`) and its dev pill (`components/dev-components-button.tsx`, development builds only). Remove them when Phase 1 checks are no longer needed.
+
 ## Shared components (plan 3.2)
 
-| Component | Node | Status | Existing code | Notes |
-|---|---|---|---|---|
-| Nav/Bottom Bar | 1954:2722 | restyle | `components/tab-bar/floating-tab-bar.tsx`, `app/(tabs)/_layout.tsx` | Today a floating dark pill with a raised Explore button and a Profile tab. v2: flat white bar, Home / Bookings / Groups / Menu, lime active pill. Drop Explore and shrink-on-scroll |
-| Nav/Group Bar | 1958:3886 | new | none | Dark bar inside a group; needs a nested tab layout under `app/group/[id]` |
-| Screen | | new | | Grey background plus safe area |
-| BackButton | | restyle | `components/ui/back-button.tsx` | 44px white circle |
-| PageTitle | | restyle | `features/profile/components/page-header.tsx` | Left-aligned H2 below the back button |
-| Card | | restyle | `features/booking/components/card.tsx` | Radius 15 today; v2 20 to 24, no border |
-| DarkCard | | new | | |
-| Button | | restyle | `components/ui/button.tsx` | Map 9 old variants to dark / lime / ghost / white / danger |
-| Pill | | restyle | `features/home/components/category-chip.tsx`, `features/business/components/filter-chips.tsx`, `tab-pills.tsx` | Merge into one shared component |
-| SegmentedControl | | new | | Dark, 52 high, lime active segment |
-| BottomSheet | | restyle | `components/bottom-sheet.tsx`, `features/support/components/titled-sheet.tsx` | Radius 28, grab handle |
-| StickyActionBar | | new | | |
-| PhotoCard | | new | | Gradient scrim |
-| AvatarStack | | restyle | `features/groups/components/avatar-stack.tsx` | Move to shared components |
-| ListRow | | restyle | `features/profile/components/menu-card.tsx` (MenuRow) | |
-| TextField | | restyle | `components/ui/input.tsx` | |
-| OtpBoxes | | restyle | `components/ui/otp-input.tsx` | Lime filled, outlined active, orange error |
-| Toggle | | restyle | `components/ui/toggle.tsx` | Dark track, lime knob |
-| Checkbox | | new | | |
-| RadioRow | | new | | |
-| ProgressBar | | new | | `components/ui/slider.tsx` can back the draggable quiz spectrum bars |
-| EmptyState | | new | | |
+All built in `apps/mobile/src/components/v2` (import from `@/components/v2`), with values from App Design 2 and v2 tokens only. Old screens keep `components/ui` until each screen is rebuilt; the old code listed is what each v2 component replaces.
 
-Tokens and fonts: every v2 hex is already in `palette` (`packages/shared/src/tokens/colors.ts`), but the v2 semantic names (`bg`, `card`, `dark`, ...) do not exist yet. Figma text styles match the existing `textStyles` sizes (H1 32/1.2, H2 28/1.2, H3 24/1.5, H4 20/1.2, Body 16/15/14/12 at 1.5). Manrope 400 to 800 is already loaded. Phase 1 adds the v2 tokens.
+| Component | Node | Status | v2 code | Replaces (old code) | Notes |
+|---|---|---|---|---|---|
+| Nav/Bottom Bar | 1954:2722 | **done** (not wired) | `nav-bars.tsx` (`BottomBar`) | `components/tab-bar/floating-tab-bar.tsx`, `app/(tabs)/_layout.tsx` | Phase 2 wires it and drops Explore and shrink-on-scroll |
+| Nav/Group Bar | 1958:3886 | **done** (not wired) | `nav-bars.tsx` (`GroupBar`) | none | Needs a nested tab layout under `app/group/[id]` (Phase 8) |
+| Screen | | **done** | `screen.tsx` | | Grey or white page, safe areas, 20pt margins |
+| BackButton | | **done** | `back-button.tsx` | `components/ui/back-button.tsx` | 44pt white circle |
+| PageTitle | | **done** | `page-title.tsx` | `features/profile/components/page-header.tsx` | H2 plus optional subtitle |
+| Card, DarkCard | | **done** | `card.tsx` | `features/booking/components/card.tsx` | Radius 22 (large 24), 16 padding, optional press |
+| Button | | **done** | `button.tsx` | `components/ui/button.tsx` | dark / lime / white / danger / ghost; rounded (radius 16, default) or pill; large 56, compact 52, small; loading, disabled |
+| Pill | | **done** | `pill.tsx` | `features/home/components/category-chip.tsx`, `features/business/components/filter-chips.tsx`, `tab-pills.tsx` | limeSoft, orangeSoft, dark, lime |
+| ListRow | | **done** | `list-row.tsx` (`ListRow`, `ListRowTile`, `ListCard`) | `features/profile/components/menu-card.tsx` | |
+| EmptyState | | **done** | `empty-state.tsx` | | |
+| TextField | | **done** | `text-field.tsx` (`TextField`, `StrengthMeter`) | `components/ui/input.tsx` | Error state not in Figma: uses the OTP error colours |
+| OtpBoxes | | **done** | `otp-boxes.tsx` | `components/ui/otp-input.tsx` | Empty, active, filled, error with banner |
+| Toggle | | **done** | `toggle.tsx` | `components/ui/toggle.tsx` | Dark track, lime knob |
+| Checkbox | | **done** | `checkbox.tsx` (`Checkbox`, `CheckboxBox`, `CheckRow`) | | sm 22, md 24, lg 26 (checklist) |
+| RadioRow | | **done** | `radio-row.tsx` (`Radio`, `RadioRow`) | | Selected radio: lime with a dark dot |
+| SegmentedControl | | **done** | `segmented-control.tsx` | | Light (Bookings, Groups) and dark (Offers) |
+| ProgressBar | | **done** | `progress-bar.tsx` (`ProgressBar`, `StepProgress`) | | The draggable quiz spectrum bars are still to build (Phase 10) |
+| BottomSheet | | **done** | `bottom-sheet.tsx` | `components/bottom-sheet.tsx`, `features/support/components/titled-sheet.tsx` | Swipe, overlay tap and Android back close it; title, subtitle, footer |
+| StickyActionBar | | **done** | `sticky-action-bar.tsx` | | Leave `v2Sizes.stickyBarSpace` at the bottom of the screen |
+| PhotoCard | | **done** | `photo-card.tsx` | | Full-bleed with scrim; default and hero. The split photo cards (Home Popular, Group Trips list) are built with their screens |
+| AvatarStack | | **done** | `avatar-stack.tsx` | `features/groups/components/avatar-stack.tsx` | sm 22, md 28, lg 30, "+N", caption |
+| Stepper (extra) | | **done** | `stepper.tsx` (`Stepper`, `StepperRow`) | `features/booking/components/guests-sheet.tsx` | From the Guests sheet |
+| V2Text (extra) | | **done** | `text.tsx` | `components/ui/text.tsx` | v2 text styles and colours |
+
+Tokens and fonts: done. `v2Colors`, `v2TextStyles`, `v2Radii`, `v2Space`, `v2Sizes`, `v2Shadows`, `v2Opacity` and `v2Scrim` in `packages/shared/src/tokens/v2.ts`, beside the original tokens (unchanged, so the business portal keeps its look). New palette entries: `v2CheckBorder`, `v2ErrorBorder`, `v2DisabledBorder`. Manrope 400 to 800 was already loaded. 13 Huge Icons added for the bars and the password eye (`apps/mobile/assets/icons/v2-*.svg`, registered in `components/ui/icons.ts`); `Icon` takes a `v2Color`.
 
 ## Screens
 
