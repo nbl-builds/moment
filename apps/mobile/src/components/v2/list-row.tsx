@@ -48,11 +48,15 @@ export function ListRow({ title, subtitle, leading, trailing, chevron, onPress, 
   );
 }
 
-/** Grey 44 x 32 tile with a short Bold 12 label ("VISA", "JAZZ"). Pass `dark` for the lime-on-dark tile (1993:3688). */
-export function ListRowTile({ label, dark }: { label: string; dark?: boolean }) {
+/**
+ * Grey 44 x 32 tile with a short Bold 12 label ("VISA", "JAZZ"). `dark`: lime on
+ * dark (1993:3688). `lime`: dark on lime, for a selected radio row (1994:4182).
+ */
+export function ListRowTile({ label, dark, lime }: { label: string; dark?: boolean; lime?: boolean }) {
+  const fill = lime ? v2Colors.lime : dark ? v2Colors.dark : v2Colors.bg;
   return (
-    <View style={[styles.tile, { backgroundColor: dark ? v2Colors.dark : v2Colors.bg }]}>
-      <V2Text variant="body12Bold" color={dark ? 'lime' : 'dark'} numberOfLines={1}>
+    <View style={[styles.tile, { backgroundColor: fill }]}>
+      <V2Text variant="body12Bold" color={dark && !lime ? 'lime' : 'dark'} numberOfLines={1}>
         {label}
       </V2Text>
     </View>

@@ -18,6 +18,34 @@ export interface IconDefinition {
  * into assets/icons, register it here under the Figma layer name, and note the node.
  */
 export const icons = {
+  // Mobile v2 (App Design 2): Nav/Bottom Bar 1954:2722 and Nav/Group Bar 1958:3886.
+  // Outline icons fill the 24pt box; solid glyphs are inset, so they carry their glyph size.
+  /** Figma: "Huge-icon/smart house/outline/home". */
+  'v2-home': { source: require('../../../assets/icons/v2-home.svg') },
+  /** Figma: "Huge-icon/smart house/solid/home". */
+  'v2-home-solid': { source: require('../../../assets/icons/v2-home-solid.svg'), glyph: { width: 18, height: 20 } },
+  /** Figma: "Huge-icon/time and date/solid/calendar 01" (outline is `calendar`). */
+  'v2-calendar-solid': { source: require('../../../assets/icons/v2-calendar-solid.svg'), glyph: { width: 18, height: 20.75 } },
+  /** Figma: "Huge-icon/user/outline/users 01". */
+  'v2-users': { source: require('../../../assets/icons/v2-users.svg') },
+  /** Figma: "Huge-icon/user/solid/users 01". */
+  'v2-users-solid': { source: require('../../../assets/icons/v2-users-solid.svg'), glyph: { width: 18, height: 18 } },
+  /** Figma: "Huge-icon/menu/outline/menu-line-horizontal" (drawn at 28pt in the bar; no solid version). */
+  'v2-menu': { source: require('../../../assets/icons/v2-menu.svg') },
+  /** Figma: "Huge-icon/interface/outline/star". */
+  'v2-star': { source: require('../../../assets/icons/v2-star.svg') },
+  /** Figma: "Huge-icon/interface/solid/star". */
+  'v2-star-solid': { source: require('../../../assets/icons/v2-star-solid.svg') },
+  /** Figma: "Huge-icon/education/outline/idea". */
+  'v2-idea': { source: require('../../../assets/icons/v2-idea.svg') },
+  /** Figma: "Huge-icon/education/solid/idea". */
+  'v2-idea-solid': { source: require('../../../assets/icons/v2-idea-solid.svg'), glyph: { width: 14, height: 20 } },
+  /** Figma: "Huge-icon/communication/outline/chat". */
+  'v2-chat': { source: require('../../../assets/icons/v2-chat.svg') },
+  /** Figma: "Huge-icon/communication/solid/chat". */
+  'v2-chat-solid': { source: require('../../../assets/icons/v2-chat-solid.svg'), glyph: { width: 20, height: 18 } },
+  /** Figma: "huge-icon/health/outline/eye" in the password field (2009:3227), 20pt. */
+  'v2-eye': { source: require('../../../assets/icons/v2-eye.svg') },
   /** Figma: "Apple" on the login sheet (1825:2884). */
   apple: { source: require('../../../assets/icons/apple.svg') },
   /** Figma: "Huge-icon/time and date/outline/calendar 01" on Finish signing up (12:1059). */
