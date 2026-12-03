@@ -896,6 +896,7 @@ export type Database = {
       };
       businesses: {
         Row: {
+          comes_to_you: boolean;
           cover_url: string | null;
           created_at: string;
           created_by: string | null;
@@ -913,6 +914,8 @@ export type Database = {
           provider_type: Database["public"]["Enums"]["provider_type"];
           rating_avg: number;
           rating_count: number;
+          service_areas: string[];
+          service_radius_km: number | null;
           slug: string;
           status: Database["public"]["Enums"]["business_status"];
           tagline: string | null;
@@ -922,6 +925,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          comes_to_you?: boolean;
           cover_url?: string | null;
           created_at?: string;
           created_by?: string | null;
@@ -939,6 +943,8 @@ export type Database = {
           provider_type: Database["public"]["Enums"]["provider_type"];
           rating_avg?: number;
           rating_count?: number;
+          service_areas?: string[];
+          service_radius_km?: number | null;
           slug: string;
           status?: Database["public"]["Enums"]["business_status"];
           tagline?: string | null;
@@ -947,6 +953,7 @@ export type Database = {
           website?: string | null;
         };
         Update: {
+          comes_to_you?: boolean;
           cover_url?: string | null;
           created_at?: string;
           created_by?: string | null;
@@ -964,6 +971,8 @@ export type Database = {
           provider_type?: Database["public"]["Enums"]["provider_type"];
           rating_avg?: number;
           rating_count?: number;
+          service_areas?: string[];
+          service_radius_km?: number | null;
           slug?: string;
           status?: Database["public"]["Enums"]["business_status"];
           tagline?: string | null;
@@ -1807,6 +1816,7 @@ export type Database = {
           cancellation_policy: Database["public"]["Enums"]["cancellation_policy"];
           category_id: string | null;
           city: string;
+          comes_to_you: boolean | null;
           created_at: string;
           cuisine: string | null;
           currency: string;
@@ -1866,6 +1876,7 @@ export type Database = {
           cancellation_policy?: Database["public"]["Enums"]["cancellation_policy"];
           category_id?: string | null;
           city: string;
+          comes_to_you?: boolean | null;
           created_at?: string;
           cuisine?: string | null;
           currency?: string;
@@ -1924,6 +1935,7 @@ export type Database = {
           cancellation_policy?: Database["public"]["Enums"]["cancellation_policy"];
           category_id?: string | null;
           city?: string;
+          comes_to_you?: boolean | null;
           created_at?: string;
           cuisine?: string | null;
           currency?: string;
@@ -2935,6 +2947,7 @@ export type Database = {
           replied_by: string | null;
           staff_id: string | null;
           status: Database["public"]["Enums"]["review_status"];
+          tags: string[];
           updated_at: string;
         };
         ComputedFields: never;
@@ -2953,6 +2966,7 @@ export type Database = {
           replied_by?: string | null;
           staff_id?: string | null;
           status?: Database["public"]["Enums"]["review_status"];
+          tags?: string[];
           updated_at?: string;
         };
         Update: {
@@ -2970,6 +2984,7 @@ export type Database = {
           replied_by?: string | null;
           staff_id?: string | null;
           status?: Database["public"]["Enums"]["review_status"];
+          tags?: string[];
           updated_at?: string;
         };
         Relationships: [
@@ -3749,6 +3764,7 @@ export type Database = {
           booking_count: number;
           category_name: string;
           city: string;
+          comes_to_you: boolean;
           cover_url: string;
           currency: string;
           distance_km: number;
@@ -4000,6 +4016,7 @@ export type Database = {
           cancellation_policy: Database["public"]["Enums"]["cancellation_policy"];
           category_id: string | null;
           city: string;
+          comes_to_you: boolean | null;
           created_at: string;
           cuisine: string | null;
           currency: string;
@@ -4079,6 +4096,7 @@ export type Database = {
           replied_by: string | null;
           staff_id: string | null;
           status: Database["public"]["Enums"]["review_status"];
+          tags: string[];
           updated_at: string;
         };
         SetofOptions: {
@@ -4197,6 +4215,7 @@ export type Database = {
           cancellation_policy: Database["public"]["Enums"]["cancellation_policy"];
           category_id: string | null;
           city: string;
+          comes_to_you: boolean | null;
           created_at: string;
           cuisine: string | null;
           currency: string;

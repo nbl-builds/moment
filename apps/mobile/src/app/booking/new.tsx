@@ -5,21 +5,22 @@ import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/ui';
 import { bookingDraft } from '@/features/booking/draft';
-import { planPeriodLabel } from '@/features/business/components/plan-card';
+import { planPeriodLabel } from '@/features/business/labels';
 import { ComingNext } from '@/features/placeholders/coming-next';
 import { api } from '@/lib/api';
 
 /**
  * Booking entry from a business page: `services` (comma-separated ids from
- * the cart, "Continue" on 48:7876) or `planId` ("Apply Membership"). Starts
+ * the cart, "Continue" on 48:7876) or `planId` (Membership details "Join"). Starts
  * the checkout and opens Confirm Reservation in its place.
  */
 export default function BookingEntry() {
-  const { businessId, services, planId } = useLocalSearchParams<{ businessId: string; services?: string; planId?: string }>();
+  /** `method`: the payment method picked on Membership details (card, jazzcash, easypaisa). */
+  const { businessId, services, planId, method } = useLocalSearchParams<{ businessId: string; services?: string; planId?: string; method?: string }>();
   const ids = (services ?? '').split(',').filter(Boolean);
 
   const start = useQuery({
-    queryKey: ['booking', 'entry', businessId, services ?? '', planId ?? ''],
+    queryKey: ['booking', 'entry', businessId, services ?? '', planId ?? '', method ?? ''],
     queryFn: async () => {
       if (planId) {
         const plan = await api.catalog.getMembershipPlan(planId);
@@ -31,6 +32,7 @@ export default function BookingEntry() {
           price: plan.price_amount,
           period: planPeriodLabel(plan.interval),
         });
+        if (method) bookingDraft.update({ paymentMethod: method });
         return true;
       }
       const all = await api.catalog.listBusinessServices(businessId);

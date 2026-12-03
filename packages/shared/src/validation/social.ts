@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LIMITS } from '../constants';
+import { LIMITS, REVIEW_TAG_KEYS } from '../constants';
 import { localDateSchema, mediaRefSchema, optionalText, ratingSchema, requiredText, uuidSchema } from './common';
 
 // Figma: "Write a review", "Create new group", "Group Rename", "Group Settings",
@@ -11,6 +11,8 @@ export const reviewSchema = z.object({
   rating: ratingSchema,
   body: optionalText(LIMITS.reviewBody, 'Comment'),
   photos: z.array(mediaRefSchema).max(LIMITS.reviewPhotos, { message: `Add up to ${LIMITS.reviewPhotos} photos` }).default([]),
+  /** Quick tags (Write a review 1991:3876). */
+  tags: z.array(z.enum(REVIEW_TAG_KEYS)).max(REVIEW_TAG_KEYS.length).default([]),
 });
 
 export type ReviewInput = z.input<typeof reviewSchema>;

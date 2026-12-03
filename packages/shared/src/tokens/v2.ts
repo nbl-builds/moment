@@ -606,3 +606,114 @@ export const v2Search = {
   legendGap: 6,
   legendItemGap: 14,
 } as const;
+
+/**
+ * Listing pages (App Design 2): Business details 1990:3572 (tabs 1990:3573 /
+ * 3680 / 3793 / 3884, About 1991:3602), Membership details 1991:3758, Write a
+ * review 1991:3827 and Solo pro profile 1991:3898. Frames are 428 x 926 with
+ * a 44pt status bar; values below are measured from below it.
+ */
+export const v2Listing = {
+  /** Hero photo under the status bar (300 - 44) and how far the sheet overlaps it. */
+  heroHeight: 256,
+  /** Hero scrim: dark at 45% on top, clear at 30%, 25% at the bottom (1990:3575). */
+  heroScrim: { alphas: [0.45, 0, 0.25] as const, locations: [0, 0.3, 1] as const },
+  sheetOverlap: 32,
+  sheetPadding: 20,
+  sheetGap: 16,
+  /** Back, heart and share: 44pt white circles 8pt below the status bar, 8pt apart. */
+  topButtonTop: 8,
+  topButtonGap: 8,
+  topIcon: 22,
+  /** Pinned tabs (not in Figma): 8pt under the top buttons, 12pt above the content, on the page grey. */
+  pinnedTabsGap: 8,
+  pinnedTabsBottom: 12,
+  /** Page dots: 50pt above the hero's bottom edge, active 18 x 6, others 6, 6 apart. */
+  dotsBottom: 50,
+  dotActive: 18,
+  dot: 6,
+  dotGap: 6,
+  dotIdleAlpha: 0.6,
+  /** Identity card. */
+  identityPadding: 16,
+  identityGap: 10,
+  logo: 56,
+  logoRadius: 16,
+  logoGap: 12,
+  nameGap: 6,
+  tick: 18,
+  ratingX: 10,
+  ratingY: 6,
+  ratingRadius: 14,
+  ratingGap: 4,
+  ratingStar: 14,
+  pillsGap: 8,
+  /** Service rows (1990:3649). */
+  rowPadding: 10,
+  rowRadius: 20,
+  rowGap: 12,
+  rowPhoto: 68,
+  rowPhotoRadius: 16,
+  rowLineGap: 3,
+  addButton: 40,
+  /** Small chips: Services categories (1990:3754) and review tags (1991:3877). */
+  chipX: 14,
+  chipY: 8,
+  chipRadius: 16,
+  chipGap: 8,
+  /** Membership tab: featured plan (dark) and plan rows. */
+  planPadding: 18,
+  planGap: 12,
+  planPriceGap: 6,
+  planButton: 48,
+  planButtonRadius: 14,
+  planRowViewX: 14,
+  planRowViewY: 9,
+  /** Reviews tab. */
+  summaryGap: 18,
+  barsGap: 6,
+  barLabelGap: 8,
+  bar: 6,
+  barRadius: 3,
+  reviewAvatar: 36,
+  reviewHeadGap: 10,
+  reviewGap: 8,
+  reviewStar: 14,
+  reviewStarGap: 2,
+  reviewPhoto: 56,
+  /** About tab. */
+  infoGap: 8,
+  hoursY: 6,
+  hoursRowY: 10,
+  teamGap: 14,
+  teamAvatar: 52,
+  teamNameGap: 4,
+  directionsX: 12,
+  directionsY: 8,
+  /** Solo pro "Recent work": four square tiles a row. */
+  portfolioColumns: 4,
+  portfolioGap: 8,
+  portfolioRadius: 16,
+  /** Membership details and Write a review: content below the back button. */
+  pageTop: 16,
+  detailsPlanY: 20,
+  detailsLogo: 36,
+  detailsLogoRadius: 10,
+  detailsLogoGap: 10,
+  includedPhoto: 44,
+  includedPhotoRadius: 12,
+  radio: 22,
+  radioDot: 10,
+  /** Write a review. */
+  reviewBizPadding: 12,
+  reviewBizLogo: 48,
+  reviewBizLogoRadius: 14,
+  ratingCardY: 18,
+  rateStar: 36,
+  rateStarGap: 10,
+  reviewField: 96,
+  photoTile: 72,
+  photoTileRadius: 16,
+  photoTileGap: 10,
+  photoRemove: 22,
+} as const;

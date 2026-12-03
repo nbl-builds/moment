@@ -1,4 +1,4 @@
-import { colors, formatDistanceKm, formatLocalDate, LIMITS, reviewSchema, toLocalDate } from '@moment/shared';
+import { formatLocalDate, LIMITS, REVIEW_TAGS, reviewSchema, toLocalDate, v2Colors, v2Listing, v2Opacity, v2Radii, v2Sizes, v2Space, v2TextStyles, type ReviewTagKey } from '@moment/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { File } from 'expo-file-system';
 import { Image } from 'expo-image';
@@ -8,37 +8,45 @@ import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showToast } from '@/components/toast';
-import { Button, Icon, Text, textStyle } from '@/components/ui';
-import { useBusiness, useBusinessLocation, useReviewableBookings } from '@/features/business/queries';
+import { Icon } from '@/components/ui/icon';
+import { BackButton, Button, EmptyState, PageTitle, TagChip, V2Text } from '@/components/v2';
+import { RATING_WORDS } from '@/features/business/labels';
+import { useBusiness, useReviewableBookings } from '@/features/business/queries';
 import { api } from '@/lib/api';
 
-// Figma: "Write a review" (47:7344) and with media (47:7419).
-const GAP = { top: 16, closeToTitle: 30, titleToRule: 5, block: 20, labelToField: 10 } as const;
-const STAR = 53.58;
+const L = v2Listing;
 
 type Picked = { uri: string; mimeType: string };
 
+/** "2 Dec" (1991:3861). */
+function dayMonth(iso: string) {
+  const [month, day] = formatLocalDate(toLocalDate(iso), 'short').split(' ');
+  return `${day} ${month}`;
+}
+
 /**
- * Write a review for the most recent visit to this business that has no
- * review yet: 1-5 stars (required), a comment and up to 6 photos (optional).
- * Photos upload to Supabase Storage on submit.
+ * Write a review (App Design 2 1991:3827) for a visit to this business that
+ * has no review yet: stars (required), quick tags, text and up to 6 photos
+ * (optional). Photos upload to Supabase Storage on submit.
  */
 export default function WriteReviewScreen() {
-  /** `bookingId`: review that visit (Reservation details > Write a review); else the latest one. */
+  /** `bookingId`: review that visit (Booking details > Write a review); else the latest one. */
   const { slug, bookingId } = useLocalSearchParams<{ slug: string; bookingId?: string }>();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const business = useBusiness(slug);
   const biz = business.data;
-  const location = useBusinessLocation(biz?.id);
   const reviewable = useReviewableBookings(biz?.id);
   const visit = reviewable.data?.find((v) => v.booking_id === bookingId) ?? reviewable.data?.[0];
 
   const [rating, setRating] = useState(0);
+  const [tags, setTags] = useState<ReviewTagKey[]>([]);
   const [body, setBody] = useState('');
   const [photos, setPhotos] = useState<Picked[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const toggleTag = (key: ReviewTagKey) => setTags((t) => (t.includes(key) ? t.filter((k) => k !== key) : [...t, key]));
 
   const addFrom = async (source: 'library' | 'camera') => {
     const room = LIMITS.reviewPhotos - photos.length;
@@ -54,7 +62,7 @@ export default function WriteReviewScreen() {
     setPhotos((prev) => [...prev, ...result.assets.map((a) => ({ uri: a.uri, mimeType: a.mimeType ?? 'image/jpeg' }))].slice(0, LIMITS.reviewPhotos));
   };
 
-  const browse = () =>
+  const addPhotos = () =>
     Alert.alert('Add photos', undefined, [
       // iOS can't present the picker while the alert is still closing.
       { text: 'Choose from library', onPress: () => setTimeout(() => void addFrom('library'), 400) },
@@ -77,7 +85,7 @@ export default function WriteReviewScreen() {
         const extension = p.mimeType.split('/')[1]?.replace('jpeg', 'jpg') ?? 'jpg';
         urls.push(await api.reviews.uploadPhoto({ body: bytes, contentType: p.mimeType, extension }));
       }
-      const form = reviewSchema.parse({ bookingId: visit.booking_id, rating, body, photos: urls });
+      const form = reviewSchema.parse({ bookingId: visit.booking_id, rating, body, photos: urls, tags });
       await api.reviews.create(form);
       await queryClient.invalidateQueries({ queryKey: ['business'] });
       showToast('Thanks! Your review is live');
@@ -89,279 +97,172 @@ export default function WriteReviewScreen() {
     }
   };
 
-  const logo = api.media.url(biz?.logo_url);
+  const logo = api.media.url(biz?.logo_url ?? biz?.cover_url);
+  const loading = business.isPending || (Boolean(biz) && reviewable.isPending);
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + GAP.top, paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
-        <Pressable onPress={() => router.back()} hitSlop={10} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
-          <Icon name="close" size={28} color="secondary" />
-        </Pressable>
-        <Text variant="h3" color="secondary" style={styles.title} accessibilityRole="header">
-          Write a review
-        </Text>
-        <View style={styles.rule} />
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + v2Space.headerTop, paddingBottom: insets.bottom + v2Sizes.stickyBarSpace }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <BackButton />
+        <PageTitle title="Write a review" />
 
-        {biz && (
-          <View style={styles.bizCard}>
-            <View style={styles.logo}>{logo && <Image source={{ uri: logo }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} />}</View>
-            <View style={styles.bizText}>
-              <View style={styles.nameRow}>
-                <Text variant="h4" color="secondary" numberOfLines={2} style={styles.flexShrink}>
+        {loading ? null : !biz || !visit ? (
+          <EmptyState
+            title="Nothing to review yet"
+            body={biz ? `You can review ${biz.name} after a visit you booked on Moment.` : 'Check your connection and try again.'}
+            action={{ label: 'Go back', onPress: () => router.back() }}
+          />
+        ) : (
+          <View style={styles.stack}>
+            <View style={styles.bizCard}>
+              <View style={styles.logo}>{logo ? <Image source={{ uri: logo }} style={StyleSheet.absoluteFill} contentFit="cover" accessible={false} /> : null}</View>
+              <View style={styles.flex}>
+                <V2Text variant="body15Bold" color="dark" numberOfLines={1}>
                   {biz.name}
-                </Text>
-                {biz.is_verified && <Icon name="verified" size={14.6} accessibilityLabel="Verified" />}
+                </V2Text>
+                <V2Text variant="body12Medium" color="muted" numberOfLines={1}>
+                  {`${visit.listing_title} · ${dayMonth(visit.starts_at)}`}
+                </V2Text>
               </View>
-              {location.distanceKm !== null && (
-                <View style={styles.distance}>
-                  <Icon name="location-fill" size={20} color="secondary" />
-                  <Text variant="body12" weight="medium" color="secondaryTint2">
-                    {formatDistanceKm(location.distanceKm)}
-                  </Text>
-                </View>
-              )}
-              {biz.rating_count > 0 && (
-                <View style={styles.ratingPill}>
-                  <Icon name="star" size={14} />
-                  <Text variant="subText12" weight="semibold" color="secondaryTint2">
-                    {Number(biz.rating_avg).toFixed(1)}
-                  </Text>
-                </View>
-              )}
             </View>
-          </View>
-        )}
-        {visit && (
-          <Text variant="body12" color="secondaryTint2" style={styles.visit}>
-            Your visit: {visit.listing_title}, {formatLocalDate(toLocalDate(visit.starts_at))}
-          </Text>
-        )}
 
-        <Text variant="body18" weight="bold" color="secondary" style={styles.label}>
-          How was your experience?
-        </Text>
-        <View style={styles.starsCard} accessibilityRole="adjustable" accessible accessibilityLabel="Rating" accessibilityValue={{ text: rating ? `${rating} of 5 stars` : 'Not rated' }} accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={(e) => setRating((r) => Math.min(5, Math.max(1, r + (e.nativeEvent.actionName === 'increment' ? 1 : -1))))}>
-          {[1, 2, 3, 4, 5].map((n) => (
-            <Pressable key={n} onPress={() => setRating(n)} hitSlop={4} accessible={false}>
-              <Icon name={n <= rating ? 'star-rate' : 'star-rate-empty'} size={STAR} />
-            </Pressable>
-          ))}
-        </View>
-
-        <Text variant="body18" weight="bold" color="secondary" style={styles.label}>
-          Leave a comment{' '}
-          <Text variant="body10" color="secondary">
-            (Optional)
-          </Text>
-        </Text>
-        <TextInput
-          value={body}
-          onChangeText={setBody}
-          placeholder="Let us know your feedback…"
-          placeholderTextColor={colors.secondaryTint3}
-          multiline
-          maxLength={LIMITS.reviewBody}
-          style={styles.comment}
-          accessibilityLabel="Comment (optional)"
-        />
-
-        <Text variant="body16" weight="bold" color="secondary" style={styles.label}>
-          Add Media{' '}
-          <Text variant="body10" color="secondary">
-            (Optional)
-          </Text>
-        </Text>
-        <View style={styles.dropzone}>
-          <View style={styles.dropRow}>
-            <Icon name="upload-cloud" size={32} />
-            <Pressable onPress={browse} disabled={photos.length >= LIMITS.reviewPhotos} style={styles.browse} accessibilityRole="button" accessibilityLabel="Browse photos">
-              <Text variant="subText12" weight="medium" color="secondary">
-                Browse
-              </Text>
-            </Pressable>
-          </View>
-          {photos.length > 0 && (
-            <View style={styles.thumbs}>
-              {photos.map((p, i) => (
-                <View key={p.uri} style={styles.thumbWrap}>
-                  <Image source={{ uri: p.uri }} style={styles.thumb} contentFit="cover" accessibilityLabel={`Photo ${i + 1}`} />
-                  <Pressable
-                    onPress={() => setPhotos((prev) => prev.filter((x) => x.uri !== p.uri))}
-                    hitSlop={8}
-                    style={styles.remove}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Remove photo ${i + 1}`}
-                  >
-                    <Icon name="close" size={12} color="black" />
+            <View style={styles.rateCard}>
+              <V2Text variant="body16Bold" color="dark">
+                How was it?
+              </V2Text>
+              <View
+                style={styles.stars}
+                accessible
+                accessibilityRole="adjustable"
+                accessibilityLabel="Rating"
+                accessibilityValue={{ text: rating ? `${rating} of 5 stars, ${RATING_WORDS[rating]}` : 'Not rated' }}
+                accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+                onAccessibilityAction={(e) => setRating((r) => Math.min(5, Math.max(1, r + (e.nativeEvent.actionName === 'increment' ? 1 : -1))))}
+              >
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <Pressable key={n} onPress={() => setRating(n)} hitSlop={4} accessible={false}>
+                    <Icon name={n <= rating ? 'v2-star-solid' : 'v2-star'} size={L.rateStar} v2Color={n <= rating ? 'orange' : 'mutedOnDark'} />
                   </Pressable>
-                </View>
-              ))}
+                ))}
+              </View>
+              <V2Text variant="body14Bold" color={rating ? 'dark' : 'muted'}>
+                {RATING_WORDS[rating]}
+              </V2Text>
+              <View style={styles.tags}>
+                {REVIEW_TAGS.map((t) => (
+                  <TagChip key={t.key} label={t.label} selected={tags.includes(t.key)} onPress={() => toggleTag(t.key)} tone="dark" fill="bg" accessibilityRole="checkbox" />
+                ))}
+              </View>
             </View>
-          )}
-        </View>
 
-        {error && (
-          <Text variant="body14" color="error" style={styles.error} accessibilityLiveRegion="polite">
-            {error}
-          </Text>
+            <View style={styles.field}>
+              <V2Text variant="body14Bold" color="dark">
+                Your review (optional)
+              </V2Text>
+              <TextInput
+                value={body}
+                onChangeText={setBody}
+                placeholder="What did you like? What could be better?"
+                placeholderTextColor={v2Colors.subtle}
+                multiline
+                maxLength={LIMITS.reviewBody}
+                style={styles.input}
+                accessibilityLabel="Your review (optional)"
+              />
+            </View>
+
+            <View style={styles.field}>
+              <V2Text variant="body14Bold" color="dark">
+                Add photos (optional)
+              </V2Text>
+              <View style={styles.photos}>
+                {photos.map((p, i) => (
+                  <View key={p.uri}>
+                    <Image source={{ uri: p.uri }} style={styles.photo} contentFit="cover" accessibilityLabel={`Photo ${i + 1}`} />
+                    <Pressable
+                      onPress={() => setPhotos((prev) => prev.filter((x) => x.uri !== p.uri))}
+                      hitSlop={8}
+                      style={styles.remove}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove photo ${i + 1}`}
+                    >
+                      <Icon name="v2-plus-sm" size={v2Sizes.fieldIcon / 2 + 4} v2Color="dark" style={styles.cross} />
+                    </Pressable>
+                  </View>
+                ))}
+                {photos.length < LIMITS.reviewPhotos ? (
+                  <Pressable onPress={addPhotos} accessibilityRole="button" accessibilityLabel="Add photos" style={({ pressed }) => [styles.photo, styles.addPhoto, pressed && styles.pressed]}>
+                    <V2Text variant="h3" color="muted">
+                      +
+                    </V2Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+
+            {error ? (
+              <V2Text variant="body14Medium" color="orangeText" accessibilityLiveRegion="polite">
+                {error}
+              </V2Text>
+            ) : null}
+          </View>
         )}
-        <Button label="Submit Review" onPress={() => void submit()} loading={submitting} disabled={!visit} style={styles.submit} />
       </ScrollView>
+      {visit && biz ? (
+        <View style={[styles.footer, { bottom: Math.max(insets.bottom, v2Space.stack) }]}>
+          <Button label="Submit review" onPress={() => void submit()} loading={submitting} />
+        </View>
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.backgroundMuted,
-  },
-  content: {
-    paddingHorizontal: 20,
-  },
-  close: {
-    alignSelf: 'flex-start',
-  },
-  title: {
-    marginTop: GAP.closeToTitle,
-  },
-  rule: {
-    marginTop: GAP.titleToRule,
-    height: 1,
-    backgroundColor: colors.secondaryTint5,
-  },
-  // Figma: white 120pt card, 100pt logo (radius 20), name 20 bold.
-  bizCard: {
-    marginTop: GAP.block,
-    height: 120,
-    borderRadius: 15,
-    backgroundColor: colors.white,
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 10,
-    gap: 16,
-  },
-  logo: {
-    width: 100,
-    height: 100,
-    borderRadius: 20,
-    overflow: 'hidden',
-    backgroundColor: colors.secondaryTint6,
-  },
-  bizText: {
-    flex: 1,
-    alignSelf: 'stretch',
-    paddingTop: 3,
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  flexShrink: {
-    flexShrink: 1,
-  },
-  distance: {
-    marginTop: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  ratingPill: {
-    marginTop: 'auto',
-    marginBottom: 3,
-    width: 50,
-    height: 24,
-    borderRadius: 30,
-    backgroundColor: colors.white,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-    shadowColor: colors.black,
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-  },
-  visit: {
-    marginTop: 8,
-  },
-  label: {
-    marginTop: GAP.block,
-  },
-  starsCard: {
-    marginTop: GAP.labelToField,
-    height: 92,
-    borderRadius: 15,
-    backgroundColor: colors.white,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 16,
-  },
-  comment: {
-    ...textStyle('body14', 'medium'),
-    marginTop: GAP.labelToField,
-    height: 120,
-    borderRadius: 15,
-    backgroundColor: colors.white,
-    padding: 16,
-    paddingTop: 16,
-    color: colors.secondary,
+  screen: { flex: 1, backgroundColor: v2Colors.bg },
+  content: { paddingHorizontal: v2Space.screenX },
+  stack: { gap: v2Space.stack },
+  flex: { flex: 1, gap: v2Space.lineGap },
+  pressed: { opacity: v2Opacity.pressed },
+  bizCard: { flexDirection: 'row', alignItems: 'center', gap: v2Space.rowGap, padding: L.reviewBizPadding, borderRadius: v2Radii.banner, backgroundColor: v2Colors.card },
+  logo: { width: L.reviewBizLogo, height: L.reviewBizLogo, borderRadius: L.reviewBizLogoRadius, overflow: 'hidden', backgroundColor: v2Colors.bg },
+  rateCard: { alignItems: 'center', gap: v2Space.stack, paddingHorizontal: v2Space.card, paddingVertical: L.ratingCardY, borderRadius: v2Radii.card, backgroundColor: v2Colors.card },
+  stars: { flexDirection: 'row', gap: L.rateStarGap },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: L.chipGap },
+  field: { gap: v2Space.fieldLabel },
+  input: {
+    ...v2TextStyles.body14SemiBold,
+    color: v2Colors.dark,
+    height: L.reviewField,
+    padding: v2Space.card,
+    paddingTop: v2Space.card,
+    borderRadius: v2Radii.field,
+    backgroundColor: v2Colors.card,
     textAlignVertical: 'top',
   },
-  // Figma: 1pt dashed Black Tint 6 border, radius 15; grows to show the thumbnails.
-  dropzone: {
-    marginTop: 15,
-    borderRadius: 15,
-    borderWidth: 1,
+  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: L.photoTileGap },
+  photo: { width: L.photoTile, height: L.photoTile, borderRadius: L.photoTileRadius },
+  addPhoto: {
+    borderWidth: v2Sizes.border,
     borderStyle: 'dashed',
-    borderColor: colors.chipBorder,
-    paddingHorizontal: 19,
-    paddingVertical: 17,
-  },
-  dropRow: {
-    flexDirection: 'row',
+    borderColor: v2Colors.mutedOnDark,
+    backgroundColor: v2Colors.card,
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  browse: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.secondary,
-  },
-  thumbs: {
-    marginTop: 33,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 16,
-  },
-  thumbWrap: {
-    paddingTop: 10,
-  },
-  thumb: {
-    width: 56,
-    height: 64,
-    borderRadius: 8,
+    justifyContent: 'center',
   },
   remove: {
     position: 'absolute',
-    top: 0,
-    right: -10,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: colors.white,
+    top: -L.photoRemove / 4,
+    right: -L.photoRemove / 4,
+    width: L.photoRemove,
+    height: L.photoRemove,
+    borderRadius: v2Radii.round,
+    backgroundColor: v2Colors.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  error: {
-    marginTop: 16,
-  },
-  submit: {
-    marginTop: 31,
-  },
+  cross: { transform: [{ rotate: '45deg' }] },
+  footer: { position: 'absolute', left: v2Space.screenX, right: v2Space.screenX },
 });

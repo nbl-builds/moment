@@ -244,3 +244,17 @@ pnpm exec supabase db query --linked -f /tmp/v2_providers_tx.sql
 pnpm exec supabase seed buckets --linked
 ```
 The seed is not idempotent (fixed ids): run it once per project.
+
+## Listing pages data on staging (home visits)
+
+Loaded 2026-12-03 with Phase 5: migration `20261203000038_listing_pages_home_visits.sql`
+(`businesses.comes_to_you`, `service_areas`, `service_radius_km`, `listings.comes_to_you`,
+`reviews.tags`, `discover_providers` with `comes_to_you`), then the seed
+`supabase/seeds/v2_providers_home_visits.sql` on its own in one transaction (8 solo
+pros come to you, 2 service overrides, 10 portfolio photos from the existing `seed-media` files):
+```bash
+pnpm exec supabase db push --linked
+{ echo "begin;"; cat supabase/seeds/v2_providers_home_visits.sql; echo "commit;"; } > /tmp/home_visits_tx.sql
+pnpm exec supabase db query --linked -f /tmp/home_visits_tx.sql
+```
+The photo inserts are not idempotent: run the seed once per project.

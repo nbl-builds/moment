@@ -9,10 +9,10 @@ import { ApiError, fromPostgrestError, unwrap, unwrapRequired, type MomentSupaba
 /** Fields a listing card needs (Home rails, search results, bucket list). */
 export const LISTING_CARD_SELECT = `
   id, slug, title, summary, type, booking_mode, city, category_id, price_amount, price_unit, currency,
-  duration_minutes, rating_avg, rating_count, booking_count, instant_book,
-  business:businesses!inner(id, slug, name, logo_url, kind, provider_type),
+  duration_minutes, rating_avg, rating_count, booking_count, instant_book, comes_to_you,
+  business:businesses!inner(id, slug, name, logo_url, kind, provider_type, comes_to_you),
   location:business_locations(area),
-  category:categories(name),
+  category:categories(id, slug, name),
   media:listing_media(url, alt, sort_order),
   staff:listing_staff(staff:staff_members(id, display_name, title, avatar_url, is_host))
 ` as const;
@@ -388,10 +388,10 @@ export function createCatalogApi(db: MomentSupabaseClient) {
         db
           .from('businesses')
           .select(
-            `id, slug, name, kind, tagline, description, logo_url, cover_url, phone, email, website,
-            rating_avg, rating_count, currency, timezone, is_verified,
+            `id, slug, name, kind, provider_type, tagline, description, logo_url, cover_url, phone, email, website,
+            rating_avg, rating_count, currency, timezone, is_verified, comes_to_you, service_areas, service_radius_km,
             locations:business_locations(id, name, address_line1, address_line2, area, city, province, is_primary),
-            staff:staff_members(id, display_name, title, avatar_url, is_host, is_bookable, rating_avg, rating_count),
+            staff:staff_members(id, display_name, title, avatar_url, bio, languages, is_host, is_bookable, rating_avg, rating_count),
             plans:membership_plans(id, name, description, price_amount, currency, interval, benefits, discount_percent, included_sessions, sort_order),
             hours:business_hours(weekday, opens_at, closes_at),
             photos:business_photos(url, alt, sort_order)`,
@@ -425,7 +425,7 @@ export function createCatalogApi(db: MomentSupabaseClient) {
         db
           .from('listings')
           .select(
-            `${LISTING_CARD_SELECT}, category:categories(id, slug, name),
+            `${LISTING_CARD_SELECT},
             options:listing_options(id, name, description, price_amount, duration_minutes, sort_order, is_active)`,
           )
           .eq('business_id', businessId)
@@ -442,7 +442,9 @@ export function createCatalogApi(db: MomentSupabaseClient) {
       unwrapRequired(
         db
           .from('membership_plans')
-          .select('id, business_id, name, description, price_amount, currency, interval, benefits, discount_percent, included_sessions, business:businesses(id, slug, name)')
+          .select(
+            'id, business_id, name, description, price_amount, currency, interval, benefits, discount_percent, included_sessions, business:businesses(id, slug, name, logo_url)',
+          )
           .eq('id', planId)
           .eq('is_active', true)
           .maybeSingle(),
@@ -480,7 +482,7 @@ export function createCatalogApi(db: MomentSupabaseClient) {
     ) => {
       let q = db
         .from('reviews')
-        .select('id, rating, body, photos, business_reply, replied_at, created_at, author:profiles!reviews_author_id_fkey(id, display_name, avatar_url)', {
+        .select('id, rating, body, photos, tags, business_reply, replied_at, created_at, author:profiles!reviews_author_id_fkey(id, display_name, avatar_url)', {
           count: 'exact',
         })
         .eq('status', 'published');

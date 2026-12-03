@@ -159,6 +159,7 @@ export function createEngagementApi(db: MomentSupabaseClient) {
               rating: form.rating,
               body: form.body ?? null,
               photos: form.photos,
+              tags: form.tags,
             })
             .select()
             .single(),

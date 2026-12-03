@@ -62,6 +62,8 @@ export const icons = {
   'v2-chat-bubble': { source: require('../../../assets/icons/v2-chat-bubble.svg') },
   /** Figma: "huge-icon/health/outline/heart" (Button/Saved). */
   'v2-heart': { source: require('../../../assets/icons/v2-heart.svg') },
+  /** Figma: "Huge-icon/interface/outline/share" (Business details 1990:4023). */
+  'v2-share': { source: require('../../../assets/icons/v2-share.svg') },
   /** Figma: "Icon/Solid/Search". */
   'v2-search': { source: require('../../../assets/icons/v2-search.svg') },
   /** Figma: "Icon/Solid/Filter". */
