@@ -21,7 +21,11 @@ $$;
 \set dev '''00000000-0000-4000-a000-000000000099'''
 
 select is((select count(*)::int from public.categories where is_group), 7, 'seven sign-up tiles');
-select is((select count(*)::int from public.categories where not is_group and parent_id is null), 0, 'every listing category has a group');
+-- Tutoring and Home Repairs (v2_providers.sql) are top-level solo pro
+-- categories with no sign-up tile yet; shops' categories all sit in a group.
+select is((select count(*)::int from public.categories c where not c.is_group and c.parent_id is null
+  and exists (select 1 from public.listings l join public.businesses b on b.id = l.business_id where l.category_id = c.id and b.provider_type <> 'solo_pro')), 0,
+  'every category shops and tour companies list under has a group');
 select is((select business_kind::text from public.categories where slug = 'beauty'), 'venue', 'beauty businesses are venues');
 select is((select business_kind::text from public.categories where slug = 'tours'), 'operator', 'tour businesses are operators');
 select throws_ok($$ insert into public.categories (slug, name, kind, business_kind) values ('x', 'X', 'service', 'venue') $$,

@@ -52,8 +52,13 @@ select ok(not public.business_is_open('99999999-0000-4000-b000-000000000009', pg
 -- Seed: every business has hours, photos, services, a plan and reviews
 select is((select count(*)::int from public.businesses b where not exists (select 1 from public.business_hours h where h.business_id = b.id) and b.slug <> 'hours-test-co'), 0, 'every seeded business has hours');
 select is((select count(*)::int from public.businesses b where not exists (select 1 from public.business_photos p where p.business_id = b.id) and b.slug <> 'hours-test-co'), 0, 'every seeded business has photos');
-select is((select count(*)::int from public.businesses b where not exists (select 1 from public.listings l where l.business_id = b.id and l.type = 'service') and b.slug <> 'hours-test-co'), 0, 'every seeded business has a service');
-select is((select count(*)::int from public.businesses b where not exists (select 1 from public.membership_plans m where m.business_id = b.id) and b.slug <> 'hours-test-co'), 0, 'every seeded business has a membership plan');
+-- Shops and solo pros sell services; tour companies and guides who only run
+-- trips (v2_providers.sql, v2_trips.sql) sell experiences instead.
+select is((select count(*)::int from public.businesses b where not exists (select 1 from public.listings l where l.business_id = b.id and l.type = 'service')
+  and not exists (select 1 from public.listings l where l.business_id = b.id and l.type = 'experience' and (b.provider_type = 'tour_company' or l.is_group_trip))
+  and b.slug <> 'hours-test-co'), 0, 'every seeded business has a service, or trips for tour companies and guides');
+-- Memberships are seeded for shops only; solo pros and tour companies have none.
+select is((select count(*)::int from public.businesses b where b.provider_type = 'shop' and not exists (select 1 from public.membership_plans m where m.business_id = b.id) and b.slug <> 'hours-test-co'), 0, 'every seeded shop has a membership plan');
 
 -- Guests read hours and photos of active businesses only
 insert into public.businesses (id, slug, name, kind, status) values

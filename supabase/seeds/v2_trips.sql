@@ -315,3 +315,106 @@ join public.groups g on g.trip_slot_id = s.id
 cross join (values ('CNIC copy'), ('Warm jacket')) as v (item);
 
 drop table seed_hunza;
+
+-- ---------------------------------------------------------------------------
+-- Older providers and trips, brought up to the same content as the rest
+-- (DB tests 09 and 13). Every statement only fills what is missing, so this
+-- block can run again on a database that already has it.
+-- ---------------------------------------------------------------------------
+
+-- Trips from the Home seed (v2_providers.sql): reasons to go.
+update public.listings l set highlights = v.highlights
+from (values
+  ('00000000-0000-4000-e000-000000006011', array['Khunjerab Pass at 4,693 m, the China border', 'Two nights in Karimabad below Baltit Fort', 'Boat ride on Attabad Lake']),
+  ('00000000-0000-4000-e000-000000006012', array['Lake Saiful Muluk at sunrise', 'Jeep up to Babusar Top', 'Riverside camp in Naran']),
+  ('00000000-0000-4000-e000-000000006021', array['Night under Nanga Parbat', 'Jeep ride on the Raikot road', 'Guide and porters for the trek']),
+  ('00000000-0000-4000-e000-000000006022', array['Deosai plains, the roof of the world', 'Shangrila and Upper Kachura lakes', 'Cold desert at Sarfaranga']),
+  ('00000000-0000-4000-e000-000000006031', array['Malam Jabba chairlift', 'Mahodand Lake in Kalam', 'Swat museum and Buddhist sites']),
+  ('00000000-0000-4000-e000-000000006032', array['Pipeline track walk to Ayubia', 'Mall Road evening in Murree', 'Easy pace, good for families']),
+  ('00000000-0000-4000-e000-000000006033', array['Kalash villages in Bumburet', 'Chitral Fort and Shahi Mosque', 'Lowari Tunnel drive']),
+  ('00000000-0000-4000-e000-000000006041', array['Six stops from paya to kulfi', 'Old Lahore lanes after dark', 'Small group, local host']),
+  ('00000000-0000-4000-e000-000000006051', array['Camp at 5,600 ft above Sindh', 'Sunset and stargazing', 'Bonfire dinner included']),
+  ('00000000-0000-4000-e000-000000006052', array['Princess of Hope and the Sphinx rocks', 'Kund Malir beach on the Makran coast', 'Lunch by the sea']),
+  ('00000000-0000-4000-e000-000000006053', array['Guided walk through Mohenjo-daro', 'Museum of the Indus valley', 'Larkana and Garhi Khuda Bakhsh']),
+  ('00000000-0000-4000-e000-000000007011', array['Ratti Gali Lake at 12,130 ft', 'Neelum valley drive and Dowarian', 'Camp by the lake']),
+  ('00000000-0000-4000-e000-000000007021', array['Pakistan''s largest island', 'Snorkelling in clear water', 'Night camp under the stars'])
+) as v (id, highlights)
+where l.id = v.id::uuid and cardinality(l.highlights) = 0;
+
+update public.listings l set what_to_bring = v.items
+from (values
+  ('00000000-0000-4000-e000-000000006041', array['An empty stomach', 'Comfortable shoes', 'Cash for extra snacks']),
+  ('00000000-0000-4000-e000-000000006052', array['CNIC copy', 'Sunscreen and a hat', 'Swimwear and a towel'])
+) as v (id, items)
+where l.id = v.id::uuid and cardinality(l.what_to_bring) = 0;
+
+-- Day trips without an itinerary.
+insert into public.listing_itinerary_steps (business_id, listing_id, position, title, description, day_from, day_to)
+select l.business_id, l.id, v.position, v.title, v.description, 1, 1
+from (values
+  ('00000000-0000-4000-e000-000000006041', 1, 'Paya at Gawalmandi', 'Start with nihari and paya at a 60 year old stall'),
+  ('00000000-0000-4000-e000-000000006041', 2, 'Delhi Gate and Wazir Khan', 'Walk the old lanes to the mosque'),
+  ('00000000-0000-4000-e000-000000006041', 3, 'Fried fish and tikka', 'Two stops on Fort Road'),
+  ('00000000-0000-4000-e000-000000006041', 4, 'Kulfi to finish', 'Falooda and kulfi by Badshahi Mosque'),
+  ('00000000-0000-4000-e000-000000006052', 1, 'Karachi to Hingol', 'Leave at 5 AM on the coastal highway'),
+  ('00000000-0000-4000-e000-000000006052', 2, 'Princess of Hope', 'Short walk to the rock formations'),
+  ('00000000-0000-4000-e000-000000006052', 3, 'Kund Malir beach', 'Lunch and time by the sea'),
+  ('00000000-0000-4000-e000-000000006052', 4, 'Back to Karachi', 'Home by 9 PM')
+) as v (id, position, title, description)
+join public.listings l on l.id = v.id::uuid
+where not exists (select 1 from public.listing_itinerary_steps s where s.listing_id = l.id);
+
+-- Older single-day trips (seed.sql) use the day format: all their stops are on Day 1.
+update public.listing_itinerary_steps s set day_from = 1, day_to = 1
+from public.listings l
+join public.businesses b on b.id = l.business_id
+where s.listing_id = l.id
+  and s.day_from is null
+  and l.type = 'experience'
+  and l.duration_minutes < 1440
+  and (b.provider_type = 'tour_company' or l.is_group_trip);
+
+-- At least six photos per trip, from the seed photos that fit the trip.
+insert into public.listing_media (business_id, listing_id, url, alt, sort_order)
+select l.business_id, l.id, 'storage://seed-media/' || p.path, l.title, 100 + p.n
+from public.listings l
+join (values
+  ('00000000-0000-4000-e000-000000006011', 'mountains'), ('00000000-0000-4000-e000-000000006012', 'mountains'),
+  ('00000000-0000-4000-e000-000000006021', 'mountains'), ('00000000-0000-4000-e000-000000006022', 'mountains'),
+  ('00000000-0000-4000-e000-000000006031', 'mountains'), ('00000000-0000-4000-e000-000000006032', 'mountains'),
+  ('00000000-0000-4000-e000-000000007011', 'mountains'), ('00000000-0000-4000-e000-000000006033', 'heritage'),
+  ('00000000-0000-4000-e000-000000006053', 'heritage'), ('00000000-0000-4000-e000-000000006041', 'food'),
+  ('00000000-0000-4000-e000-000000006051', 'coast'), ('00000000-0000-4000-e000-000000006052', 'coast'),
+  ('00000000-0000-4000-e000-000000007021', 'coast')
+) as t (id, theme) on l.id = t.id::uuid
+join (values
+  ('mountains', 1, 'trips/hunza.jpg'), ('mountains', 2, 'trips/fairy-meadows.jpg'), ('mountains', 3, 'groups/lake.jpg'),
+  ('mountains', 4, 'groups/cabin.jpg'), ('mountains', 5, 'listings/kids-adventure.jpg'), ('mountains', 6, 'groups/friends.jpg'),
+  ('mountains', 7, 'listings/plane-window.jpg'),
+  ('heritage', 1, 'groups/heritage.jpg'), ('heritage', 2, 'listings/museum-gallery.jpg'), ('heritage', 3, 'listings/old-town-walk.jpg'),
+  ('heritage', 4, 'groups/friends.jpg'), ('heritage', 5, 'trips/fairy-meadows.jpg'), ('heritage', 6, 'listings/plane-window.jpg'),
+  ('heritage', 7, 'groups/lake.jpg'),
+  ('food', 1, 'trips/lahore-food-walk.jpg'), ('food', 2, 'listings/food-tasting.jpg'), ('food', 3, 'listings/night-market.jpg'),
+  ('food', 4, 'listings/street-drinks.jpg'), ('food', 5, 'listings/family-cooking.jpg'), ('food', 6, 'listings/old-town-walk.jpg'),
+  ('food', 7, 'groups/friends.jpg'),
+  ('coast', 1, 'groups/beach.jpg'), ('coast', 2, 'listings/kids-adventure.jpg'), ('coast', 3, 'groups/friends.jpg'),
+  ('coast', 4, 'groups/cabin.jpg'), ('coast', 5, 'groups/lake.jpg'), ('coast', 6, 'listings/plane-window.jpg'),
+  ('coast', 7, 'trips/fairy-meadows.jpg')
+) as p (theme, n, path) on p.theme = t.theme
+where not exists (select 1 from public.listing_media m where m.listing_id = l.id and m.url = 'storage://seed-media/' || p.path)
+  and (select count(*) from public.listing_media m where m.listing_id = l.id) < 6;
+
+-- Solo pros and tour companies without a gallery: their cover and their listings' photos.
+insert into public.business_photos (business_id, url, alt, sort_order)
+select x.business_id, x.url, x.name, row_number() over (partition by x.business_id order by x.url)
+from (
+  select distinct b.id as business_id, b.name, u.url
+  from public.businesses b
+  cross join lateral (
+    select b.cover_url as url where b.cover_url is not null
+    union
+    select m.url from public.listings l join public.listing_media m on m.listing_id = l.id where l.business_id = b.id
+  ) u
+  where b.slug <> 'hours-test-co'
+    and not exists (select 1 from public.business_photos p where p.business_id = b.id)
+) x;
