@@ -1,134 +1,130 @@
-import { colors } from '@moment/shared';
-import { Image, type ImageSource } from 'expo-image';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { adventureQuiz, typeByCode, v2Colors, v2Opacity, v2Quiz, v2Radii, v2Sizes, v2Space } from '@moment/shared';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Text } from '@/components/ui';
-import { QUIZ } from '../layout';
+import { Button, V2Text } from '@/components/v2';
+import { QUIZ_INTRO_PHOTO } from '../images';
+import { TypeBadge } from './type-badge';
 
-// Figma "Adventure Quiz" (20:2060): a collage of round photos and emoji bubbles
-// above a white sheet. Positions are frame coordinates (428 wide, status bar 44).
-const FRAME_STATUS = 44;
-const SHEET_TOP = 599;
+/** The three badges previewed on the intro (1981:3584). */
+const PREVIEW = ['TNSF', 'TNSP', 'CUSF'].map((code) => typeByCode(code)).filter((t) => t !== undefined);
 
-type Crop = { width: string; height: string; left: string; top: string };
-interface Bubble {
-  x: number;
-  y: number;
-  size: number;
-  photo?: ImageSource | number;
-  /** Figma crops some photos inside the circle. */
-  crop?: Crop;
-  /** Emoji on a Black Tint 7 circle. */
-  emoji?: { source: number; size: number };
-}
-
-// Back to front, in Figma's layer order.
-const BUBBLES: Bubble[] = [
-  { x: 105, y: 379, size: 190, photo: require('../../../../assets/quiz/intro-3073.jpg'), crop: { width: '122.29%', height: '183.41%', left: '-10.53%', top: '-66.84%' } },
-  { x: -25, y: 445, size: 80, photo: require('../../../../assets/quiz/intro-e61.png') },
-  { x: 75, y: 160, size: 70, emoji: { source: require('../../../../assets/quiz/emoji-cool.png'), size: 40 } },
-  { x: 335, y: 82, size: 40, emoji: { source: require('../../../../assets/quiz/emoji-fearful.png'), size: 26 } },
-  { x: 333, y: 469, size: 50, emoji: { source: require('../../../../assets/quiz/emoji-happy.png'), size: 36 } },
-  { x: -34, y: 244, size: 150, photo: require('../../../../assets/quiz/intro-3068.jpg'), crop: { width: '100%', height: '149.98%', left: '5.33%', top: '-36.99%' } },
-  { x: 169, y: 82, size: 106, photo: require('../../../../assets/quiz/intro-3072.jpg') },
-  { x: 295, y: 188, size: 125, photo: require('../../../../assets/quiz/intro-3075.jpg'), crop: { width: '149.98%', height: '100%', left: '-2.59%', top: '-1.6%' } },
-  { x: 151, y: 244, size: 115, photo: require('../../../../assets/quiz/intro-3076.jpg') },
-  { x: 335, y: 345, size: 100, photo: require('../../../../assets/quiz/intro-3077.jpg') },
-  { x: 30, y: 67, size: 60, photo: require('../../../../assets/quiz/intro-3074.jpg') },
-];
-
-interface QuizIntroProps {
+export interface QuizIntroProps {
   onStart: () => void;
-  loading: boolean;
-  error: boolean;
+  onLater: () => void;
+  /** Questions already answered (a paused quiz): the button says Continue. */
+  answered: number;
 }
 
-/** The quiz's first screen: collage, title, what the quiz does and "Start Quiz". */
-export function QuizIntro({ onStart, loading, error }: QuizIntroProps) {
-  const { width } = useWindowDimensions();
+/** Quiz: Intro (1981:3552). Dark, lake photo fading into the page, three stat tiles, lime "Start the quiz". */
+export function QuizIntro({ onStart, onLater, answered }: QuizIntroProps) {
   const insets = useSafeAreaInsets();
-  const s = width / 428;
-  // Keep the collage under the real status bar; the sheet grows to the bottom.
-  const offset = insets.top - FRAME_STATUS;
+  const total = adventureQuiz.questions.length;
+  const stats = [
+    { value: `${adventureQuiz.minutes} min`, label: 'to finish' },
+    { value: String(total), label: 'questions' },
+    { value: String(adventureQuiz.types.length), label: 'types' },
+  ];
 
   return (
     <View style={styles.screen}>
-      <View style={StyleSheet.absoluteFill} accessible={false} importantForAccessibility="no-hide-descendants">
-        {BUBBLES.map((b, i) => (
-          <View
-            key={i}
-            style={[
-              styles.bubble,
-              { left: b.x * s, top: offset + b.y * s, width: b.size * s, height: b.size * s, borderRadius: (b.size * s) / 2 },
-              b.emoji && styles.emojiBubble,
-            ]}
-          >
-            {b.photo !== undefined &&
-              (b.crop ? (
-                <Image source={b.photo} style={[styles.cropped, b.crop as object]} contentFit="fill" />
-              ) : (
-                <Image source={b.photo} style={StyleSheet.absoluteFill} contentFit="cover" />
-              ))}
-            {b.emoji && <Image source={b.emoji.source} style={{ width: b.emoji.size * s, height: b.emoji.size * s }} />}
-          </View>
-        ))}
+      <StatusBar style="light" />
+      <View style={styles.photo}>
+        <Image source={QUIZ_INTRO_PHOTO} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityIgnoresInvertColors />
+        <LinearGradient
+          colors={v2Quiz.introScrim.alphas.map((a) => withAlpha(v2Quiz.introScrim.color, a)) as [string, string, ...string[]]}
+          locations={v2Quiz.introScrim.locations as unknown as [number, number, ...number[]]}
+          style={StyleSheet.absoluteFill}
+        />
       </View>
 
-      <View style={[styles.sheet, { top: offset + SHEET_TOP * s, paddingBottom: insets.bottom + 13 }]}>
-        <Text variant="h1" color="secondary" align="center" accessibilityRole="header">
-          Adventure Quiz
-        </Text>
-        <Text variant="body15" weight="medium" color="secondaryTint2" align="center" style={styles.body}>
-          Take a fun and fast Moment Adventure Quiz to discover your personality type. You&apos;ll get recommendations for
-          activities, experiences, travel, adventures and more based on your personality, style, and location.
-        </Text>
-        {error && (
-          <Text variant="body14" color="error" align="center" style={styles.error}>
-            Couldn&apos;t load the quiz. Check your connection and try again.
-          </Text>
-        )}
-        <Button label={error ? 'Try again' : 'Start Quiz'} onPress={onStart} loading={loading} style={styles.button} />
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + v2Quiz.introBadgesTop, paddingBottom: insets.bottom + v2Sizes.stickyBarSpace }]} showsVerticalScrollIndicator={false}>
+        <View style={styles.badges} accessible accessibilityLabel="Adventure type badges">
+          {PREVIEW.map((t, i) => (
+            <TypeBadge key={t.code} initials={t.initials} size={v2Quiz.badgeIntro} style={[i > 0 && styles.overlap, { zIndex: PREVIEW.length - i }]} />
+          ))}
+        </View>
+        <View style={styles.copy}>
+          <V2Text variant="h1" color="textOnDark" accessibilityRole="header">
+            Discover your adventure type
+          </V2Text>
+          <V2Text variant="body14Medium" color="mutedOnDark">
+            Answer honestly. There are no wrong answers, and every type is a great one. We use it to pick trips, pros and groups that fit you.
+          </V2Text>
+          <View style={styles.tiles}>
+            {stats.map((s) => (
+              <View key={s.label} style={styles.tile} accessible accessibilityLabel={`${s.value} ${s.label}`}>
+                <V2Text variant="h3" color="lime">
+                  {s.value}
+                </V2Text>
+                <V2Text variant="body12Medium" color="mutedOnDark">
+                  {s.label}
+                </V2Text>
+              </View>
+            ))}
+          </View>
+          <View style={styles.pause}>
+            <View style={styles.dot} />
+            <V2Text variant="body14SemiBold" color="textOnDark" style={styles.flex}>
+              {answered > 0 ? `You answered ${answered} of ${total}. Pick up where you left off.` : 'Pause anytime. We save your answers.'}
+            </V2Text>
+          </View>
+        </View>
+      </ScrollView>
+
+      <Pressable
+        onPress={onLater}
+        accessibilityRole="button"
+        accessibilityLabel="Later"
+        hitSlop={8}
+        style={({ pressed }) => [styles.later, { top: insets.top + v2Quiz.laterTop }, pressed && styles.pressed]}
+      >
+        <V2Text variant="body14Bold" color="textOnDark">
+          Later
+        </V2Text>
+      </Pressable>
+
+      <View style={[styles.footer, { paddingBottom: insets.bottom + v2Space.titleBottom }]}>
+        <Button label={answered > 0 ? 'Continue the quiz' : 'Start the quiz'} variant="lime" onPress={onStart} />
       </View>
     </View>
   );
 }
 
+/** "#121617" + 0.35 -> "rgba(18,22,23,0.35)". */
+function withAlpha(hex: string, alpha: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
+
 const styles = StyleSheet.create({
-  screen: {
+  screen: { flex: 1, backgroundColor: v2Colors.dark },
+  photo: { position: 'absolute', top: 0, left: 0, right: 0, height: v2Quiz.introPhoto, overflow: 'hidden' },
+  content: { paddingHorizontal: v2Space.screenX },
+  badges: { flexDirection: 'row' },
+  overlap: { marginLeft: -v2Quiz.badgeIntroOverlap },
+  copy: { marginTop: v2Quiz.introBadgesToCopy, gap: v2Quiz.introGap },
+  tiles: { flexDirection: 'row', gap: v2Quiz.introTileGap },
+  tile: {
     flex: 1,
-    backgroundColor: colors.backgroundMuted,
+    padding: v2Quiz.introTilePadding,
+    gap: v2Space.lineGap,
+    borderRadius: v2Quiz.introTileRadius,
+    backgroundColor: v2Colors.darkRaised,
   },
-  bubble: {
+  pause: { flexDirection: 'row', alignItems: 'center', gap: v2Quiz.introDotGap },
+  dot: { width: v2Quiz.introDot, height: v2Quiz.introDot, borderRadius: v2Radii.round, backgroundColor: v2Colors.lime },
+  flex: { flex: 1 },
+  later: {
     position: 'absolute',
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
+    right: v2Space.screenX,
+    paddingHorizontal: v2Quiz.laterX,
+    paddingVertical: v2Quiz.laterY,
+    borderRadius: v2Quiz.laterRadius,
+    backgroundColor: v2Quiz.laterFill,
   },
-  emojiBubble: {
-    backgroundColor: colors.bubble,
-  },
-  cropped: {
-    position: 'absolute',
-  },
-  sheet: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: colors.white,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingTop: 20,
-    paddingHorizontal: QUIZ.inset,
-  },
-  // Figma: title 619 -> body 671 (title 38pt tall, so 14pt gap).
-  body: {
-    marginTop: 14,
-  },
-  error: {
-    marginTop: 12,
-  },
-  button: {
-    marginTop: 'auto',
-  },
+  pressed: { opacity: v2Opacity.pressed },
+  footer: { position: 'absolute', left: v2Space.screenX, right: v2Space.screenX, bottom: 0 },
 });

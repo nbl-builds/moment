@@ -105,18 +105,6 @@ export function createProfileApi(db: MomentSupabaseClient) {
       return unwrap(db.from('profile_private').update({ privacy_prefs: prefs }).eq('user_id', userId));
     },
 
-    /** Adventure Quiz badge: "Retake Quiz?" unlocks after this many completed bookings. */
-    completedBookingCount: async () => {
-      const userId = await requireUserId(db);
-      const { count, error, status } = await db
-        .from('bookings')
-        .select('id', { count: 'exact', head: true })
-        .eq('consumer_id', userId)
-        .eq('status', 'completed');
-      if (error) throw fromPostgrestError(error, status);
-      return count ?? 0;
-    },
-
     updateNotificationPrefs: async (prefs: NotificationPrefs) => {
       const userId = await requireUserId(db);
       return unwrap(db.from('profile_private').update({ notification_prefs: prefs }).eq('user_id', userId));

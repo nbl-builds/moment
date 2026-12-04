@@ -73,13 +73,6 @@ create function pg_temp.next_slot(p_listing uuid, p_after interval) returns uuid
   order by starts_at limit 1;
 $$;
 
--- Pick quiz answers by position: element i = answer number for question i.
-create function pg_temp.quiz_picks(p_positions int[]) returns uuid[] language sql as $$
-  select array_agg(a.id order by q.sort_order)
-  from public.quiz_questions q
-  join public.quiz_answers a on a.question_id = q.id and a.sort_order = p_positions[q.sort_order];
-$$;
-
 -- ---------------------------------------------------------------------------
 -- Users
 -- ---------------------------------------------------------------------------
@@ -580,56 +573,29 @@ from (values
 join public.badges b on b.code = v.badge
 join public.tags t on t.slug = v.tag;
 
--- The Adventure Quiz as designed in Figma (20:2103 ... 20:2453). Each kind maps
--- its interaction onto answer rows (glass halves, seats, temperature buckets),
--- so submit_quiz scores them all the same way. Weights are tuned so every
--- personality can win (see supabase/tests/database/07_quiz.test.sql).
-with q as (
-  insert into public.quiz_questions (prompt, kind, config, sort_order) values
-    ('What do you like to do in your free time?', 'photo_list', '{}', 1),
-    ('Where can we find you on a Saturday night?', 'photo_list', '{}', 2),
-    ('Is the glass half empty or half full?', 'glass', '{"top": 1, "bottom": 2}', 3),
-    ('People are ______?', 'emoji_list', '{}', 4),
-    ('Pick your seat on the plane.', 'seat', '{"rows": 3, "columns": [1, 2, 2, 1]}', 5),
-    ('What''s the temperature outside on a perfect day?', 'slider',
-      '{"min": 0, "max": 50, "default": 20, "unit": "C", "buckets": [{"answer": 1, "max": 14}, {"answer": 2, "max": 24}, {"answer": 3, "max": 32}, {"answer": 4, "max": 50}]}', 6)
-  returning id, sort_order
-)
-insert into public.quiz_answers (question_id, label, image_url, trait_weights, sort_order)
-select q.id, a.label, a.image, a.weights::jsonb, a.pos
-from q
-join (values
-  (1, 1, 'I like to hike', 'storage://seed-media/quiz/q1-hike.jpg', '{"nature": 2, "adventure": 1}'),
-  (1, 2, 'I like to relax', 'storage://seed-media/quiz/q1-relax.jpg', '{"wellness": 2}'),
-  (1, 3, 'I like to take risks', 'storage://seed-media/quiz/q1-risks.jpg', '{"adventure": 2}'),
-  (1, 4, 'I like to party', 'storage://seed-media/quiz/q1-party.jpg', '{"social": 2}'),
-  (1, 5, 'I like to shop', 'storage://seed-media/quiz/q1-shop.jpg', '{"culture": 1, "food": 1}'),
-  (2, 1, 'Camping', 'storage://seed-media/quiz/q2-camping.jpg', '{"nature": 2}'),
-  (2, 2, 'At home', 'storage://seed-media/quiz/q2-home.jpg', '{"wellness": 2}'),
-  (2, 3, 'Jumping out of a plane', 'storage://seed-media/quiz/q2-jumping.jpg', '{"adventure": 2}'),
-  (2, 4, 'At the club', 'storage://seed-media/quiz/q2-club.jpg', '{"social": 2}'),
-  (2, 5, 'On a yacht', 'storage://seed-media/quiz/q2-yacht.jpg', '{"food": 1, "social": 1}'),
-  (3, 1, 'Half empty', null, '{"wellness": 1, "culture": 1}'),
-  (3, 2, 'Half full', null, '{"social": 1, "adventure": 1}'),
-  (4, 1, 'Cool', 'storage://seed-media/quiz/emoji-cool.png', '{"social": 2}'),
-  (4, 2, 'Scary', 'storage://seed-media/quiz/emoji-fearful.png', '{"nature": 2, "wellness": 1}'),
-  (4, 3, 'Just people', 'storage://seed-media/quiz/emoji-happy.png', '{"culture": 1, "food": 1}'),
-  (5, 1, 'Window seat', null, '{"nature": 1, "culture": 1}'),
-  (5, 2, 'Aisle seat', null, '{"social": 1, "food": 1}'),
-  (6, 1, 'Cold (below 15°C)', null, '{"nature": 1, "adventure": 1}'),
-  (6, 2, 'Mild (15–24°C)', null, '{"culture": 2}'),
-  (6, 3, 'Warm (25–32°C)', null, '{"food": 1, "social": 1}'),
-  (6, 4, 'Hot (33°C and up)', null, '{"wellness": 1, "adventure": 1}')
-) as a(question, pos, label, image, weights) on a.question = q.sort_order;
+-- The six badges above belong to the v1 quiz (retired in migration 047; the v2
+-- types are badges with type codes such as TNSF). Old results stay readable, so
+-- some consumers keep a v1 result and badge; seeds/v2_quiz.sql gives others v2 types.
+update public.badges set is_active = false where kind = 'personality' and code::text !~ '^[TC][NU][SB][PF]$';
 
--- Consumers take the quiz through the real RPC
-select pg_temp.act_as('00000000-0000-4000-a000-000000000021'); select public.submit_quiz(pg_temp.quiz_picks('{5,5,2,3,2,3}')); -- Hamza: foodie
-select pg_temp.act_as('00000000-0000-4000-a000-000000000022'); select public.submit_quiz(pg_temp.quiz_picks('{2,2,1,2,1,4}')); -- Fatima: zen
-select pg_temp.act_as('00000000-0000-4000-a000-000000000023'); select public.submit_quiz(pg_temp.quiz_picks('{3,3,2,1,2,1}')); -- Bilal: trailblazer
-select pg_temp.act_as('00000000-0000-4000-a000-000000000024'); select public.submit_quiz(pg_temp.quiz_picks('{1,1,1,2,1,1}')); -- Zainab: nature
-select pg_temp.act_as('00000000-0000-4000-a000-000000000025'); select public.submit_quiz(pg_temp.quiz_picks('{4,4,2,1,2,3}')); -- Usman: social
-select pg_temp.act_as('00000000-0000-4000-a000-000000000026'); select public.submit_quiz(pg_temp.quiz_picks('{5,5,1,3,1,2}')); -- Sana: culture
-select pg_temp.act_as(null);
+with v1 (user_id, code, scores) as (values
+  ('00000000-0000-4000-a000-000000000021'::uuid, 'foodie-explorer', '{"food": 6, "culture": 3, "social": 2}'::jsonb), -- Hamza
+  ('00000000-0000-4000-a000-000000000022'::uuid, 'zen-wanderer', '{"wellness": 7, "nature": 2}'::jsonb), -- Fatima
+  ('00000000-0000-4000-a000-000000000023'::uuid, 'trailblazer', '{"adventure": 7, "nature": 2, "social": 1}'::jsonb), -- Bilal
+  ('00000000-0000-4000-a000-000000000024'::uuid, 'nature-soul', '{"nature": 8, "adventure": 2}'::jsonb), -- Zainab
+  ('00000000-0000-4000-a000-000000000025'::uuid, 'social-butterfly', '{"social": 6, "food": 2}'::jsonb), -- Usman
+  ('00000000-0000-4000-a000-000000000026'::uuid, 'culture-seeker', '{"culture": 6, "wellness": 2}'::jsonb) -- Sana
+), saved as (
+  insert into public.quiz_results (user_id, quiz_version, trait_scores, badge_id, taken_at)
+  select v1.user_id, 1, v1.scores, b.id, now() - interval '60 days'
+  from v1 join public.badges b on b.code::text = v1.code
+  returning user_id, badge_id
+), awarded as (
+  insert into public.user_badges (user_id, badge_id, source)
+  select user_id, badge_id, 'quiz' from saved
+  on conflict do nothing
+)
+update public.profiles p set personality_badge_id = saved.badge_id from saved where p.id = saved.user_id;
 
 -- ---------------------------------------------------------------------------
 -- Coupons and memberships
@@ -1643,7 +1609,7 @@ values ('00000000-0000-4000-7000-000000000005', '00000000-0000-4000-7000-0000000
 -- methods, membership and personal details. Referral invites are a mock
 -- (apps/mobile/src/features/referrals/mock.ts).
 -- ---------------------------------------------------------------------------
-select pg_temp.act_as('00000000-0000-4000-a000-000000000099'); select public.submit_quiz(pg_temp.quiz_picks('{3,3,2,1,2,1}')); -- Ali: trailblazer
+-- Ali's Adventure Quiz results are in seeds/v2_quiz.sql.
 select pg_temp.act_as(null);
 
 update public.profile_private

@@ -1,0 +1,139 @@
+{
+  "_readme": "Adventure Quiz v2 content. Edit questions, types and group types here; no code changes needed. Every name in types and groupTypes is a PLACEHOLDER and NOT APPROVED (plan section 8). Rules: 4 sections in spectrum order, each question has a unique id; statement questions point 'toward' the side that 'Agree' moves you to; picture choices carry a weight from -3 (all the way to the right side) to 3 (all the way to the left side). Images: 'asset:<name>' for photos bundled in the app (apps/mobile/src/features/quiz/images.ts) or any https:// or storage:// URL. Type codes are one letter per spectrum: T/C, N/U, S/B, P/F. Run `pnpm test` after editing: it checks this file.",
+  "version": 2,
+  "namesApproved": false,
+  "minutes": 6,
+  "spectrums": [
+    { "key": "pace", "label": "Pace", "left": "Thrill", "right": "Chill", "letters": ["T", "C"] },
+    { "key": "setting", "label": "Setting", "left": "Nature", "right": "City", "letters": ["N", "U"] },
+    { "key": "company", "label": "Company", "left": "Small circle", "right": "Big crowd", "letters": ["S", "B"] },
+    { "key": "style", "label": "Style", "left": "Planner", "right": "Spontaneous", "letters": ["P", "F"] }
+  ],
+  "questions": [
+    { "id": "pace-01", "spectrum": "pace", "kind": "statement", "text": "I'd rather try something new than go back to a favourite.", "toward": "left" },
+    { "id": "pace-02", "spectrum": "pace", "kind": "statement", "text": "Heights, speed or deep water get me excited, not nervous.", "toward": "left" },
+    { "id": "pace-03", "spectrum": "pace", "kind": "statement", "text": "A slow morning with nowhere to be sounds perfect.", "toward": "right" },
+    {
+      "id": "pace-04",
+      "spectrum": "pace",
+      "kind": "picture",
+      "text": "Pick your perfect Saturday.",
+      "choices": [
+        { "label": "Jumping out of a plane", "image": "asset:q2-jumping", "weight": 3 },
+        { "label": "A long hike", "image": "asset:q1-hike", "weight": 1 },
+        { "label": "A spa afternoon", "image": "asset:q1-relax", "weight": -2 },
+        { "label": "A cosy day at home", "image": "asset:q2-home", "weight": -3 }
+      ]
+    },
+    { "id": "pace-05", "spectrum": "pace", "kind": "statement", "text": "I feel most alive when I'm doing something a little scary.", "toward": "left" },
+    { "id": "pace-06", "spectrum": "pace", "kind": "statement", "text": "A perfect holiday is mostly relaxing with nothing planned.", "toward": "right" },
+    { "id": "pace-07", "spectrum": "pace", "kind": "statement", "text": "I'd pick white-water rafting over a boat cruise.", "toward": "left" },
+    { "id": "pace-08", "spectrum": "pace", "kind": "statement", "text": "After a busy week, I recharge by doing as little as possible.", "toward": "right" },
+    { "id": "pace-09", "spectrum": "pace", "kind": "statement", "text": "The best trips leave me tired and buzzing.", "toward": "left" },
+    { "id": "pace-10", "spectrum": "pace", "kind": "statement", "text": "Good food and a good view are all the adventure I need.", "toward": "right" },
+
+    { "id": "setting-01", "spectrum": "setting", "kind": "statement", "text": "I feel calmer after a day outdoors.", "toward": "left" },
+    { "id": "setting-02", "spectrum": "setting", "kind": "statement", "text": "I'd rather explore a city's streets than its countryside.", "toward": "right" },
+    { "id": "setting-03", "spectrum": "setting", "kind": "statement", "text": "Sleeping in a tent sounds fun, not uncomfortable.", "toward": "left" },
+    {
+      "id": "setting-04",
+      "spectrum": "setting",
+      "kind": "picture",
+      "text": "Which view would you wake up to?",
+      "choices": [
+        { "label": "Misty forest cabin", "image": "asset:forest-cabin", "weight": 3 },
+        { "label": "Old town rooftops", "image": "asset:old-town", "weight": -3 },
+        { "label": "Quiet beach hut", "image": "asset:beach-hut", "weight": 1 },
+        { "label": "Mountain lake", "image": "asset:mountain-lake", "weight": 2 }
+      ]
+    },
+    { "id": "setting-05", "spectrum": "setting", "kind": "statement", "text": "Museums, markets and cafés are my kind of sightseeing.", "toward": "right" },
+    { "id": "setting-06", "spectrum": "setting", "kind": "statement", "text": "I'd trade phone signal for a sky full of stars.", "toward": "left" },
+    { "id": "setting-07", "spectrum": "setting", "kind": "statement", "text": "The best trips have great restaurants a short walk away.", "toward": "right" },
+    { "id": "setting-08", "spectrum": "setting", "kind": "statement", "text": "I notice birds, trees and weather more than shop windows.", "toward": "left" },
+    { "id": "setting-09", "spectrum": "setting", "kind": "statement", "text": "City lights at night beat a quiet sunset.", "toward": "right" },
+    { "id": "setting-10", "spectrum": "setting", "kind": "statement", "text": "Give me a trail over a shopping street any day.", "toward": "left" },
+
+    { "id": "company-01", "spectrum": "company", "kind": "statement", "text": "I'd rather travel with two close friends than a big group.", "toward": "left" },
+    { "id": "company-02", "spectrum": "company", "kind": "statement", "text": "Meeting new people is half the fun of a trip.", "toward": "right" },
+    { "id": "company-03", "spectrum": "company", "kind": "statement", "text": "Big parties drain me more than they charge me.", "toward": "left" },
+    {
+      "id": "company-04",
+      "spectrum": "company",
+      "kind": "picture",
+      "text": "Where would you spend Saturday night?",
+      "choices": [
+        { "label": "A packed club", "image": "asset:q2-club", "weight": -3 },
+        { "label": "A big house party", "image": "asset:q1-party", "weight": -2 },
+        { "label": "A campfire with a few friends", "image": "asset:q2-camping", "weight": 2 },
+        { "label": "A small boat with my people", "image": "asset:q2-yacht", "weight": 3 }
+      ]
+    },
+    { "id": "company-05", "spectrum": "company", "kind": "statement", "text": "I'm happy to join a group trip full of strangers.", "toward": "right" },
+    { "id": "company-06", "spectrum": "company", "kind": "statement", "text": "The best conversations happen with just a few people.", "toward": "left" },
+    { "id": "company-07", "spectrum": "company", "kind": "statement", "text": "The more people at the table, the better the night.", "toward": "right" },
+    { "id": "company-08", "spectrum": "company", "kind": "statement", "text": "I like to know everyone I'm travelling with.", "toward": "left" },
+    { "id": "company-09", "spectrum": "company", "kind": "statement", "text": "I'd say yes to a festival or a big event in a heartbeat.", "toward": "right" },
+    { "id": "company-10", "spectrum": "company", "kind": "statement", "text": "A quiet dinner for three beats a crowded one.", "toward": "left" },
+
+    { "id": "style-01", "spectrum": "style", "kind": "statement", "text": "I like to book things well before a trip.", "toward": "left" },
+    { "id": "style-02", "spectrum": "style", "kind": "statement", "text": "Some of my best days happened with no plan at all.", "toward": "right" },
+    { "id": "style-03", "spectrum": "style", "kind": "statement", "text": "I check reviews and opening hours before I go anywhere.", "toward": "left" },
+    {
+      "id": "style-04",
+      "spectrum": "style",
+      "kind": "picture",
+      "text": "How should a weekend away begin?",
+      "choices": [
+        { "label": "A guided tour, all booked", "image": "asset:old-town-walk", "weight": 3 },
+        { "label": "A list and a route", "image": "asset:q1-shop", "weight": 1 },
+        { "label": "Pick a direction and drive", "image": "asset:open-coast", "weight": -2 },
+        { "label": "Say yes to whatever comes up", "image": "asset:q1-risks", "weight": -3 }
+      ]
+    },
+    { "id": "style-05", "spectrum": "style", "kind": "statement", "text": "A day-by-day itinerary makes me relaxed, not restricted.", "toward": "left" },
+    { "id": "style-06", "spectrum": "style", "kind": "statement", "text": "I'm happy to decide where to eat when I get hungry.", "toward": "right" },
+    { "id": "style-07", "spectrum": "style", "kind": "statement", "text": "I pack a day early and keep a checklist.", "toward": "left" },
+    { "id": "style-08", "spectrum": "style", "kind": "statement", "text": "If a local suggests a detour, I take it.", "toward": "right" },
+    { "id": "style-09", "spectrum": "style", "kind": "statement", "text": "I'd rather have a backup plan than be surprised.", "toward": "left" },
+    { "id": "style-10", "spectrum": "style", "kind": "statement", "text": "Last-minute trips are the most fun.", "toward": "right" }
+  ],
+  "types": [
+    { "code": "TNSF", "name": "Wild Wanderer", "initials": "WW", "description": "You chase views and a bit of adrenaline, with a few close friends and no fixed plan.", "bestFor": ["Treks", "Camping trips", "Road trips"] },
+    { "code": "TNSP", "name": "Trail Planner", "initials": "TP", "description": "You love wild places and big days out, with a small crew and a solid plan.", "bestFor": ["Guided treks", "Mountain stays", "Day hikes"] },
+    { "code": "TNBF", "name": "Campfire Crew", "initials": "CC", "description": "You head for the hills with a big crowd and work it out as you go.", "bestFor": ["Group camping", "Bonfire nights", "Road trips"] },
+    { "code": "TNBP", "name": "Summit Squad", "initials": "SS", "description": "Big outdoor goals, a big team and a plan that gets everyone to the top.", "bestFor": ["Group treks", "Adventure tours", "Rafting"] },
+    { "code": "TUSF", "name": "Street Explorer", "initials": "SE", "description": "You find a city's hidden corners on foot, with a friend or two and no map.", "bestFor": ["Food walks", "Night markets", "City tours"] },
+    { "code": "TUSP", "name": "City Strategist", "initials": "CS", "description": "You see a city at full speed, with a short list of people and a tight plan.", "bestFor": ["Escape rooms", "Guided city tours", "Rooftop dinners"] },
+    { "code": "TUBF", "name": "Festival Chaser", "initials": "FC", "description": "Loud, late and full of people: you go wherever the energy is.", "bestFor": ["Concerts", "Festivals", "Nightlife"] },
+    { "code": "TUBP", "name": "Tour Leader", "initials": "TL", "description": "You rally the crowd, book the tickets and lead the way across town.", "bestFor": ["Group tours", "Sports events", "Game nights"] },
+    { "code": "CNSF", "name": "Lakeside Dreamer", "initials": "LD", "description": "Slow mornings by the water with your favourite people and no alarm.", "bestFor": ["Lakeside stays", "Picnics", "Sunset walks"] },
+    { "code": "CNSP", "name": "Cabin Curator", "initials": "CB", "description": "A quiet cabin, a good book and a plan for every cosy detail.", "bestFor": ["Cabin stays", "Spa days", "Nature retreats"] },
+    { "code": "CNBF", "name": "Picnic Host", "initials": "PH", "description": "You gather everyone outdoors for long, easy days with plenty of food.", "bestFor": ["Picnics", "Family days out", "Garden cafés"] },
+    { "code": "CNBP", "name": "Retreat Planner", "initials": "RP", "description": "You plan calm getaways for the whole crew, down to the last snack.", "bestFor": ["Group retreats", "Resort stays", "Wellness days"] },
+    { "code": "CUSF", "name": "Café Hopper", "initials": "CH", "description": "Good coffee, good company and wherever the afternoon takes you.", "bestFor": ["Cafés", "Bookshops", "Brunch spots"] },
+    { "code": "CUSP", "name": "Culture Collector", "initials": "CU", "description": "Museums, galleries and a well-planned day with someone who gets it.", "bestFor": ["Museums", "Art workshops", "Heritage walks"] },
+    { "code": "CUBF", "name": "Social Butterfly", "initials": "SB", "description": "You turn any dinner into a party and know someone everywhere.", "bestFor": ["Dinners out", "Live music", "Food streets"] },
+    { "code": "CUBP", "name": "Foodie Organizer", "initials": "FO", "description": "You book the big table, pick the menu and make sure everyone comes.", "bestFor": ["Group dinners", "Cooking classes", "Food tours"] }
+  ],
+  "groupTypes": [
+    { "pace": "left", "setting": "left", "company": "left", "name": "Summit Seekers", "tagline": "Early starts, big views, small crew" },
+    { "pace": "left", "setting": "left", "company": "right", "name": "Mountain Foodies", "tagline": "Treks by day, BBQ by night" },
+    { "pace": "left", "setting": "right", "company": "left", "name": "Night Owls", "tagline": "Late nights and hidden spots" },
+    { "pace": "left", "setting": "right", "company": "right", "name": "Festival Crew", "tagline": "Loud, late and all together" },
+    { "pace": "right", "setting": "left", "company": "left", "name": "Lakeside Loungers", "tagline": "Slow mornings by the water" },
+    { "pace": "right", "setting": "left", "company": "right", "name": "Picnic Party", "tagline": "Long lunches under the trees" },
+    { "pace": "right", "setting": "right", "company": "left", "name": "Café Circle", "tagline": "Good coffee and long talks" },
+    { "pace": "right", "setting": "right", "company": "right", "name": "Dinner Club", "tagline": "Big tables and long dinners" }
+  ],
+  "groupMix": {
+    "leftleft": "Thrill and nature",
+    "leftright": "Thrill and city",
+    "rightleft": "Chill and nature",
+    "rightright": "Chill and city"
+  },
+  "levels": {
+    "xpPerLevel": 250,
+    "xp": { "quiz": 50, "booking": 40, "trip": 100, "review": 20 }
+  }
+}

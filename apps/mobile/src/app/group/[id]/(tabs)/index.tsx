@@ -151,6 +151,16 @@ export default function ForYouScreen() {
                 </Pressable>
               ) : null}
             </View>
+            {/* Group personality (1983:3881): the group's type from everyone's quiz badge. */}
+            <Pressable
+              onPress={() => router.navigate({ pathname: '/group/[id]/personality', params: { id: g.id } })}
+              hitSlop={8}
+              accessibilityRole="button"
+            >
+              <V2Text variant="body14Bold" color="dark">
+                See your group’s type ›
+              </V2Text>
+            </Pressable>
           </View>
 
           <View style={styles.picksBlock}>

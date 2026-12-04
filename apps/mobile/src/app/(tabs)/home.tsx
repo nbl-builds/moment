@@ -28,7 +28,7 @@ import { useHomeData } from '@/features/home/use-home-data';
 import { OnboardingPermissions } from '@/features/permissions/onboarding-permissions';
 import { useAppSettings } from '@/features/profile/queries';
 import { cityLabel } from '@/features/profile/components/location-sheet';
-import { takePendingQuiz } from '@/features/quiz/model';
+import { hasFinishedQuizWaiting } from '@/features/quiz/progress';
 import type { SeeAllKey } from '@/features/see-all/sections';
 import { api } from '@/lib/api';
 
@@ -73,8 +73,9 @@ export default function HomeScreen() {
     useCallback(() => {
       if (!signedIn || !permissionsDone) return;
       let active = true;
-      void takePendingQuiz({ peek: true }).then((ids) => {
-        if (active && ids) router.push({ pathname: '/quiz', params: { resume: '1' } });
+      // A guest who finished the quiz and then signed in: save it now.
+      void hasFinishedQuizWaiting().then((waiting) => {
+        if (active && waiting) router.push({ pathname: '/quiz', params: { resume: '1' } });
       });
       return () => {
         active = false;

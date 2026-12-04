@@ -1,138 +1,139 @@
-import { colors } from '@moment/shared';
+import { adventureLevel, SPECTRUM_KEYS, v2Colors, v2Quiz as q, v2Radii, v2Sizes, v2Space } from '@moment/shared';
 import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Icon, Text } from '@/components/ui';
-import { useMyProfile } from '@/features/auth/use-session';
-import { badgeIcon, withArticle } from '@/features/profile/badge';
-import { PageHeader } from '@/features/profile/components/page-header';
-import { RETAKE_AFTER_BOOKINGS, useCompletedBookingCount } from '@/features/profile/queries';
+import { BackButton, Button, EmptyState, PageTitle, V2Text } from '@/components/v2';
+import { SpectrumBar } from '@/features/quiz/components/spectrum-bar';
+import { TypeBadge } from '@/features/quiz/components/type-badge';
+import { driftNote, useAdventureStats, useQuizResults } from '@/features/quiz/queries';
+import { shareType } from '@/features/quiz/share';
 
-/** Adventure Quiz badge (48:3686). "Retake Quiz?" unlocks after 3 completed bookings. */
-export default function QuizBadgeScreen() {
+/**
+ * Menu: Adventure stats (1983:3762): my type badge with its level, the four
+ * spectrums, how they moved since last month, trips / bookings / reviews written, and
+ * Retake quiz (any time; the old "after 3 bookings" rule is gone) and Share.
+ * Older v1 badges stay readable and point to the new quiz.
+ */
+export default function AdventureStatsScreen() {
   const insets = useSafeAreaInsets();
-  const me = useMyProfile();
-  const done = useCompletedBookingCount();
-  const badge = me.data?.profile.badge;
-  const count = Math.min(done.data ?? 0, RETAKE_AFTER_BOOKINGS);
-  const unlocked = (done.data ?? 0) >= RETAKE_AFTER_BOOKINGS;
+  const quiz = useQuizResults();
+  const stats = useAdventureStats();
+  const { latest, legacy, results } = quiz;
+
+  const counts = stats.data ?? { bookings: 0, trips: 0, reviews: 0, rating: null };
+  const level = adventureLevel({ hasType: Boolean(latest), bookings: counts.bookings, trips: counts.trips, reviews: counts.reviews });
+  const drift = driftNote(results) ?? 'Retake the quiz anytime to see how you change';
+
+  let body;
+  if (quiz.isPending) {
+    body = <ActivityIndicator color={v2Colors.dark} style={styles.loading} />;
+  } else if (quiz.isError) {
+    body = <EmptyState title="Couldn’t load your stats" body="Check your connection and try again." action={{ label: 'Try again', onPress: () => void quiz.refetch() }} />;
+  } else if (!latest) {
+    body = (
+      <EmptyState
+        title={legacy ? `You’re ${legacy.name}` : 'No type yet'}
+        body={
+          legacy
+            ? 'That badge is from the old quiz. Take the new Adventure Quiz (about 6 minutes) to find your type out of 16.'
+            : 'Answer 40 quick questions, about 6 minutes, and find your adventure type out of 16.'
+        }
+        action={{ label: 'Take the quiz', onPress: () => router.push('/quiz') }}
+      />
+    );
+  } else {
+    body = (
+      <View style={styles.content}>
+        <View style={styles.card}>
+          <View style={styles.badgeRow}>
+            <TypeBadge initials={latest.type.initials} size={q.badgeStats} />
+            <View style={styles.flex}>
+              <V2Text variant="h3" color="textOnDark" accessibilityRole="header">
+                {latest.type.name}
+              </V2Text>
+              <View style={styles.levelRow}>
+                <View style={styles.level}>
+                  <V2Text variant="body12Bold" color="dark">
+                    {`Level ${level.level}`}
+                  </V2Text>
+                </View>
+                <V2Text variant="body12Medium" color="mutedOnDark">
+                  {`${level.toNext} XP to level ${level.level + 1}`}
+                </V2Text>
+              </View>
+            </View>
+          </View>
+          {SPECTRUM_KEYS.map((k) => (
+            <SpectrumBar key={k} spectrum={k} score={latest.scores[k]} tone="dark" />
+          ))}
+          <View style={styles.drift}>
+            <V2Text variant="body14SemiBold" color="lime">
+              {drift}
+            </V2Text>
+          </View>
+        </View>
+
+        <View style={styles.row}>
+          <Counter value={String(counts.trips)} label="Trips" />
+          <Counter value={String(counts.bookings)} label="Bookings" />
+          {/* Figma says "Rating"; for now it counts the reviews I wrote (guest rating by businesses is a later idea). */}
+          <Counter value={String(counts.reviews)} label="Reviews written" />
+        </View>
+
+        <View style={styles.row}>
+          <Button label="Retake quiz" variant="white" size="compact" onPress={() => router.push('/quiz')} style={styles.flex} />
+          <Button label="Share badge" variant="lime" size="compact" onPress={() => shareType(latest)} style={styles.flex} />
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.screen}>
-      <PageHeader title="Adventure Quiz" />
-      {me.isPending ? (
-        <ActivityIndicator color={colors.secondary} style={styles.loading} />
-      ) : (
-        <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 30 }}>
-          <View style={styles.card}>
-            <Icon name={badgeIcon(badge?.code)} size={100} color="black" />
-            <Text variant="h3" weight="extrabold" color="black" align="center" style={styles.title}>
-              {badge ? `You are ${withArticle(badge.name)}` : 'No badge yet'}
-            </Text>
-            <Text variant="body15" color="blackTint2" align="center" style={styles.description}>
-              {badge?.description ?? 'Answer six quick questions and we’ll match you with experiences you’ll love.'}
-            </Text>
-          </View>
+      <StatusBar style="dark" />
+      <ScrollView
+        contentContainerStyle={{ paddingTop: insets.top + v2Space.headerTop, paddingHorizontal: v2Space.screenX, paddingBottom: insets.bottom + v2Space.screenBottom }}
+        showsVerticalScrollIndicator={false}
+      >
+        <BackButton />
+        <PageTitle title="Adventure stats" />
+        {body}
+      </ScrollView>
+    </View>
+  );
+}
 
-          {badge ? (
-            <View style={styles.retake}>
-              <Text variant="h4" color="black" style={styles.retakeTitle}>
-                Retake Quiz?
-              </Text>
-              <Text variant="body15" color="blackTint2" style={styles.retakeNote}>
-                {unlocked
-                  ? 'You’ve explored enough to see how your taste has changed. Retake it any time.'
-                  : `Complete your first ${RETAKE_AFTER_BOOKINGS} bookings to retake the quiz.`}
-              </Text>
-              {!unlocked && (
-                <View
-                  style={styles.progress}
-                  accessible
-                  accessibilityRole="progressbar"
-                  accessibilityLabel={`${count} of ${RETAKE_AFTER_BOOKINGS} bookings done`}
-                  accessibilityValue={{ min: 0, max: RETAKE_AFTER_BOOKINGS, now: count }}
-                >
-                  <View style={styles.track}>
-                    <View style={[styles.fill, { width: `${(count / RETAKE_AFTER_BOOKINGS) * 100}%` }]} />
-                  </View>
-                  <Text variant="subText12" weight="medium" color="blackTint3">
-                    {count} of {RETAKE_AFTER_BOOKINGS} bookings done
-                  </Text>
-                </View>
-              )}
-              {unlocked && <Button label="Retake Quiz" variant="outline" onPress={() => router.push('/quiz')} style={styles.retakeButton} />}
-            </View>
-          ) : (
-            <Button label="Take the quiz" variant="dark" onPress={() => router.push('/quiz')} style={styles.explore} />
-          )}
-
-          <Button label="Browse places" onPress={() => router.navigate('/home')} style={styles.explore} />
-        </ScrollView>
-      )}
+function Counter({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={styles.counter} accessible accessibilityLabel={`${label}: ${value}`}>
+      <V2Text variant="h3" color="dark">
+        {value}
+      </V2Text>
+      <V2Text variant="body12Medium" color="muted">
+        {label}
+      </V2Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
+  screen: { flex: 1, backgroundColor: v2Colors.bg },
+  loading: { marginTop: v2Sizes.stickyBarSpace },
+  content: { gap: v2Space.stack },
+  card: { gap: q.statsGap, padding: q.statsPadding, borderRadius: q.statsRadius, backgroundColor: v2Colors.dark },
+  badgeRow: { flexDirection: 'row', alignItems: 'center', gap: q.statsBadgeGap },
+  flex: { flex: 1 },
+  levelRow: { flexDirection: 'row', alignItems: 'center', gap: q.pillY, marginTop: q.statsLevelGap },
+  level: { paddingHorizontal: q.pillX, paddingVertical: q.pillY, borderRadius: v2Radii.pill, backgroundColor: v2Colors.lime },
+  drift: { paddingHorizontal: q.tipX, paddingVertical: q.tipY, borderRadius: q.tipRadius, backgroundColor: v2Colors.darkRaised },
+  row: { flexDirection: 'row', gap: q.buttonsGap },
+  counter: {
     flex: 1,
-    backgroundColor: colors.backgroundMuted,
-  },
-  loading: {
-    marginTop: 80,
-  },
-  card: {
-    marginTop: 20,
-    marginHorizontal: 20,
-    minHeight: 342,
-    borderRadius: 15,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    paddingTop: 65,
-    paddingHorizontal: 16,
-    paddingBottom: 40,
-  },
-  title: {
-    marginTop: 15,
-    letterSpacing: 0.24,
-  },
-  description: {
-    marginTop: 10,
-  },
-  retake: {
-    marginTop: 28,
-    marginHorizontal: 21,
-  },
-  retakeTitle: {
-    letterSpacing: 0.2,
-  },
-  retakeNote: {
-    marginTop: 10,
-  },
-  progress: {
-    marginTop: 14,
-    gap: 6,
-  },
-  track: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.track,
-    overflow: 'hidden',
-  },
-  fill: {
-    height: '100%',
-    borderRadius: 3,
-    backgroundColor: colors.black,
-  },
-  retakeButton: {
-    marginTop: 16,
-    alignSelf: 'stretch',
-    width: undefined,
-  },
-  explore: {
-    marginTop: 30,
-    marginHorizontal: 20,
-    alignSelf: 'stretch',
-    width: undefined,
+    gap: v2Space.lineGap,
+    paddingHorizontal: q.counterX,
+    paddingVertical: q.counterY,
+    borderRadius: q.counterRadius,
+    backgroundColor: v2Colors.card,
   },
 });

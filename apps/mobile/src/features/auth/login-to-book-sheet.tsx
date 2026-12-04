@@ -5,13 +5,14 @@ import { BottomSheet, Button, TextField, V2Text } from '@/components/v2';
 import { SocialRow, type SocialProvider } from './auth-parts';
 
 /** What the guest was trying to do; it picks the sheet's title. */
-export type LoginReason = 'book' | 'save' | 'join' | 'message';
+export type LoginReason = 'book' | 'save' | 'join' | 'message' | 'quiz';
 
 const TITLES: Record<LoginReason | 'default', string> = {
   book: 'Log in to book',
   save: 'Log in to save',
   join: 'Log in to join',
   message: 'Log in to message',
+  quiz: 'Log in to see your type',
   default: 'Log in or sign up',
 };
 

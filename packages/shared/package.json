@@ -11,7 +11,8 @@
     "./format": "./src/format/index.ts",
     "./tokens": "./src/tokens/index.ts",
     "./types": "./src/types/index.ts",
-    "./validation": "./src/validation/index.ts"
+    "./validation": "./src/validation/index.ts",
+    "./quiz": "./src/quiz/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit && node scripts/check-select-types.mjs",

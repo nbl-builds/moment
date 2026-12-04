@@ -3613,28 +3613,52 @@ export type Database = {
       };
       quiz_results: {
         Row: {
+          adjusted: boolean;
           answer_ids: string[];
+          answers: NonNullable<Json>;
           badge_id: string | null;
-          completed_at: string;
+          company: number | null;
           id: string;
+          pace: number | null;
+          quiz_version: number;
+          setting: number | null;
+          style: number | null;
+          taken_at: string;
           trait_scores: NonNullable<Json>;
+          type_code: string | null;
           user_id: string;
         };
         ComputedFields: never;
         Insert: {
-          answer_ids: string[];
+          adjusted?: boolean;
+          answer_ids?: string[];
+          answers?: NonNullable<Json>;
           badge_id?: string | null;
-          completed_at?: string;
+          company?: number | null;
           id?: string;
+          pace?: number | null;
+          quiz_version?: number;
+          setting?: number | null;
+          style?: number | null;
+          taken_at?: string;
           trait_scores: NonNullable<Json>;
+          type_code?: string | null;
           user_id: string;
         };
         Update: {
+          adjusted?: boolean;
           answer_ids?: string[];
+          answers?: NonNullable<Json>;
           badge_id?: string | null;
-          completed_at?: string;
+          company?: number | null;
           id?: string;
+          pace?: number | null;
+          quiz_version?: number;
+          setting?: number | null;
+          style?: number | null;
+          taken_at?: string;
           trait_scores?: NonNullable<Json>;
+          type_code?: string | null;
           user_id?: string;
         };
         Relationships: [
@@ -4361,6 +4385,38 @@ export type Database = {
       };
     };
     Functions: {
+      adjust_quiz_result: {
+        Args: {
+          p_company: number;
+          p_pace: number;
+          p_result_id: string;
+          p_setting: number;
+          p_style: number;
+        };
+        Returns: {
+          adjusted: boolean;
+          answer_ids: string[];
+          answers: NonNullable<Json>;
+          badge_id: string | null;
+          company: number | null;
+          id: string;
+          pace: number | null;
+          quiz_version: number;
+          setting: number | null;
+          style: number | null;
+          taken_at: string;
+          trait_scores: NonNullable<Json>;
+          type_code: string | null;
+          user_id: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "quiz_results";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      adventure_stats: { Args: Record<PropertyKey, never>; Returns: Json };
       available_dates: {
         Args: { p_from: string; p_listing_id: string; p_to: string };
         Returns: string[];
@@ -4884,6 +4940,18 @@ export type Database = {
           user_id: string;
         }[];
       };
+      group_personality: {
+        Args: { p_group_id: string };
+        Returns: {
+          company: number;
+          pace: number;
+          setting: number;
+          style: number;
+          taken_at: string;
+          type_code: string;
+          user_id: string;
+        }[];
+      };
       group_picks: {
         Args: { p_group_id: string; p_limit?: number };
         Returns: {
@@ -5150,6 +5218,37 @@ export type Database = {
           starts_at: string;
         }[];
       };
+      save_quiz_result: {
+        Args: {
+          p_answers?: Json;
+          p_company: number;
+          p_pace: number;
+          p_setting: number;
+          p_style: number;
+        };
+        Returns: {
+          adjusted: boolean;
+          answer_ids: string[];
+          answers: NonNullable<Json>;
+          badge_id: string | null;
+          company: number | null;
+          id: string;
+          pace: number | null;
+          quiz_version: number;
+          setting: number | null;
+          style: number | null;
+          taken_at: string;
+          trait_scores: NonNullable<Json>;
+          type_code: string | null;
+          user_id: string;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "quiz_results";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
       services_near_you: {
         Args: {
           p_city?: string;
@@ -5316,23 +5415,6 @@ export type Database = {
         SetofOptions: {
           from: "*";
           to: "listings";
-          isOneToOne: true;
-          isSetofReturn: false;
-        };
-      };
-      submit_quiz: {
-        Args: { p_answer_ids: string[] };
-        Returns: {
-          answer_ids: string[];
-          badge_id: string | null;
-          completed_at: string;
-          id: string;
-          trait_scores: NonNullable<Json>;
-          user_id: string;
-        };
-        SetofOptions: {
-          from: "*";
-          to: "quiz_results";
           isOneToOne: true;
           isSetofReturn: false;
         };

@@ -74,7 +74,7 @@ export function createGroupsApi(db: MomentSupabaseClient) {
           .from('groups')
           .select(
             `*, members:group_members(user_id, role, status, interest_tag_ids, joined_at,
-              profile:profiles!group_members_user_id_fkey(id, display_name, avatar_url, badge:badges!profiles_personality_badge_fk(name)))`,
+              profile:profiles!group_members_user_id_fkey(id, display_name, avatar_url, badge:badges!profiles_personality_badge_fk(code, name)))`,
           )
           .eq('id', groupId)
           .maybeSingle(),

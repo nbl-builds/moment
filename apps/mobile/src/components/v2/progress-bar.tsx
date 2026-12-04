@@ -52,11 +52,13 @@ export interface StepProgressProps {
   /** Caption under the bar: left Bold 12 dark, right Medium 12 muted (quiz). */
   captionLeft?: string;
   captionRight?: string;
+  /** Finished steps: dark (Create group) or lime (quiz sections 1981:3704). The current step always fills dark. */
+  doneTone?: 'dark' | 'lime';
   style?: StyleProp<ViewStyle>;
 }
 
 /** v2 stepped progress: segments 6 tall, radius 3, 6 apart (Create group 1976:4253, quiz 1981:3641). */
-export function StepProgress({ steps, done, partial = 0, captionLeft, captionRight, style }: StepProgressProps) {
+export function StepProgress({ steps, done, partial = 0, captionLeft, captionRight, doneTone = 'dark', style }: StepProgressProps) {
   return (
     <View style={style}>
       <View
@@ -70,7 +72,9 @@ export function StepProgress({ steps, done, partial = 0, captionLeft, captionRig
           const fill = i < done ? 1 : i === done ? clamp01(partial) : 0;
           return (
             <View key={i} style={styles.step}>
-              {fill > 0 ? <View style={[styles.stepFill, { width: `${fill * 100}%` }]} /> : null}
+              {fill > 0 ? (
+                <View style={[styles.stepFill, i < done && doneTone === 'lime' && styles.stepDoneLime, { width: `${fill * 100}%` }]} />
+              ) : null}
             </View>
           );
         })}
@@ -109,6 +113,7 @@ const styles = StyleSheet.create({
     borderRadius: v2Radii.progressStep,
     backgroundColor: v2Colors.dark,
   },
+  stepDoneLime: { backgroundColor: v2Colors.lime },
   caption: {
     flexDirection: 'row',
     justifyContent: 'space-between',

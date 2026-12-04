@@ -107,6 +107,9 @@ export const palette = {
   v2DashedBorder: '#BFC4C7', // dashed "New list" tile (Bucket List 1999:3162)
   v2OutlineBorder: '#D1D1D1', // outlined white buttons ("Join with invite code" 1979:4316, Decline 1979:4407)
   v2RowDivider: '#EDF0F0', // 1pt line between member rows (Members 1976:4114)
+  v2BadgeGlow: '#8CD933', // type badge ring gradient end, 135deg from lime (Badge/WW 1981:3585)
+  v2DisagreeRing: '#FF8A3D', // Disagree circles on the statement scale (1981:3663)
+  v2HeroScrim: '#121617', // Quiz intro photo scrim (1981:3554)
   // Adventure Quiz thermometer illustration (20:2453)
   thermometerBlue: '#2979C1',
   thermometerGrey: '#EAEAEA',
