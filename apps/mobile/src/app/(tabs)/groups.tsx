@@ -12,10 +12,11 @@ import { GroupRow } from '@/features/groups/components/group-row';
 import { JoinCodeSheet } from '@/features/groups/components/join-code-sheet';
 import { coverSource, toAvatar } from '@/features/groups/components/people';
 import { PublicTile } from '@/features/groups/components/public-tile';
-import { inDaysLabel, memberCount, typeLabel } from '@/features/groups/labels';
-import { groupActivity, votingActivity } from '@/features/groups/mock';
+import { inDaysLabel, memberCount, typeLabel, votingActivity } from '@/features/groups/labels';
 import { activeMembers, useDiscoverGroups, useMyGroups, useOpenVotes, type MyGroupRow, type OpenVote } from '@/features/groups/queries';
 import { useUserPlace } from '@/features/home/use-user-place';
+import { groupPlanActivity, optionPhoto, PLAN_KIND_META } from '@/features/plans/labels';
+import { useActivePlans, type ActivePlan } from '@/features/plans/queries';
 import { Skeleton } from '@/features/home/components/skeleton';
 
 const G = v2Groups;
@@ -55,12 +56,16 @@ export default function GroupsTab() {
   const hasGroups = groups.length > 0;
   const newUser = session === null || (mine.isSuccess && !hasGroups);
   const popular = useDiscoverGroups({ city: place.city, limit: 10 }, segment === 'mine' && newUser);
-  const openVotes = useOpenVotes(groups.filter((r) => r.status === 'active').map((r) => r.group.id));
+  const activeIds = groups.filter((r) => r.status === 'active').map((r) => r.group.id);
+  const openVotes = useOpenVotes(activeIds);
+  const plans = useActivePlans(activeIds);
+  const plansOf = (groupId: string) => (plans.data ?? []).filter((p) => p.group_id === groupId);
 
   const refresh = () => {
     setNow(Date.now());
     void mine.refetch();
     void openVotes.refetch();
+    void plans.refetch();
     if (newUser) void popular.refetch();
   };
   const create = () => requireAccount('join', () => router.push('/group/new'));
@@ -70,8 +75,12 @@ export default function GroupsTab() {
       ? router.push({ pathname: '/group/join/[token]', params: { token: row.group.invite_code } })
       : router.push({ pathname: '/group/[id]', params: { id: row.group.id } });
 
-  // Coming up: the active group whose start date is soonest, today or later.
+  // Coming up: the soonest plan with dates, else the active group whose start date is soonest, today or later.
   const today = toLocalDate(now);
+  const nextPlan = (plans.data ?? [])
+    .filter((p) => p.start_date && p.start_date >= today)
+    .sort((a, b) => (a.start_date ?? '').localeCompare(b.start_date ?? ''))[0];
+  const nextPlanGroup = nextPlan ? groups.find((r) => r.group.id === nextPlan.group_id) : undefined;
   const next = groups
     .filter((r) => r.status === 'active' && r.group.start_date && r.group.start_date >= today)
     .sort((a, b) => (a.group.start_date ?? '').localeCompare(b.group.start_date ?? ''))[0];
@@ -145,12 +154,24 @@ export default function GroupsTab() {
     const shown = showAll ? groups : groups.slice(0, LIST_PREVIEW);
     body = (
       <View style={styles.sections}>
-        {next ? (
+        {nextPlan && nextPlanGroup ? (
           <View style={styles.section}>
             <V2Text variant="body18Bold" color="dark" accessibilityRole="header">
               Coming up
             </V2Text>
-            <ComingUp row={next} now={now} onPress={() => openGroup(next)} />
+            <ComingUpPlan
+              plan={nextPlan}
+              row={nextPlanGroup}
+              now={now}
+              onPress={() => router.push({ pathname: '/group/[id]/plans/[planId]', params: { id: nextPlan.group_id, planId: nextPlan.id } })}
+            />
+          </View>
+        ) : next ? (
+          <View style={styles.section}>
+            <V2Text variant="body18Bold" color="dark" accessibilityRole="header">
+              Coming up
+            </V2Text>
+            <ComingUp row={next} now={now} paid={groupPlanActivity(plansOf(next.group.id))?.paid ?? null} onPress={() => openGroup(next)} />
           </View>
         ) : null}
         <View style={styles.section}>
@@ -162,7 +183,7 @@ export default function GroupsTab() {
           />
           <View style={styles.rows}>
             {shown.map((r) => (
-              <MyGroup key={r.group.id} row={r} votes={(openVotes.data ?? []).filter((v) => v.group_id === r.group.id)} onPress={() => openGroup(r)} />
+              <MyGroup key={r.group.id} row={r} votes={(openVotes.data ?? []).filter((v) => v.group_id === r.group.id)} plans={plansOf(r.group.id)} onPress={() => openGroup(r)} />
             ))}
           </View>
         </View>
@@ -241,13 +262,33 @@ function SectionHeader({
   );
 }
 
-function ComingUp({ row, now, onPress }: { row: MyGroupRow; now: number; onPress: () => void }) {
+/** Coming up from a plan: "Fairy Meadows trek", "In 8 days", "Trip", "Uni Friends · 4 going", "2 of 4 paid". */
+function ComingUpPlan({ plan, row, now, onPress }: { plan: ActivePlan; row: MyGroupRow; now: number; onPress: () => void }) {
+  const g = row.group;
+  const going = new Set(plan.people.map((x) => x.user_id));
+  const people = activeMembers(g.members).filter((m) => going.has(m.id));
+  const paid = groupPlanActivity([plan])?.paid;
+  const option = plan.options.find((o) => o.id === plan.decided_option_id) ?? plan.options[0];
+  return (
+    <ComingUpCard
+      title={plan.title}
+      cover={optionPhoto(option) ?? coverSource(g.cover_url)}
+      when={inDaysLabel(plan.start_date as string, now)}
+      kind={PLAN_KIND_META[plan.kind].label}
+      people={people.map(toAvatar)}
+      caption={`${g.name} · ${people.length} going`}
+      chip={paid ? `${paid.paid} of ${paid.total} paid` : null}
+      onPress={onPress}
+    />
+  );
+}
+
+function ComingUp({ row, now, paid, onPress }: { row: MyGroupRow; now: number; paid: { paid: number; total: number } | null; onPress: () => void }) {
   const g = row.group;
   const people = activeMembers(g.members);
-  // Until plans exist (8b) a trip crew's card is its destination trip.
+  // Without a dated plan, a trip crew's card is its destination trip.
   const title = g.type === 'trip_crew' && g.destination_city ? `${g.destination_city} trip` : g.name;
   const going = `${people.length} going`;
-  const paid = groupActivity(g.id).paid;
   return (
     <ComingUpCard
       title={title}
@@ -262,14 +303,16 @@ function ComingUp({ row, now, onPress }: { row: MyGroupRow; now: number; onPress
   );
 }
 
-function MyGroup({ row, votes, onPress }: { row: MyGroupRow; votes: OpenVote[]; onPress: () => void }) {
+function MyGroup({ row, votes, plans, onPress }: { row: MyGroupRow; votes: OpenVote[]; plans: ActivePlan[]; onPress: () => void }) {
   const g = row.group;
   const people = activeMembers(g.members);
   const voting = votingActivity(
     votes.map((v) => ({ title: v.listing?.title ?? v.business?.name ?? 'Suggestion', voters: v.votes.length })),
     people.length,
   );
-  const activity = voting ? { ...groupActivity(g.id), ...voting } : groupActivity(g.id);
+  // A plan's vote first, then open suggestions, then the plan itself ("1 plan · 2 of 4 paid").
+  const planActivity = groupPlanActivity(plans);
+  const activity = (planActivity?.pill.label === 'Vote open' ? planActivity : null) ?? voting ?? planActivity ?? { pill: null, line: null };
   const invited = row.status === 'invited';
   const inviter = invited ? g.members.find((m) => m.user_id === row.invited_by)?.profile?.display_name : undefined;
   return (

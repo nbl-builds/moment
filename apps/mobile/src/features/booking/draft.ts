@@ -65,6 +65,11 @@ export interface BookingDraft {
   address: DraftAddress | null;
   /** Same key on every retry of this checkout, so nothing is booked twice. */
   idempotencyKey: string;
+  /**
+   * Booking for a group plan (Plan detail "Book"): booked with the group's id,
+   * then linked to the plan, and each person pays their share on Split payment.
+   */
+  groupPlan: { planId: string; groupId: string; going: number } | null;
 }
 
 let draft: BookingDraft | null = null;
@@ -85,6 +90,7 @@ export const bookingDraft = {
       paymentMethodId: null,
       address: null,
       idempotencyKey: newKey(),
+      groupPlan: null,
     };
     emit();
   },

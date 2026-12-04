@@ -1,5 +1,6 @@
 import { toLocalDate, type GroupType } from '@moment/shared';
 import type { IconName } from '@/components/ui/icons';
+import type { PillVariant } from '@/components/v2';
 
 /** "What's it for?" tiles (Create group 1 1976:4226), in Figma order. */
 export const GROUP_TYPE_META: Record<GroupType, { label: string; subtitle: string; icon: IconName }> = {
@@ -119,3 +120,15 @@ export const firstName = (name: string | null | undefined) => (name ?? '').trim(
 
 /** A suggestion's title: the listing, or the provider. */
 export const suggestionTitle = (s: { listing: { title: string } | null; business: { name: string } | null }) => s.listing?.title ?? s.business?.name ?? 'Suggestion';
+
+/**
+ * "Voting now" from a group's open suggestions (newest first): "Fairy Meadows
+ * vs Naran · 2 votes left". Null when nothing is open.
+ */
+export function votingActivity(open: { title: string; voters: number }[], members: number): { pill: { label: string; variant: PillVariant }; line: string } | null {
+  const [first, second] = open;
+  if (!first) return null;
+  const left = Math.max(members - first.voters, 0);
+  const what = second ? `${first.title} vs ${second.title}` : first.title;
+  return { pill: { label: 'Voting now', variant: 'orangeSoft' }, line: left ? `${what} · ${left} ${left === 1 ? 'vote' : 'votes'} left` : `${what} · everyone voted` };
+}

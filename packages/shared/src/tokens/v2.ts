@@ -259,6 +259,8 @@ export const v2Sizes = {
   rowTileWidth: 44,
   rowTileHeight: 32,
   segmented: 52,
+  /** Compact segmented control (Split payment 1974:4167): 48 tall. */
+  segmentedSm: 48,
   field: 56,
   fieldIcon: 20,
   strength: 4,
@@ -1230,4 +1232,106 @@ export const v2GroupInside = {
   pollMaxOptions: 4,
   /** Invite / Remove key on Invite to edit rows keeps one width while it switches. */
   inviteKeyMin: 72,
+} as const;
+
+/**
+ * Group plans (Plans 1973:4017, Plan detail 1973:4131, Create plan 1977:4167,
+ * Checklist 1974:4044, Split payment 1974:4167).
+ */
+export const v2GroupPlans = {
+  /** Plain pages: header (y56) to the title (y112), title block to content (y189); blocks 14 apart (12 on Checklist, Create plan, Split payment). */
+  pageGap: 14,
+  formGap: 12,
+  /** Dark 44pt "+" (New plan) in the Plans header. */
+  addButton: 44,
+  /** Plan card: radius 20; 96pt photo, kind pill 12 in; body 16 padding, 10 gap; pills 6 apart. */
+  cardRadius: 20,
+  cardPhoto: 96,
+  cardPillInset: 12,
+  cardPadding: 16,
+  cardGap: 10,
+  pillGap: 6,
+  /** Past plan row: 12 padding, radius 20, 12 gap; 48pt photo radius 12; lines 2 apart. */
+  pastPadding: 12,
+  pastRadius: 20,
+  pastGap: 12,
+  pastPhoto: 48,
+  pastPhotoRadius: 12,
+  lineGap: 2,
+  /** Plan detail cover: 300 tall; scrim 50% to 5% at 40% to 90%; sheet overlaps 24. */
+  cover: 300,
+  coverScrim: { alphas: [0.5, 0.05, 0.9] as const, locations: [0, 0.4, 1] as const },
+  coverGap: 8,
+  coverPillGap: 6,
+  coverFacesGap: 8,
+  sheetOverlap: 24,
+  sheetRadius: 28,
+  sheetX: 20,
+  sheetY: 24,
+  sheetGap: 14,
+  /** Dark summary cards (readiness, "5 of 9 packed"): radius 20, 16 padding, 10 gap. */
+  darkRadius: 20,
+  darkPadding: 16,
+  darkGap: 10,
+  /** Step cards: radius 20, 14 padding, 12 gap; 36pt number circle; key 12 / 8 radius 14. */
+  stepRadius: 20,
+  stepPadding: 14,
+  stepGap: 12,
+  stepCircle: 36,
+  keyX: 12,
+  keyY: 8,
+  keyRadius: 14,
+  /** "Your tasks" card: radius 20, 16 padding, 12 gap. */
+  tasksPadding: 16,
+  tasksGap: 12,
+  /** Create plan: kind tiles 12 tall padding, radius 16, 6 gap, 8 apart, 24pt icon. */
+  kindY: 12,
+  kindRadius: 16,
+  kindGap: 6,
+  kindsGap: 8,
+  kindIcon: 24,
+  /** Fields: label to box 6; box 48 tall, radius 14, 16 across; From / To 10 apart. */
+  fieldGap: 6,
+  field: 48,
+  fieldRadius: 14,
+  fieldX: 16,
+  fieldsRowGap: 10,
+  /** "Who's coming?": 44pt faces 14 apart with a 2pt lime ring when going; name 6 below. */
+  personAvatar: 44,
+  personRing: 2,
+  peopleGap: 14,
+  personNameGap: 6,
+  /** Settings card: radius 20, 4 vertical; rows 16 / 10, 12 gap. */
+  settingsRadius: 20,
+  settingsY: 4,
+  settingX: 16,
+  settingY: 10,
+  /** Checklist rows: 16 / 13, 12 gap; 28pt assignee; Nudge / Assign key 10 / 6 radius 12. */
+  taskX: 16,
+  taskY: 13,
+  taskGap: 12,
+  assigneeAvatar: 28,
+  nudgeX: 10,
+  nudgeY: 6,
+  nudgeRadius: 12,
+  /** Bottom buttons: 52 tall (56 for the main one), radius 16, 10 apart. */
+  button: 52,
+  mainButton: 56,
+  buttonRadius: 16,
+  buttonGap: 10,
+  /** Split payment: summary 16 / 20, 6 gap, progress 8 below the pill row; member rows 16 / 12, 40pt avatar. */
+  splitX: 16,
+  splitY: 20,
+  splitGap: 6,
+  splitProgressTop: 8,
+  shareX: 16,
+  shareY: 12,
+  shareAvatar: 40,
+  /** Custom amount field on a share row. */
+  amountField: 112,
+  /** Shortlist option rows (Plan detail while voting): 56pt photo radius 14. */
+  optionPhoto: 56,
+  optionPhotoRadius: 14,
+  /** Checklist reminder: 9 AM on the due date (local notification). */
+  reminderHour: 9,
 } as const;

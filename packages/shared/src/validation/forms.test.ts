@@ -3,7 +3,9 @@ import { bucketListItemSchema, bucketListNameSchema, recommendPlaceSchema, searc
 import { personalInfoSchema, splitDisplayName, toDisplayName } from './profile';
 import {
   createGroupSchema,
+  createPlanSchema,
   feedbackSchema,
+  planTaskSchema,
   quizSubmissionSchema,
   renameGroupSchema,
   reviewSchema,
@@ -146,6 +148,31 @@ describe('groups', () => {
       createGroupSchema.safeParse({ name: 'Trip', startDate: '2026-05-10', endDate: '2026-05-01' }).error?.issues[0]?.path,
     ).toEqual(['endDate']);
     expect(createGroupSchema.safeParse({ name: 'Trip', maxMembers: 1 }).success).toBe(false);
+  });
+
+  it('parses Create plan', () => {
+    expect(createPlanSchema.parse({ groupId: ID, kind: 'trip', title: ' Fairy Meadows trek ', place: '' })).toMatchObject({
+      title: 'Fairy Meadows trek',
+      place: undefined,
+      people: [],
+      withChecklist: false,
+      splitEqually: true,
+      listingIds: [],
+    });
+    expect(createPlanSchema.safeParse({ groupId: ID, kind: 'trip', title: 'X' }).error?.issues[0]?.message).toBe(
+      'Plan name must be at least 2 characters',
+    );
+    expect(
+      createPlanSchema.safeParse({ groupId: ID, kind: 'dinner', title: 'Food night', startDate: '2026-07-20', endDate: '2026-07-18' }).error
+        ?.issues[0]?.path,
+    ).toEqual(['endDate']);
+    expect(createPlanSchema.safeParse({ groupId: ID, kind: 'party', title: 'Party' }).success).toBe(false);
+  });
+
+  it('parses a checklist task', () => {
+    expect(planTaskSchema.parse({ title: ' Power bank ' })).toEqual({ title: 'Power bank', assigneeId: null, dueOn: null });
+    expect(planTaskSchema.safeParse({ title: ' ' }).error?.issues[0]?.message).toBe('Task is required');
+    expect(planTaskSchema.parse({ title: 'Torch', assigneeId: ID2, dueOn: '2026-07-17' }).assigneeId).toBe(ID2);
   });
 });
 

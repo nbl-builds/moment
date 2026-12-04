@@ -71,10 +71,10 @@ export default function BucketListDetailScreen() {
 
   const invite = () => setSheet('invite');
 
-  /** "Start a plan": share the list with a group so members vote on it (plans themselves come in Phase 8c). */
+  /** "Start a plan": a plan in the list's group with its places to vote on; first share the list with a group. */
   const startPlan = () => {
     if (data?.group) {
-      router.push({ pathname: '/group/[id]', params: { id: data.group.id } });
+      router.push({ pathname: '/group/[id]/plan-new', params: { id: data.group.id, listId: data.id } });
       return;
     }
     if (isOwner) setSheet('group');

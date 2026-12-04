@@ -11,6 +11,8 @@ export interface CheckoutResult {
   bookingIds: string[];
   /** The first booking's code ("MB-20418"), shown on the ticket. */
   code: string | null;
+  /** Group plan bookings: the plan, whose Split payment opens next. */
+  groupPlan?: { planId: string; groupId: string };
 }
 
 /** Why Confirm & Pay failed, and whether picking another time would help. */
@@ -35,7 +37,27 @@ export async function submitCheckout(draft: BookingDraft, total: number, contact
     return { kind: 'membership', bookingIds: [], code: null };
   }
 
+  const group = draft.groupPlan;
   let bookings: { id: string; status: string; code: string }[];
+  if (group) {
+    // One booking for everyone going, with the group's id; nobody pays here.
+    const base = {
+      guests: draft.guests,
+      notes: draft.notes || undefined,
+      couponCode: draft.couponCode ?? undefined,
+      contactPhone: phone,
+      groupId: group.groupId,
+      idempotencyKey: draft.idempotencyKey,
+    };
+    const time = item.kind === 'services' ? item.visit?.times[0] : undefined;
+    let form;
+    if (item.kind === 'slot') form = createBookingSchema.parse({ ...base, mode: 'slot', listingId: item.listingId, slotId: item.slotId, private: item.private });
+    else if (time) form = createBookingSchema.parse({ ...base, mode: 'appointment', listingId: time.listingId, startsAt: time.startsAt, staffId: time.staffId });
+    else throw new ApiError('invalid', 'Pick an appointment time first.');
+    const booking = await api.bookings.create(form);
+    await api.plans.linkBooking(group.planId, booking.id);
+    return { kind: booking.status === 'pending' ? 'request' : 'confirmed', bookingIds: [booking.id], code: booking.code, groupPlan: { planId: group.planId, groupId: group.groupId } };
+  }
   if (item.kind === 'services') {
     if (!item.visit) throw new ApiError('invalid', 'Pick an appointment time first.');
     const form = createCartSchema.parse({

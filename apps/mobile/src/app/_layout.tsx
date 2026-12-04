@@ -14,6 +14,7 @@ import { LoginSheetProvider } from '@/features/auth/login-sheet-provider';
 import { BucketSheetsProvider } from '@/features/bucket-list/bucket-sheets';
 import { SuggestSheetProvider } from '@/features/groups/suggest-sheet';
 import { useLiveBookings } from '@/features/bookings/queries';
+import { useReminderTaps } from '@/features/plans/reminders';
 import { queryClient } from '@/lib/query-client';
 
 /** How long the splash stays up after the app has drawn it. */
@@ -63,9 +64,16 @@ export default function RootLayout() {
         {appReady && !showSplash && <DevComponentsButton />}
         {appReady && <ToastHost />}
         {appReady && <LiveBookings />}
+        {appReady && !showSplash && <ReminderTaps />}
       </GestureHandlerRootView>
     </QueryClientProvider>
   );
+}
+
+/** Opens a plan's Checklist from a tapped checklist reminder (local notification). */
+function ReminderTaps() {
+  useReminderTaps();
+  return null;
 }
 
 /** Keeps bookings and chat badges live on every screen (private user:<id> Realtime topic). */
