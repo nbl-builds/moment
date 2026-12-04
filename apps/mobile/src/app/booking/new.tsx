@@ -1,4 +1,4 @@
-import { colors } from '@moment/shared';
+import { colors, toLocalDate } from '@moment/shared';
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
@@ -16,25 +16,31 @@ import { api } from '@/lib/api';
 
 /**
  * Booking entry from a business page or the Cart: `services` (comma-separated
- * ids from the cart) or `planId` (Membership details "Join"). Starts the
+ * ids from the cart), `planId` (Membership details "Join") or `groupPlanId`
+ * (a group plan's "Book": the decided place for everyone going). Starts the
  * checkout and opens Confirm booking in its place. A time saved with the cart
  * is checked again first (no hold): if it was taken, Confirm picks the next
  * free time and a toast says so.
  */
 export default function BookingEntry() {
   /** `method` / `methodId`: the payment method picked on Membership details (kind, and the saved method's id). */
-  const { businessId, services, planId, method, methodId } = useLocalSearchParams<{
-    businessId: string;
+  const { businessId = '', services, planId, method, methodId, groupPlanId } = useLocalSearchParams<{
+    businessId?: string;
     services?: string;
     planId?: string;
     method?: string;
     methodId?: string;
+    groupPlanId?: string;
   }>();
   const ids = (services ?? '').split(',').filter(Boolean);
 
   const start = useQuery({
-    queryKey: ['booking', 'entry', businessId, services ?? '', planId ?? '', method ?? '', methodId ?? ''],
+    queryKey: ['booking', 'entry', businessId, services ?? '', planId ?? '', method ?? '', methodId ?? '', groupPlanId ?? ''],
     queryFn: async () => {
+      if (groupPlanId) {
+        await startGroupPlanBooking(groupPlanId);
+        return true;
+      }
       if (planId) {
         const plan = await api.catalog.getMembershipPlan(planId);
         bookingDraft.start({
@@ -93,6 +99,63 @@ export default function BookingEntry() {
       <ActivityIndicator color={colors.secondary} />
     </View>
   );
+}
+
+/**
+ * A group plan's booking: the decided place (else the top option) for
+ * everyone going. Sessions: the first one on or after the plan's first day
+ * with enough seats. Services: Confirm finds the first free time.
+ */
+async function startGroupPlanBooking(groupPlanId: string) {
+  const plan = await api.plans.get(groupPlanId);
+  if (plan.booking_id) throw new Error('This plan is already booked.');
+  const option = plan.options.find((o) => o.id === plan.decided_option_id) ?? plan.options[0];
+  if (!option) throw new Error('Pick a place for this plan first.');
+  const listing = await api.catalog.getListing(option.listing_id);
+  const going = Math.max(plan.people.length, 1);
+  const groupPlan = { planId: plan.id, groupId: plan.group_id, going };
+
+  if (listing.booking_mode === 'slot') {
+    const slots = await api.bookings.upcomingSlots({ listingId: listing.id, days: 180 });
+    const fits = slots.filter((s) => s.status === 'open' && s.capacity - s.seats_booked >= Math.min(going, listing.max_guests));
+    const onDates = plan.start_date ? fits.find((s) => toLocalDate(s.starts_at) >= (plan.start_date as string)) : undefined;
+    const slot = onDates ?? fits[0];
+    if (!slot) throw new Error(`${listing.title} has no session with ${going} seats left. Pick another place.`);
+    const seatsLeft = slot.capacity - slot.seats_booked;
+    bookingDraft.start(
+      {
+        kind: 'slot',
+        businessId: listing.business_id,
+        listingId: listing.id,
+        title: listing.title,
+        slotId: slot.id,
+        startsAt: slot.starts_at,
+        endsAt: slot.ends_at,
+        private: false,
+        hostName: slot.staff?.display_name ?? null,
+        maxGuests: Math.min(listing.max_guests, seatsLeft),
+        minGuests: listing.min_guests,
+        petsAllowed: listing.pets_allowed,
+      },
+      { adults: Math.min(going, listing.max_guests, seatsLeft) },
+    );
+  } else {
+    bookingDraft.start({
+      kind: 'services',
+      businessId: listing.business_id,
+      services: [
+        {
+          listingId: listing.id,
+          title: listing.title,
+          price: listing.price_amount,
+          durationMinutes: listing.duration_minutes,
+          homeVisit: isHomeVisit(listing, {}),
+        },
+      ],
+      visit: null,
+    });
+  }
+  bookingDraft.update({ groupPlan });
 }
 
 const styles = StyleSheet.create({

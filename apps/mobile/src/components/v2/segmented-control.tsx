@@ -11,6 +11,8 @@ export interface SegmentedControlProps<T extends string> {
    * dark: dark container, lime active segment (Offers 2015:2768).
    */
   tone?: 'light' | 'dark';
+  /** md 52 tall (default); sm 48 tall (Split payment 1974:4167). */
+  size?: 'md' | 'sm';
   style?: StyleProp<ViewStyle>;
 }
 
@@ -33,10 +35,10 @@ const TONE: Record<
 };
 
 /** v2 segmented control: 52 tall, radius 26, 4pt padding and gap, Bold 14 labels. */
-export function SegmentedControl<T extends string>({ options, value, onChange, tone = 'light', style }: SegmentedControlProps<T>) {
+export function SegmentedControl<T extends string>({ options, value, onChange, tone = 'light', size = 'md', style }: SegmentedControlProps<T>) {
   const t = TONE[tone];
   return (
-    <View style={[styles.box, { backgroundColor: v2Colors[t.box] }, style]} accessibilityRole="tablist">
+    <View style={[styles.box, size === 'sm' && styles.boxSm, { backgroundColor: v2Colors[t.box] }, style]} accessibilityRole="tablist">
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -66,6 +68,7 @@ const styles = StyleSheet.create({
     gap: v2Space.segment,
     borderRadius: v2Sizes.segmented / 2,
   },
+  boxSm: { height: v2Sizes.segmentedSm, borderRadius: v2Sizes.segmentedSm / 2 },
   segment: {
     flex: 1,
     alignItems: 'center',

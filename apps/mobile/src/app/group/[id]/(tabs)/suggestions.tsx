@@ -54,7 +54,7 @@ export default function SuggestionsScreen() {
     decide.mutate(
       { suggestionId: s.id, status },
       {
-        onSuccess: () => showToast(status === 'decided' ? `${suggestionTitle(s)} is on. Plans come next.` : `Dropped ${suggestionTitle(s)}`),
+        onSuccess: () => showToast(status === 'decided' ? `${suggestionTitle(s)} is on. Start a plan to book it together.` : `Dropped ${suggestionTitle(s)}`),
         onError: () => showToast('Couldn’t update it. Please try again.'),
       },
     );
@@ -148,6 +148,17 @@ export default function SuggestionsScreen() {
                 onPress={() => {
                   setOpenId(null);
                   view.open();
+                }}
+              />
+            ) : null}
+            {selected.listing && selected.status !== 'dropped' ? (
+              <OptionRow
+                icon="v2-calendar"
+                title="Start a plan"
+                subtitle={selected.status === 'decided' ? 'Pick dates, book together, split the cost' : 'Plan it with dates and who’s coming'}
+                onPress={() => {
+                  setOpenId(null);
+                  router.push({ pathname: '/group/[id]/plan-new', params: { id: selected.group_id, suggestionId: selected.id } });
                 }}
               />
             ) : null}

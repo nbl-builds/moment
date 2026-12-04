@@ -144,6 +144,8 @@ function Confirm({ draft, onConfirmed }: { draft: BookingDraft; onConfirmed: (in
 
   const pay = usePayOptions(total);
   const payOption = chosenPayOption(draft, pay.options);
+  // Group plan bookings: nobody pays here; each person pays their share on Split payment.
+  const group = draft.groupPlan;
 
   const coupon: CouponStatus = !draft.couponCode
     ? { kind: 'none' }
@@ -168,7 +170,7 @@ function Confirm({ draft, onConfirmed }: { draft: BookingDraft; onConfirmed: (in
             ? 'Add a profile photo.'
             : coupon.kind === 'invalid'
               ? 'Change or remove the coupon.'
-              : !payOption || payOption.disabled
+              : !group && (!payOption || payOption.disabled)
                 ? 'Choose how to pay.'
                 : total === null
                   ? 'Loading prices…'
@@ -197,10 +199,18 @@ function Confirm({ draft, onConfirmed }: { draft: BookingDraft; onConfirmed: (in
 
   const confirmAndPay = async () => {
     if (!signedIn) return askToSignIn();
-    if (blocker || total === null || submitting || !payOption) return;
+    if (blocker || total === null || submitting || (!payOption && !group)) return;
     setSubmitting(true);
     try {
-      const result = await submitCheckout({ ...draft, paymentMethod: payOption.kind, paymentMethodId: payOption.savedId }, total, phone);
+      const result = await submitCheckout(payOption ? { ...draft, paymentMethod: payOption.kind, paymentMethodId: payOption.savedId } : draft, total, phone);
+      if (result.groupPlan) {
+        bookingDraft.clear();
+        await queryClient.invalidateQueries({ queryKey: ['plans'] });
+        void queryClient.invalidateQueries({ queryKey: ['bookings'] });
+        showToast(result.kind === 'request' ? 'Requested for the group. Everyone can pay their share now.' : 'Booked for the group. Everyone pays their share now.');
+        router.replace({ pathname: '/group/[id]/split/[planId]', params: { id: result.groupPlan.groupId, planId: result.groupPlan.planId } });
+        return;
+      }
       if (item.kind === 'services') serviceCart.clear(item.businessId);
       await queryClient.invalidateQueries({ queryKey: ['bookings'] });
       onConfirmed({
@@ -384,18 +394,24 @@ function Confirm({ draft, onConfirmed }: { draft: BookingDraft; onConfirmed: (in
               )}
             </SectionCard>
 
-            <SectionCard title="Pay with" action={{ label: 'Change', onPress: () => (signedIn ? setSheet('payment') : askToSignIn()), accessibilityLabel: 'Change payment method' }}>
-              {payOption ? (
-                <View style={styles.payRow}>
-                  <PayTile label={payOption.tile} />
-                  <V2Text variant="body14SemiBold" color="dark" style={styles.flex} numberOfLines={1}>
-                    {payOption.title}
-                  </V2Text>
-                </View>
-              ) : (
-                <ActivityIndicator color={v2Colors.dark} />
-              )}
-            </SectionCard>
+            {group ? (
+              <SectionCard title="Paying">
+                <CardText>{`Split ${group.going} ways. Nobody pays now: after booking, everyone pays their own share on the plan, and seats are held until 9 PM tomorrow.`}</CardText>
+              </SectionCard>
+            ) : (
+              <SectionCard title="Pay with" action={{ label: 'Change', onPress: () => (signedIn ? setSheet('payment') : askToSignIn()), accessibilityLabel: 'Change payment method' }}>
+                {payOption ? (
+                  <View style={styles.payRow}>
+                    <PayTile label={payOption.tile} />
+                    <V2Text variant="body14SemiBold" color="dark" style={styles.flex} numberOfLines={1}>
+                      {payOption.title}
+                    </V2Text>
+                  </View>
+                ) : (
+                  <ActivityIndicator color={v2Colors.dark} />
+                )}
+              </SectionCard>
+            )}
 
             {item.kind !== 'membership' &&
               (coupon.kind === 'none' ? (
@@ -419,14 +435,14 @@ function Confirm({ draft, onConfirmed }: { draft: BookingDraft; onConfirmed: (in
 
       <StickyActionBar
         action={{
-          label: signedIn ? 'Confirm and pay' : 'Log in to book',
+          label: !signedIn ? 'Log in to book' : group ? 'Book for the group' : 'Confirm and pay',
           onPress: () => void confirmAndPay(),
           loading: submitting,
           disabled: signedIn && Boolean(blocker),
         }}
       >
         <V2Text variant="body12Medium" color="mutedOnDark" numberOfLines={1} accessibilityLiveRegion="polite">
-          {blocker ?? 'Total'}
+          {blocker ?? (group ? `Total, split ${group.going} ways` : 'Total')}
         </V2Text>
         <V2Text variant="body16Bold" color="textOnDark" numberOfLines={1}>
           {total !== null ? formatPrice(total) : '…'}

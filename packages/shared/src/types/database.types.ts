@@ -1507,6 +1507,415 @@ export type Database = {
           },
         ];
       };
+      group_plan_options: {
+        Row: {
+          added_by: string | null;
+          created_at: string;
+          id: string;
+          listing_id: string;
+          plan_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          added_by?: string | null;
+          created_at?: string;
+          id?: string;
+          listing_id: string;
+          plan_id: string;
+        };
+        Update: {
+          added_by?: string | null;
+          created_at?: string;
+          id?: string;
+          listing_id?: string;
+          plan_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "group_plan_options_added_by_fkey";
+            columns: ["added_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_plan_options_listing_id_fkey";
+            columns: ["listing_id"];
+            isOneToOne: false;
+            referencedRelation: "listings";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_plan_options_plan_id_fkey";
+            columns: ["plan_id"];
+            isOneToOne: false;
+            referencedRelation: "group_plans";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      group_plan_people: {
+        Row: {
+          created_at: string;
+          plan_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          plan_id: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          plan_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "group_plan_people_plan_id_fkey";
+            columns: ["plan_id"];
+            isOneToOne: false;
+            referencedRelation: "group_plans";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_plan_people_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      group_plan_shares: {
+        Row: {
+          amount: number;
+          created_at: string;
+          paid_at: string | null;
+          paid_by: string | null;
+          provider: string | null;
+          provider_ref: string | null;
+          split_id: string;
+          status: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount: number;
+          created_at?: string;
+          paid_at?: string | null;
+          paid_by?: string | null;
+          provider?: string | null;
+          provider_ref?: string | null;
+          split_id: string;
+          status?: string;
+          user_id: string;
+        };
+        Update: {
+          amount?: number;
+          created_at?: string;
+          paid_at?: string | null;
+          paid_by?: string | null;
+          provider?: string | null;
+          provider_ref?: string | null;
+          split_id?: string;
+          status?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "group_plan_shares_paid_by_fkey";
+            columns: ["paid_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_plan_shares_split_id_fkey";
+            columns: ["split_id"];
+            isOneToOne: false;
+            referencedRelation: "group_plan_splits";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_plan_shares_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      group_plan_splits: {
+        Row: {
+          booking_id: string | null;
+          created_at: string;
+          created_by: string | null;
+          currency: string;
+          hold_until: string | null;
+          id: string;
+          mode: string;
+          plan_id: string;
+          total_amount: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          booking_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          hold_until?: string | null;
+          id?: string;
+          mode?: string;
+          plan_id: string;
+          total_amount: number;
+          updated_at?: string;
+        };
+        Update: {
+          booking_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          currency?: string;
+          hold_until?: string | null;
+          id?: string;
+          mode?: string;
+          plan_id?: string;
+          total_amount?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "group_plan_splits_booking_id_fkey";
+            columns: ["booking_id"];
+            isOneToOne: false;
+            referencedRelation: "bookings";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_plan_splits_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_plan_splits_plan_id_fkey";
+            columns: ["plan_id"];
+            isOneToOne: true;
+            referencedRelation: "group_plans";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      group_plan_tasks: {
+        Row: {
+          assignee_id: string | null;
+          created_at: string;
+          created_by: string | null;
+          done_at: string | null;
+          done_by: string | null;
+          due_on: string | null;
+          id: string;
+          plan_id: string;
+          title: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          assignee_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          done_at?: string | null;
+          done_by?: string | null;
+          due_on?: string | null;
+          id?: string;
+          plan_id: string;
+          title: string;
+        };
+        Update: {
+          assignee_id?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          done_at?: string | null;
+          done_by?: string | null;
+          due_on?: string | null;
+          id?: string;
+          plan_id?: string;
+          title?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "group_plan_tasks_assignee_id_fkey";
+            columns: ["assignee_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_plan_tasks_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_plan_tasks_done_by_fkey";
+            columns: ["done_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_plan_tasks_plan_id_fkey";
+            columns: ["plan_id"];
+            isOneToOne: false;
+            referencedRelation: "group_plans";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      group_plan_votes: {
+        Row: {
+          created_at: string;
+          option_id: string;
+          plan_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          option_id: string;
+          plan_id: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          option_id?: string;
+          plan_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "group_plan_votes_plan_id_fkey";
+            columns: ["plan_id"];
+            isOneToOne: false;
+            referencedRelation: "group_plans";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_plan_votes_plan_id_option_id_fkey";
+            columns: ["plan_id", "option_id"];
+            isOneToOne: false;
+            referencedRelation: "group_plan_options";
+            referencedColumns: ["plan_id", "id"];
+          },
+          {
+            foreignKeyName: "group_plan_votes_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      group_plans: {
+        Row: {
+          booked_at: string | null;
+          booked_by: string | null;
+          booking_id: string | null;
+          completed_at: string | null;
+          created_at: string;
+          created_by: string | null;
+          decided_option_id: string | null;
+          end_date: string | null;
+          group_id: string;
+          id: string;
+          kind: Database["public"]["Enums"]["group_plan_kind"];
+          place: string | null;
+          split_equally: boolean;
+          start_date: string | null;
+          status: Database["public"]["Enums"]["group_plan_status"];
+          title: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          booked_at?: string | null;
+          booked_by?: string | null;
+          booking_id?: string | null;
+          completed_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          decided_option_id?: string | null;
+          end_date?: string | null;
+          group_id: string;
+          id?: string;
+          kind?: Database["public"]["Enums"]["group_plan_kind"];
+          place?: string | null;
+          split_equally?: boolean;
+          start_date?: string | null;
+          status?: Database["public"]["Enums"]["group_plan_status"];
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          booked_at?: string | null;
+          booked_by?: string | null;
+          booking_id?: string | null;
+          completed_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          decided_option_id?: string | null;
+          end_date?: string | null;
+          group_id?: string;
+          id?: string;
+          kind?: Database["public"]["Enums"]["group_plan_kind"];
+          place?: string | null;
+          split_equally?: boolean;
+          start_date?: string | null;
+          status?: Database["public"]["Enums"]["group_plan_status"];
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "group_plans_booked_by_fkey";
+            columns: ["booked_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_plans_booking_id_fkey";
+            columns: ["booking_id"];
+            isOneToOne: false;
+            referencedRelation: "bookings";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_plans_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_plans_decided_option_fk";
+            columns: ["id", "decided_option_id"];
+            isOneToOne: false;
+            referencedRelation: "group_plan_options";
+            referencedColumns: ["plan_id", "id"];
+          },
+          {
+            foreignKeyName: "group_plans_group_id_fkey";
+            columns: ["group_id"];
+            isOneToOne: false;
+            referencedRelation: "groups";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       group_poll_votes: {
         Row: {
           created_at: string;
@@ -4091,12 +4500,32 @@ export type Database = {
           key_prefix: string;
         }[];
       };
+      create_group_plan: {
+        Args: {
+          p_end_date?: string;
+          p_group_id: string;
+          p_kind: Database["public"]["Enums"]["group_plan_kind"];
+          p_listing_ids?: string[];
+          p_people?: string[];
+          p_place?: string;
+          p_split_equally?: boolean;
+          p_start_date?: string;
+          p_suggestion_id?: string;
+          p_title: string;
+          p_with_checklist?: boolean;
+        };
+        Returns: string;
+      };
       create_listing_draft: {
         Args: {
           p_business_id: string;
           p_type: Database["public"]["Enums"]["listing_type"];
         };
         Returns: string;
+      };
+      decide_group_plan_option: {
+        Args: { p_option_id: string; p_plan_id: string };
+        Returns: undefined;
       };
       decide_group_suggestion: {
         Args: {
@@ -4403,6 +4832,10 @@ export type Database = {
           type: Database["public"]["Enums"]["listing_type"];
         }[];
       };
+      link_group_plan_booking: {
+        Args: { p_booking_id: string; p_plan_id: string };
+        Returns: string;
+      };
       listing_distances: {
         Args: { p_lat: number; p_listing_ids: string[]; p_lng: number };
         Returns: {
@@ -4437,6 +4870,15 @@ export type Database = {
           group_names: string[];
           id: string;
         }[];
+      };
+      pay_group_plan_share: {
+        Args: {
+          p_plan_id: string;
+          p_provider?: string;
+          p_provider_ref?: string;
+          p_user_id?: string;
+        };
+        Returns: undefined;
       };
       quote_booking: {
         Args: {
@@ -4589,6 +5031,17 @@ export type Database = {
       };
       set_default_payment_method: {
         Args: { p_id: string };
+        Returns: undefined;
+      };
+      set_group_plan_split: {
+        Args: { p_amounts?: Json; p_mode: string; p_plan_id: string };
+        Returns: undefined;
+      };
+      set_group_plan_status: {
+        Args: {
+          p_plan_id: string;
+          p_status: Database["public"]["Enums"]["group_plan_status"];
+        };
         Returns: undefined;
       };
       start_business_conversation: {
@@ -4824,6 +5277,8 @@ export type Database = {
       discount_type: "percent" | "fixed";
       exception_scope: "business" | "listing" | "staff";
       group_member_status: "invited" | "requested" | "active" | "left";
+      group_plan_kind: "trip" | "dinner" | "event" | "outing";
+      group_plan_status: "planning" | "booked" | "completed" | "cancelled";
       group_role: "owner" | "admin" | "member";
       group_suggestion_status: "open" | "decided" | "dropped";
       group_type:
@@ -5007,6 +5462,8 @@ export const Constants = {
       discount_type: ["percent", "fixed"],
       exception_scope: ["business", "listing", "staff"],
       group_member_status: ["invited", "requested", "active", "left"],
+      group_plan_kind: ["trip", "dinner", "event", "outing"],
+      group_plan_status: ["planning", "booked", "completed", "cancelled"],
       group_role: ["owner", "admin", "member"],
       group_suggestion_status: ["open", "decided", "dropped"],
       group_type: [

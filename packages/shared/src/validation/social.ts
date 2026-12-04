@@ -61,6 +61,47 @@ export const createGroupSchema = z
 export type CreateGroupInput = z.input<typeof createGroupSchema>;
 export type CreateGroupForm = z.output<typeof createGroupSchema>;
 
+/** What a plan is (Create plan 1977:4167 "What are you planning?"). */
+export const PLAN_KINDS = ['trip', 'dinner', 'event', 'outing'] as const;
+export type PlanKind = (typeof PLAN_KINDS)[number];
+
+/**
+ * Create plan (1977:4167): kind, name, dates, where, who's coming, and the
+ * starter checklist. Options come from a shared list or a decided suggestion.
+ */
+export const createPlanSchema = z
+  .object({
+    groupId: uuidSchema,
+    kind: z.enum(PLAN_KINDS),
+    title: requiredText('Plan name', { min: 2, max: 80 }),
+    place: optionalText(120, 'Where'),
+    startDate: localDateSchema.optional(),
+    endDate: localDateSchema.optional(),
+    /** Members going besides you; you always go. */
+    people: z.array(uuidSchema).max(100).default([]),
+    withChecklist: z.boolean().default(false),
+    /** "Split costs equally": off starts the split on custom amounts. */
+    splitEqually: z.boolean().default(true),
+    listingIds: z.array(uuidSchema).max(20).default([]),
+    suggestionId: uuidSchema.optional(),
+  })
+  .refine((p) => !p.startDate || !p.endDate || p.endDate >= p.startDate, {
+    message: 'The end date is before the start date',
+    path: ['endDate'],
+  });
+
+export type CreatePlanInput = z.input<typeof createPlanSchema>;
+export type CreatePlanForm = z.output<typeof createPlanSchema>;
+
+/** A checklist task (Checklist 1974:4044 "+ Add task"). */
+export const planTaskSchema = z.object({
+  title: requiredText('Task', { max: 120 }),
+  assigneeId: uuidSchema.nullable().default(null),
+  dueOn: localDateSchema.nullable().default(null),
+});
+
+export type PlanTaskInput = z.input<typeof planTaskSchema>;
+
 /** "Group Rename". */
 export const renameGroupSchema = z.object({ name: groupName });
 

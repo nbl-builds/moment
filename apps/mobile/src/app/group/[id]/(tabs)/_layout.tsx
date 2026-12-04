@@ -10,6 +10,7 @@ import { useLoginSheetForGuests } from '@/features/auth/guest-gate';
 import { useSession } from '@/features/auth/use-session';
 import { useGroup, useMembership } from '@/features/groups/queries';
 import { TabBarVisibilityProvider, useTabBarHidden } from '@/features/navigation/tab-bar-visibility';
+import { usePlansLive } from '@/features/plans/queries';
 
 /** Route behind each Nav/Group Bar tab (1958:3886). */
 const ROUTE_OF: Record<GroupTab, string> = { forYou: 'index', suggestions: 'suggestions', plans: 'plans', chat: 'chat', members: 'members' };
@@ -48,7 +49,7 @@ function GroupTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
 }
 
 /**
- * Inside a group (Phase 8b): For you, Suggestions, Plans (8c), Chat and
+ * Inside a group (Phase 8b): For you, Suggestions, Plans (8c, a stack), Chat and
  * Members under the dark Nav/Group Bar. Only active members get in; someone
  * still invited goes to their invite. Join requests stay a pushed screen.
  * The bar steps aside while a tab shows a sheet (useHideTabBarWhile).
@@ -60,6 +61,8 @@ export default function GroupTabsLayout() {
   const session = useSession();
   const group = useGroup(id);
   const { mine, isMember } = useMembership(group.data);
+  // Plans update live while you are anywhere in the group (Split payment and Create plan sit over these tabs).
+  usePlansLive(isMember ? id : undefined);
 
   if (group.data && mine?.status === 'invited') {
     return <Redirect href={{ pathname: '/group/join/[token]', params: { token: group.data.invite_code } }} />;
