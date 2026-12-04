@@ -10,6 +10,7 @@ import { createListingEditorApi } from './listing-editor';
 import { createPortalApi } from './portal';
 import { createPlansApi } from './plans';
 import { createProfileApi } from './profile';
+import { createTripsApi } from './trips';
 import { createChatApi, createGroupsApi, createSupportApi } from './social';
 
 /**
@@ -37,6 +38,7 @@ export function createMomentApi(db: MomentSupabaseClient) {
     recommendPlace: engagement.recommendPlace,
     groups: createGroupsApi(db),
     plans: createPlansApi(db),
+    trips: createTripsApi(db),
     chat: createChatApi(db),
     support: createSupportApi(db),
     account: createAccountApi(db),
@@ -65,6 +67,7 @@ export { LISTING_CARD_SELECT, HOST_CARD_SELECT, isUuid, type PageOptions } from 
 export { BOOKING_LIST_SELECT, PAST_STATUSES, UPCOMING_STATUSES } from './bookings';
 export type { ChatMessageEvent } from './social';
 export { PLAN_SELECT, type PlanStatus } from './plans';
+export { TRIP_GROUP_SELECT, type BookTripSeatsInput, type BookTripSeatsResult, type TripDeparture, type TripDepartures, type TripPayerMode } from './trips';
 export type { EmailSignInMethod, OAuthProvider } from './auth';
 export * from './errors';
 export * from './portal';

@@ -10,6 +10,7 @@ import { Icon } from '@/components/ui/icon';
 import { Button, DatePickerSheet, PageTitle, TextField, Toggle, V2Text } from '@/components/v2';
 import { toAvatar } from '@/features/groups/components/people';
 import { firstName } from '@/features/groups/labels';
+import { useListing } from '@/features/booking/queries';
 import { useGroup, useMembership, useSuggestions } from '@/features/groups/queries';
 import { PLAN_KIND_META, PLAN_KIND_ORDER, shortDate } from '@/features/plans/labels';
 import { useCreatePlan } from '@/features/plans/queries';
@@ -28,7 +29,15 @@ const KIND_FOR_GROUP: Record<string, PlanKind> = { trip_crew: 'trip', family: 'e
  */
 export default function CreatePlanScreen() {
   const insets = useSafeAreaInsets();
-  const { id, suggestionId, listId } = useLocalSearchParams<{ id: string; suggestionId?: string; listId?: string }>();
+  // listingId (+ start / end): "Add to a group plan" on Tour detail starts a trip plan with that trip and its dates.
+  const { id, suggestionId, listId, listingId, start: tripStart, end: tripEnd } = useLocalSearchParams<{
+    id: string;
+    suggestionId?: string;
+    listId?: string;
+    listingId?: string;
+    start?: string;
+    end?: string;
+  }>();
   const group = useGroup(id);
   const { me, active } = useMembership(group.data);
   const suggestions = useSuggestions(id, Boolean(suggestionId));
@@ -37,6 +46,8 @@ export default function CreatePlanScreen() {
 
   const suggestion = suggestionId ? suggestions.data?.find((s) => s.id === suggestionId) : undefined;
   const listListings = (list.data?.items ?? []).flatMap((i) => (i.listing ? [i.listing.id] : []));
+  const trip = useListing(listingId);
+  const tripListings = listingId ? [listingId] : [];
 
   // Starting values: from the suggestion, the list, or the group.
   const [touched, setTouched] = useState(false);
@@ -52,11 +63,13 @@ export default function CreatePlanScreen() {
   const [today] = useState(() => toLocalDate(Date.now()));
 
   const g = group.data;
-  const kind = kindPicked ?? (g?.type ? (KIND_FOR_GROUP[g.type] ?? 'trip') : 'trip');
-  const name = title ?? suggestion?.listing?.title ?? list.data?.name ?? (g?.destination_city ? `${g.destination_city} trip` : '');
-  const where = place ?? suggestion?.listing?.city ?? g?.destination_city ?? '';
-  const from = start ?? (g?.start_date && g.start_date >= today ? g.start_date : null);
-  const to = end ?? (g?.end_date && from && g.end_date >= from ? g.end_date : null);
+  const kind = kindPicked ?? (listingId ? 'trip' : g?.type ? (KIND_FOR_GROUP[g.type] ?? 'trip') : 'trip');
+  const name = title ?? suggestion?.listing?.title ?? trip.data?.title ?? list.data?.name ?? (g?.destination_city ? `${g.destination_city} trip` : '');
+  const where = place ?? suggestion?.listing?.city ?? trip.data?.city ?? g?.destination_city ?? '';
+  const tripFrom = tripStart ? toLocalDate(tripStart) : null;
+  const tripTo = tripEnd ? toLocalDate(tripEnd) : null;
+  const from = start ?? tripFrom ?? (g?.start_date && g.start_date >= today ? g.start_date : null);
+  const to = end ?? (tripFrom ? tripTo : null) ?? (g?.end_date && from && g.end_date >= from ? g.end_date : null);
   const withChecklist = checklist ?? kind === 'trip';
   const going = active.filter((m) => m.user_id === me || !left.includes(m.user_id));
 
@@ -70,7 +83,7 @@ export default function CreatePlanScreen() {
     people: going.map((m) => m.user_id),
     withChecklist,
     splitEqually,
-    listingIds: listListings,
+    listingIds: [...listListings, ...tripListings],
     suggestionId: suggestion?.id,
   });
   const titleError = touched && !parsed.success ? (parsed.error.issues.find((i) => i.path[0] === 'title')?.message ?? null) : null;

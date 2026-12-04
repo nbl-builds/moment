@@ -150,8 +150,8 @@ export function createCatalogApi(db: MomentSupabaseClient) {
       ),
 
     /**
-     * v2 Home "Group Trips": tour companies' experiences with an upcoming
-     * departure and seats left (the Group Trips model comes in Phase 9).
+     * Group Trips (Home, See all, Groups tab): tour companies' and solo guides'
+     * trips with their next departure that has seats left (`slot_id`).
      * Trips leaving from `city` come first. `maxPrice` is per person, minor units.
      */
     groupTrips: ({
@@ -363,13 +363,13 @@ export function createCatalogApi(db: MomentSupabaseClient) {
           .from('listings')
           .select(
             `*,
-            business:businesses!inner(id, slug, name, logo_url, cover_url, kind, rating_avg, rating_count, phone, timezone, is_verified),
+            business:businesses!inner(id, slug, name, logo_url, cover_url, kind, provider_type, rating_avg, rating_count, phone, timezone, is_verified),
             location:business_locations(id, name, address_line1, address_line2, area, city, province),
             category:categories(id, slug, name, kind),
             media:listing_media(id, url, alt, sort_order),
             options:listing_options(id, name, description, price_amount, duration_minutes, max_quantity, sort_order, is_active),
             staff:listing_staff(staff:staff_members(id, display_name, title, avatar_url, bio, is_host, rating_avg, rating_count, languages, created_at)),
-            itinerary:listing_itinerary_steps(position, title, description, duration_minutes),
+            itinerary:listing_itinerary_steps(position, day_from, day_to, title, description, duration_minutes),
             tags:listing_tags(tag:tags(id, slug, name))`,
           )
           .eq(column, idOrSlug)

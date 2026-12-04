@@ -18,6 +18,7 @@ import { useUserPlace } from '@/features/home/use-user-place';
 import { groupPlanActivity, optionPhoto, PLAN_KIND_META } from '@/features/plans/labels';
 import { useActivePlans, type ActivePlan } from '@/features/plans/queries';
 import { Skeleton } from '@/features/home/components/skeleton';
+import { TripsSegment } from '@/features/trips/components/trips-segment';
 
 const G = v2Groups;
 const NEW_USER_PHOTOS = [
@@ -39,7 +40,7 @@ const LIST_PREVIEW = 5;
  * Groups tab (1969:3843, New user 1979:4316). My Groups leads with the group
  * whose dates come up next, then every group you're in or invited to. Without
  * groups (and for guests) it shows the "Plan things together" card and
- * popular public groups. Group Trips (1977:4327) comes in Phase 9.
+ * popular public groups. Group Trips (1977:4327) lists hosted trips with seats.
  */
 export default function GroupsTab() {
   const insets = useSafeAreaInsets();
@@ -73,7 +74,9 @@ export default function GroupsTab() {
   const openGroup = (row: MyGroupRow) =>
     row.status === 'invited'
       ? router.push({ pathname: '/group/join/[token]', params: { token: row.group.invite_code } })
-      : router.push({ pathname: '/group/[id]', params: { id: row.group.id } });
+      : row.group.trip_slot_id
+        ? router.push({ pathname: '/trip-group/[id]', params: { id: row.group.id } })
+        : router.push({ pathname: '/group/[id]', params: { id: row.group.id } });
 
   // Coming up: the soonest plan with dates, else the active group whose start date is soonest, today or later.
   const today = toLocalDate(now);
@@ -87,13 +90,7 @@ export default function GroupsTab() {
 
   let body;
   if (segment === 'trips') {
-    body = (
-      <EmptyState
-        title="Group Trips are on the way"
-        body="Tours and hosted trips you can book a seat on will show up here."
-        action={{ label: 'Explore Home', onPress: () => router.navigate('/home') }}
-      />
-    );
+    body = <TripsSegment city={place.city} now={now} />;
   } else if (session === undefined || (session && mine.isPending)) {
     body = (
       <View style={styles.content}>
@@ -207,7 +204,7 @@ export default function GroupsTab() {
               Plan, vote and split with your people
             </V2Text>
           </View>
-          {!newUser && segment === 'mine' ? (
+          {!newUser ? (
             <Pressable
               onPress={create}
               accessibilityRole="button"
@@ -319,8 +316,8 @@ function MyGroup({ row, votes, plans, onPress }: { row: MyGroupRow; votes: OpenV
     <GroupRow
       name={g.name}
       cover={coverSource(g.cover_url)}
-      pill={invited ? { label: 'Invited', variant: 'lime' } : activity.pill}
-      line={invited ? `${inviter ?? 'Someone'} invited you` : (activity.line ?? g.description)}
+      pill={invited ? { label: 'Invited', variant: 'lime' } : g.trip_slot_id ? { label: 'Official', variant: 'lime' } : activity.pill}
+      line={invited ? `${inviter ?? 'Someone'} invited you` : g.trip_slot_id ? 'Hosted trip group' : (activity.line ?? g.description)}
       people={people.map(toAvatar)}
       caption={`${typeLabel(g.type)} · ${memberCount(people.length)}`}
       onPress={onPress}
