@@ -294,3 +294,25 @@ pnpm exec supabase db push --linked
 pnpm exec supabase db query --linked -f /tmp/v2_social_groups_tx.sql
 ```
 The seed is not idempotent (fixed ids): run it once per project.
+
+## Group plans data on staging (Phase 8c)
+
+Loaded 2026-12-04 with Phase 8c: migrations `20261206000044_group_plans.sql`
+(plans, shortlist and votes, people, checklist tasks, split payment and shares,
+RLS and RPCs) and `20261206000045_group_plans_live.sql` (plan events on the
+group's private `group:<id>` Realtime topic), then the seed
+`supabase/seeds/v2_social_plans.sql` on its own in one transaction (Uni Friends
+plans in every state: Fairy Meadows trek booked with 2 of 4 paid, Naran weekend
+decided, Food night in Lahore voting, Hunza & Khunjerab completed; plus Hamza's
+group booking). It needs the 8a and 8b seeds and the v2 providers seed first.
+Checked after loading: 4 plans, 7 options, 6 votes, 11 tasks, 1 split with 4
+shares (2 paid):
+```bash
+pnpm exec supabase db push --linked --dry-run
+pnpm exec supabase db push --linked
+{ echo "begin;"; cat supabase/seeds/v2_social_plans.sql; echo "commit;"; } > /tmp/v2_social_plans_tx.sql
+pnpm exec supabase db query --linked -f /tmp/v2_social_plans_tx.sql
+pnpm exec supabase seed buckets --linked
+```
+The seed is not idempotent (fixed ids): run it once per project. The trek's
+date is the next Fairy Meadows slot at least 2 days after loading.
