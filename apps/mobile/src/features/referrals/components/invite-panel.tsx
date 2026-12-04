@@ -21,7 +21,7 @@ function shortName(name: string): string {
 /** "Give a friend Rs 1,000 off their first booking. You get Rs 1,000 when they book." */
 export function useInviteLine(): string {
   const settings = useAppSettings();
-  const reward = settings.data ? formatPrice(settings.data.referralReward) : null;
+  const reward = settings.data?.referralReward != null ? formatPrice(settings.data.referralReward) : null;
   return reward
     ? `Give a friend ${reward} off their first booking. You get ${reward} when they book.`
     : 'Give a friend money off their first booking. You get credit when they book.';

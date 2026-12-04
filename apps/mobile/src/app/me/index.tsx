@@ -209,10 +209,10 @@ export default function ProfileScreen() {
               : null}
             <View style={styles.footer}>
               <V2Text variant="body12Medium" color="mutedOnDark">
-                {latest ? 'Retake the quiz anytime' : 'About 6 minutes, 16 types'}
+                {latest || type ? 'Retake the quiz anytime' : 'About 6 minutes, 16 types'}
               </V2Text>
               <V2Text variant="body14Bold" color="lime">
-                {latest ? 'View stats' : 'Take the quiz'}
+                {latest || type ? 'View stats' : 'Take the quiz'}
               </V2Text>
             </View>
           </Pressable>

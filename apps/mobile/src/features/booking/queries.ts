@@ -68,6 +68,20 @@ export function useVisitTimes(serviceIds: string[], date: string | null) {
   });
 }
 
+/**
+ * Pick a time: taken start times of the first service on a day (dashed in the
+ * grid). For a cart, later services are chained after it, so the first
+ * service's taken times are the ones worth showing.
+ */
+export function useTakenTimes(serviceIds: string[], date: string | null) {
+  const first = serviceIds[0];
+  return useQuery({
+    queryKey: [...bookingKeys.times(serviceIds, date ?? ''), 'taken'],
+    queryFn: () => api.bookings.listTakenTimes({ listingId: first as string, date: date as string }),
+    enabled: Boolean(date) && Boolean(first),
+  });
+}
+
 /** The first visit in the next two weeks, to preselect on Confirm. */
 export async function firstVisit(serviceIds: string[]) {
   const today = toLocalDate(Date.now());

@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { BottomSheet, Button, V2Text } from '@/components/v2';
 import type { ChainedVisit } from '../chain';
 import { clock, clockShort, shortDay, visitLength } from '../format';
-import { useVisitTimes } from '../queries';
+import { useTakenTimes, useVisitTimes } from '../queries';
 
 const B = v2Booking;
 
@@ -33,12 +33,14 @@ const PARTS = [
 ] as const;
 
 /**
- * Pick a time (1994:3812): free start times on the picked day, four a row,
- * under Morning, Afternoon and Evening (Pakistan time). Only free times are
- * listed, so Figma's dashed "taken" buttons don't appear.
+ * Pick a time (1994:3812): start times on the picked day, four a row, under
+ * Morning, Afternoon and Evening (Pakistan time). Taken times (inside opening
+ * hours, nobody free) are dashed and can't be picked; if they fail to load,
+ * only free times show.
  */
 export function TimeSheet({ visible, serviceIds, date, minutes, staff, value, onSave, onClose }: TimeSheetProps) {
   const times = useVisitTimes(serviceIds, visible ? date : null);
+  const taken = useTakenTimes(serviceIds, visible ? date : null);
   const [picked, setPicked] = useState<string | null>(null);
   const [wasVisible, setWasVisible] = useState(visible);
   if (visible !== wasVisible) {
@@ -49,13 +51,19 @@ export function TimeSheet({ visible, serviceIds, date, minutes, staff, value, on
   const visits = times.data ?? [];
   const selected = picked ?? value;
   const visit = visits.find((v) => v.startsAt === selected) ?? null;
+  // Free visits plus taken starts (never one that is also free), in time order.
+  const free = new Set(visits.map((v) => new Date(v.startsAt).getTime()));
+  const slots: Slot[] = [
+    ...visits.map((v) => ({ startsAt: v.startsAt, visit: v })),
+    ...(taken.data ?? []).filter((t) => !free.has(new Date(t).getTime())).map((t) => ({ startsAt: t, visit: null })),
+  ].sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
   const groups = PARTS.map((p) => ({
     ...p,
-    visits: visits.filter((v) => {
-      const h = getZonedParts(v.startsAt).hour;
+    slots: slots.filter((s) => {
+      const h = getZonedParts(s.startsAt).hour;
       return h >= p.from && h < p.to;
     }),
-  })).filter((g) => g.visits.length > 0);
+  })).filter((g) => g.slots.length > 0);
 
   return (
     <BottomSheet
@@ -71,7 +79,7 @@ export function TimeSheet({ visible, serviceIds, date, minutes, staff, value, on
         <V2Text variant="body14Medium" color="orangeText">
           Couldn’t load times. Close and try again.
         </V2Text>
-      ) : groups.length === 0 ? (
+      ) : visits.length === 0 ? (
         <V2Text variant="body14Medium" color="muted">
           No times left on this day. Pick another day.
         </V2Text>
@@ -81,12 +89,21 @@ export function TimeSheet({ visible, serviceIds, date, minutes, staff, value, on
             <V2Text variant="body14Bold" color="muted" accessibilityRole="header">
               {g.label}
             </V2Text>
-            {rows(g.visits).map((row, r) => (
+            {rows(g.slots).map((row, r) => (
               <View key={r} style={styles.row}>
-                {row.map((v, i) => {
-                  if (!v) return <View key={`gap-${i}`} style={styles.flex} />;
+                {row.map((slot, i) => {
+                  if (!slot) return <View key={`gap-${i}`} style={styles.flex} />;
+                  const { hour, minute } = getZonedParts(slot.startsAt);
+                  const v = slot.visit;
+                  if (!v)
+                    return (
+                      <View key={slot.startsAt} style={[styles.time, styles.taken]} accessible accessibilityLabel={`${clock(slot.startsAt)}, taken`} accessibilityState={{ disabled: true }}>
+                        <V2Text variant="body14Bold" color="subtle">
+                          {clockShort(hour, minute)}
+                        </V2Text>
+                      </View>
+                    );
                   const on = v.startsAt === selected;
-                  const { hour, minute } = getZonedParts(v.startsAt);
                   const who = staff?.get(v.times[0]?.staff_id ?? '')?.name;
                   return (
                     <Pressable
@@ -112,11 +129,17 @@ export function TimeSheet({ visible, serviceIds, date, minutes, staff, value, on
   );
 }
 
+/** A free visit, or a taken start time (`visit` null). */
+interface Slot {
+  startsAt: string;
+  visit: ChainedVisit | null;
+}
+
 /** Fours, with the last row padded so buttons keep their width. */
-function rows(visits: ChainedVisit[]): (ChainedVisit | null)[][] {
-  const out: (ChainedVisit | null)[][] = [];
-  for (let i = 0; i < visits.length; i += B.timesPerRow) {
-    const row: (ChainedVisit | null)[] = visits.slice(i, i + B.timesPerRow);
+function rows(slots: Slot[]): (Slot | null)[][] {
+  const out: (Slot | null)[][] = [];
+  for (let i = 0; i < slots.length; i += B.timesPerRow) {
+    const row: (Slot | null)[] = slots.slice(i, i + B.timesPerRow);
     while (row.length < B.timesPerRow) row.push(null);
     out.push(row);
   }
@@ -130,5 +153,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: B.timeGap },
   time: { flex: 1, height: B.time, borderRadius: v2Radii.tile, backgroundColor: v2Colors.bg, alignItems: 'center', justifyContent: 'center' },
   on: { backgroundColor: v2Colors.dark },
+  taken: { backgroundColor: v2Colors.card, borderWidth: B.takenBorder, borderStyle: 'dashed', borderColor: v2Colors.takenBorder },
   pressed: { opacity: v2Opacity.pressed },
 });

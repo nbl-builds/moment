@@ -1,7 +1,7 @@
 import { groupPersonality, typeByCode, v2Colors, v2Quiz as q, v2Radii, v2Space, type QuizScores } from '@moment/shared';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { ScreenStatusBar } from '@/lib/status-bar';
 import { useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -146,7 +146,7 @@ export default function GroupPersonalityScreen() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="dark" />
+      <ScreenStatusBar style="dark" />
       <ScrollView
         contentContainerStyle={{ paddingTop: insets.top + v2Space.headerTop, paddingHorizontal: v2Space.screenX, paddingBottom: v2Space.screenBottom }}
         showsVerticalScrollIndicator={false}

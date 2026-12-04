@@ -45,6 +45,7 @@ select is_empty(
 
 select has_function('public', 'create_booking', 'create_booking exists');
 select has_function('public', 'get_available_times', 'get_available_times exists');
+select has_function('public', 'get_taken_times', 'get_taken_times exists');
 select has_function('public', 'save_quiz_result', 'save_quiz_result exists');
 
 select * from finish();

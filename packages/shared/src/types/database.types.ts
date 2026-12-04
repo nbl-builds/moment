@@ -3300,15 +3300,18 @@ export type Database = {
         Row: {
           address: string | null;
           admin_notes: string | null;
+          area: string | null;
           business_id: string | null;
           category_id: string | null;
-          city: string;
+          city: string | null;
+          contact_handle: string | null;
           contact_phone: string | null;
           created_at: string;
           geo: unknown;
           id: string;
           name: string;
           note: string | null;
+          provider_type: Database["public"]["Enums"]["provider_type"] | null;
           status: Database["public"]["Enums"]["recommendation_status"];
           updated_at: string;
           user_id: string;
@@ -3317,15 +3320,18 @@ export type Database = {
         Insert: {
           address?: string | null;
           admin_notes?: string | null;
+          area?: string | null;
           business_id?: string | null;
           category_id?: string | null;
-          city: string;
+          city?: string | null;
+          contact_handle?: string | null;
           contact_phone?: string | null;
           created_at?: string;
           geo?: unknown;
           id?: string;
           name: string;
           note?: string | null;
+          provider_type?: Database["public"]["Enums"]["provider_type"] | null;
           status?: Database["public"]["Enums"]["recommendation_status"];
           updated_at?: string;
           user_id: string;
@@ -3333,15 +3339,18 @@ export type Database = {
         Update: {
           address?: string | null;
           admin_notes?: string | null;
+          area?: string | null;
           business_id?: string | null;
           category_id?: string | null;
-          city?: string;
+          city?: string | null;
+          contact_handle?: string | null;
           contact_phone?: string | null;
           created_at?: string;
           geo?: unknown;
           id?: string;
           name?: string;
           note?: string | null;
+          provider_type?: Database["public"]["Enums"]["provider_type"] | null;
           status?: Database["public"]["Enums"]["recommendation_status"];
           updated_at?: string;
           user_id?: string;
@@ -4889,6 +4898,12 @@ export type Database = {
         Returns: {
           ends_at: string;
           staff_id: string;
+          starts_at: string;
+        }[];
+      };
+      get_taken_times: {
+        Args: { p_date: string; p_listing_id: string; p_option_id?: string };
+        Returns: {
           starts_at: string;
         }[];
       };

@@ -4,10 +4,10 @@ import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showToast } from '@/components/toast';
-import { BackButton, PageTitle, StickyActionBar, V2Text } from '@/components/v2';
+import { BackButton, MessageScreen, PageTitle, StickyActionBar, V2Text } from '@/components/v2';
 import { useLoginSheet } from '@/features/auth/login-sheet-provider';
 import { useMyProfile, useSession } from '@/features/auth/use-session';
 import { AddressSheet } from '@/features/booking/components/address-sheet';
@@ -42,7 +42,6 @@ import { HOME_VISIT_LABEL, serviceAreaText, serviceDuration } from '@/features/b
 import { useBusiness, useBusinessLocation } from '@/features/business/queries';
 import { ratingText } from '@/features/discovery/labels';
 import { useAutoApplyCoupon } from '@/features/offers/use-auto-coupon';
-import { ComingNext } from '@/features/placeholders/coming-next';
 import { api } from '@/lib/api';
 
 type SheetName = 'date' | 'time' | 'guests' | 'notes' | 'payment' | 'coupon' | 'phone' | 'address';
@@ -69,7 +68,7 @@ export default function ConfirmBookingScreen() {
       />
     );
   }
-  if (!draft) return <ComingNext title="Confirm booking" note="Nothing to confirm. Pick a service first." />;
+  if (!draft) return <MessageScreen title="Nothing to confirm" body="Pick a service first." />;
   return <Confirm draft={draft} onConfirmed={setConfirmed} />;
 }
 
@@ -286,7 +285,15 @@ function Confirm({ draft, onConfirmed }: { draft: BookingDraft; onConfirmed: (in
                 rating={ratingText(biz.rating_avg)}
               />
             ) : (
-              <View style={styles.bizPlaceholder}>{business.isError ? null : <ActivityIndicator color={v2Colors.lime} />}</View>
+              <View style={styles.bizPlaceholder}>{business.isError ? (
+                  <Pressable onPress={() => void business.refetch()} accessibilityRole="button" hitSlop={v2Space.stack}>
+                    <V2Text variant="body14Medium" color="card" align="center">
+                      Couldn’t load the business. Tap to try again.
+                    </V2Text>
+                  </Pressable>
+                ) : (
+                  <ActivityIndicator color={v2Colors.lime} />
+                )}</View>
             )}
 
             {item.kind === 'services' && (

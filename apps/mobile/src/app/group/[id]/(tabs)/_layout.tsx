@@ -76,8 +76,16 @@ export default function GroupTabsLayout() {
           {failed ? (
             <EmptyState
               title="Couldn’t open this group"
-              body="It may have been deleted, or you’re not a member any more."
-              action={{ label: 'Go to Groups', onPress: () => router.replace('/groups') }}
+              body={
+                group.isError
+                  ? 'Check your connection and try again. It may also have been deleted.'
+                  : 'It may have been deleted, or you’re not a member any more.'
+              }
+              action={
+                group.isError
+                  ? { label: 'Try again', onPress: () => void group.refetch() }
+                  : { label: 'Go to Groups', onPress: () => router.replace('/groups') }
+              }
             />
           ) : (
             <ActivityIndicator color={v2Colors.dark} />

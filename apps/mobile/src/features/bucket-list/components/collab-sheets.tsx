@@ -69,6 +69,14 @@ export function GroupShareSheet({ visible, listId, onClose }: { visible: boolean
   let body;
   if (lists.isPending || groups.isPending) {
     body = <ActivityIndicator color={v2Colors.dark} />;
+  } else if (lists.isError || groups.isError) {
+    body = (
+      <Pressable onPress={() => void Promise.all([lists.refetch(), groups.refetch()])} accessibilityRole="button">
+        <V2Text variant="body14Medium" color="orangeText">
+          Couldn’t load your lists and groups. Tap to try again.
+        </V2Text>
+      </Pressable>
+    );
   } else if (!own.length) {
     body = (
       <V2Text variant="body14Medium" color="muted">

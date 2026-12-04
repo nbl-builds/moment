@@ -2,7 +2,7 @@ import { v2Colors, v2Opacity, v2Radii, v2Sizes, v2Space, v2Trips } from '@moment
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showToast } from '@/components/toast';
 import { Icon } from '@/components/ui/icon';
@@ -69,6 +69,15 @@ export default function SeatsBookedScreen() {
     setReminding(false);
     showToast(`Reminded ${pendingOthers.length} ${pendingOthers.length === 1 ? 'friend' : 'friends'} to pay`);
   };
+
+  // The seats are booked either way: wait for the trip, and if it fails the ticket uses its fallbacks.
+  if (listing.isPending) {
+    return (
+      <View style={[styles.screen, styles.loading]}>
+        <ActivityIndicator color={v2Colors.dark} accessibilityLabel="Loading" />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.screen}>
@@ -165,6 +174,7 @@ function Row({ title, line, trailing, tone = 'bg' }: { title: string; line: stri
 }
 
 const styles = StyleSheet.create({
+  loading: { alignItems: 'center', justifyContent: 'center' },
   screen: { flex: 1, backgroundColor: v2Colors.card },
   flex: { flex: 1 },
   pressed: { opacity: v2Opacity.pressed },

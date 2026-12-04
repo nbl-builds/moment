@@ -1,9 +1,10 @@
-import { colors } from '@moment/shared';
+import { v2Colors, v2Sizes, v2Space } from '@moment/shared';
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Icon, Text } from '@/components/ui';
+import { Icon } from '@/components/ui';
+import { V2Text } from '@/components/v2';
 import { api } from '@/lib/api';
 
 /** Full-screen photos from a review: swipe between them, x to close. Not in Figma. */
@@ -35,13 +36,13 @@ export function PhotoViewer({ photos, index, onClose }: { photos: string[] | nul
             )}
           />
         )}
-        <Pressable onPress={onClose} style={[styles.close, { top: insets.top + 12 }]} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close photos">
-          <Icon name="close" size={28} color="white" />
+        <Pressable onPress={onClose} style={[styles.close, { top: insets.top + v2Space.stack }]} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close photos">
+          <Icon name="close" size={v2Sizes.iconLg} v2Color="textOnDark" />
         </Pressable>
         {photos && photos.length > 1 && (
-          <Text variant="body14" weight="medium" color="white" style={[styles.counter, { bottom: insets.bottom + 20 }]}>
-            {page + 1} / {photos.length}
-          </Text>
+          <V2Text variant="body14Medium" color="textOnDark" style={[styles.counter, { bottom: insets.bottom + v2Space.titleBottom }]}>
+            {`${page + 1} / ${photos.length}`}
+          </V2Text>
         )}
       </View>
     </Modal>
@@ -51,11 +52,11 @@ export function PhotoViewer({ photos, index, onClose }: { photos: string[] | nul
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.black,
+    backgroundColor: v2Colors.dark,
   },
   close: {
     position: 'absolute',
-    left: 20,
+    left: v2Space.screenX,
   },
   counter: {
     position: 'absolute',

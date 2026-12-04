@@ -12,7 +12,7 @@ import {
   type QuizScores,
 } from '@moment/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { ScreenStatusBar } from '@/lib/status-bar';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,7 +31,7 @@ import { sameScores, useAdjustQuizResult, useQuizResults } from '@/features/quiz
 export default function AdjustTypeScreen() {
   const insets = useSafeAreaInsets();
   const { pick } = useLocalSearchParams<{ pick?: string }>();
-  const { latest, isPending } = useQuizResults();
+  const { latest, isPending, isError, refetch } = useQuizResults();
   const adjust = useAdjustQuizResult();
   // My edits, tied to the type picked on All 16 types: picking one moves the bars onto it.
   const [edited, setEdited] = useState<{ pick?: string; scores: QuizScores } | null>(null);
@@ -46,6 +46,8 @@ export default function AdjustTypeScreen() {
       <View style={[styles.screen, styles.state, { paddingTop: insets.top }]}>
         {isPending ? (
           <ActivityIndicator color={v2Colors.dark} />
+        ) : isError ? (
+          <EmptyState title="Couldn’t load your type" body="Check your connection and try again." action={{ label: 'Try again', onPress: () => void refetch() }} />
         ) : (
           <EmptyState title="No type yet" body="Take the Adventure Quiz to find your type." action={{ label: 'Take the quiz', onPress: () => router.replace('/quiz') }} />
         )}
@@ -83,7 +85,7 @@ export default function AdjustTypeScreen() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="dark" />
+      <ScreenStatusBar style="dark" />
       <ScrollView
         contentContainerStyle={{ paddingTop: insets.top + v2Space.headerTop, paddingHorizontal: v2Space.screenX, paddingBottom: insets.bottom + v2Sizes.stickyBarSpace }}
         showsVerticalScrollIndicator={false}

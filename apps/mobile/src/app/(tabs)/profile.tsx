@@ -76,10 +76,10 @@ export default function MenuTab() {
 
   const profile = me.data?.profile;
   const photo = api.media.url(profile?.avatar_url ?? null);
-  const name = profile?.display_name || 'Your profile';
+  const name = profile?.display_name || (me.isPending ? '…' : 'Your profile');
   const type = typeByCode(profile?.badge?.code);
   const unreadCount = unread.data ?? 0;
-  const reward = settings.data ? formatPrice(settings.data.referralReward) : null;
+  const reward = settings.data?.referralReward != null ? formatPrice(settings.data.referralReward) : null;
 
   return (
     <View style={styles.screen}>
@@ -134,7 +134,7 @@ export default function MenuTab() {
                 </V2Text>
               </Pressable>
               <Pressable
-                onPress={() => router.push(type ? '/me/badge' : '/quiz')}
+                onPress={() => (me.isError ? void me.refetch() : router.push(type ? '/me/badge' : '/quiz'))}
                 accessibilityRole="button"
                 accessibilityLabel={type ? `Your adventure type: ${type.name}. View stats` : 'Take the Adventure Quiz'}
                 style={({ pressed }) => [styles.badge, pressed && styles.pressed]}
@@ -149,7 +149,7 @@ export default function MenuTab() {
                     Your adventure type
                   </V2Text>
                   <V2Text variant="body15Bold" color="textOnDark" numberOfLines={1}>
-                    {type?.name ?? 'Take the quiz to find out'}
+                    {type?.name ?? (me.isPending ? '…' : me.isError ? 'Couldn’t load. Tap to try again' : 'Take the quiz to find out')}
                   </V2Text>
                 </View>
                 <View style={styles.stats}>
@@ -173,7 +173,8 @@ export default function MenuTab() {
 
           {signedIn ? (
             <View style={styles.tiles}>
-              <QuickTile icon="v2-diamond" label="Wallet" value={balance.data == null ? '…' : formatPrice(balance.data)} onPress={() => go('/wallet')} />
+              <QuickTile icon="v2-diamond" label="Wallet" value={balance.data != null ? formatPrice(balance.data) : balance.isError ? 'Try again' : '…'}
+                onPress={() => (balance.isError ? void balance.refetch() : go('/wallet'))} />
               <QuickTile icon="v2-apps" label="Offers" value={newOffers ? `${newOffers} new` : 'See all'} onPress={() => go('/offers')} />
               <QuickTile icon="v2-users" label="Invite" value={reward ? `Get ${reward}` : 'Invite'} onPress={() => go('/invite')} />
             </View>

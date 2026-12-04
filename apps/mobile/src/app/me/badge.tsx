@@ -1,6 +1,6 @@
 import { adventureLevel, SPECTRUM_KEYS, v2Colors, v2Quiz as q, v2Radii, v2Sizes, v2Space } from '@moment/shared';
 import { router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { ScreenStatusBar } from '@/lib/status-bar';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BackButton, Button, EmptyState, PageTitle, V2Text } from '@/components/v2';
@@ -28,8 +28,14 @@ export default function AdventureStatsScreen() {
   let body;
   if (quiz.isPending) {
     body = <ActivityIndicator color={v2Colors.dark} style={styles.loading} />;
-  } else if (quiz.isError) {
-    body = <EmptyState title="Couldn’t load your stats" body="Check your connection and try again." action={{ label: 'Try again', onPress: () => void quiz.refetch() }} />;
+  } else if (quiz.isError || stats.isError) {
+    body = (
+      <EmptyState
+        title="Couldn’t load your stats"
+        body="Check your connection and try again."
+        action={{ label: 'Try again', onPress: () => void Promise.all([quiz.refetch(), stats.refetch()]) }}
+      />
+    );
   } else if (!latest) {
     body = (
       <EmptyState
@@ -91,7 +97,7 @@ export default function AdventureStatsScreen() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="dark" />
+      <ScreenStatusBar style="dark" />
       <ScrollView
         contentContainerStyle={{ paddingTop: insets.top + v2Space.headerTop, paddingHorizontal: v2Space.screenX, paddingBottom: insets.bottom + v2Space.screenBottom }}
         showsVerticalScrollIndicator={false}

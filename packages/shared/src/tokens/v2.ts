@@ -49,6 +49,8 @@ export const v2Colors = {
   socialBorder: palette.v2SocialBorder,
   /** Dashed outline of the "New list" tile (Bucket List 1999:3162). */
   dashedBorder: palette.v2DashedBorder,
+  /** Dashed outline of a taken time (Pick a time 1994:3820). */
+  takenBorder: palette.v2TakenBorder,
   /** Outlined white buttons ("Join with invite code" 1979:4316, Decline 1979:4407). */
   outlineBorder: palette.v2OutlineBorder,
   /** Lines between rows in a white list card (Members 1976:4114). */
@@ -257,6 +259,8 @@ export const v2Space = {
 export const v2Sizes = {
   backButton: 44,
   icon: 24,
+  /** Large icons (photo viewer close). */
+  iconLg: 28,
   button: 56,
   /** Side-by-side buttons (Reschedule / Cancel booking). */
   buttonCompact: 52,
@@ -767,6 +771,8 @@ export const v2Booking = {
   timesPerRow: 4,
   time: 48,
   timeGap: 8,
+  /** Taken times: white with a 1pt dashed border (1994:3820). */
+  takenBorder: 1,
   /** Pick a day legend: 10pt dots, 6 to the label, 14 between items. */
   legendDot: 10,
   legendDotGap: 6,
@@ -1896,4 +1902,63 @@ export const v2PaymentMethods = {
   toggleGap: 10,
   lockIcon: 16,
   lockGap: 8,
+} as const;
+
+/** Recommend a place (2010:2451): Type, Details, Category sheet, Thanks. */
+export const v2Recommend = {
+  /** Title to subtitle 6; content blocks 16 apart. */
+  titleGap: 6,
+  gap: 16,
+  /** Type options (2010:2485): 14 padding, 14 gap, radius 22; 64pt photo (radius 16 for a business, round for a solo pro). */
+  optionPadding: 14,
+  optionGap: 14,
+  optionRadius: 22,
+  optionPhoto: 64,
+  optionPhotoRadius: 16,
+  optionTextGap: 4,
+  /** Reward note: lime soft, 16 / 14, radius 18. */
+  noteX: 16,
+  noteY: 14,
+  noteRadius: 18,
+  /** Details: "Business" pill 12 / 7 radius 20; label to field 8, label to "Optional" 6; Why you love it 110 tall. */
+  typePillX: 12,
+  typePillY: 7,
+  typePillRadius: 20,
+  labelGap: 8,
+  optionalGap: 6,
+  noteHeight: 110,
+  /** Category sheet chips 8 apart. */
+  chipGap: 8,
+  /** Thanks card (2010:2694): 10 padding and gap, radius 20; 52pt photo radius 14; 28pt lime tick. */
+  cardPadding: 10,
+  cardGap: 10,
+  cardRadius: 20,
+  cardPhoto: 52,
+  cardPhotoRadius: 14,
+  cardTick: 28,
+  /** Thanks buttons 10 apart. */
+  buttonGap: 10,
+} as const;
+
+/** Voice note bubble in chats (Chat with provider 1996:3638): 220 x 56 pill, 36pt play key. */
+export const v2VoiceNote = {
+  width: 220,
+  height: 56,
+  radius: 28,
+  /** The corner that points at the sender. */
+  tailMine: 4,
+  tailTheirs: 5,
+  paddingX: 10,
+  gap: 10,
+  play: 36,
+  /** Play triangle (7 / 11) nudged 3 right; pause bars 4 x 13, 4 apart. */
+  triangleHalf: 7,
+  triangleWidth: 11,
+  triangleNudge: 3,
+  pauseBarWidth: 4,
+  pauseBarHeight: 13,
+  pauseGap: 4,
+  pauseRadius: 1,
+  track: 4,
+  mic: 16,
 } as const;

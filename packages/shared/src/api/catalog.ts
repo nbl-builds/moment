@@ -76,6 +76,9 @@ export function createCatalogApi(db: MomentSupabaseClient) {
       return unwrap(q.order('sort_order'));
     },
 
+    /** Categories by slug, sign-up groups included (Recommend a place category sheet 2010:2571). */
+    categoriesBySlug: (slugs: string[]) => unwrap(db.from('categories').select('id, slug, name').eq('is_active', true).in('slug', slugs)),
+
     /** Home > Popular Activities. */
     popularActivities: ({ city, ...page }: { city?: string } & PageOptions = {}) => {
       let q = db.from('listings').select(LISTING_CARD_SELECT).eq('status', 'published').eq('type', 'experience');

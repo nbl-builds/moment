@@ -1,9 +1,9 @@
-import { colors, radii, spacing } from '@moment/shared';
+import { radii, spacing, v2Colors } from '@moment/shared';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Text } from './ui';
+import { V2Text } from './v2/text';
 
 // A short message near the bottom of the screen, e.g. "Coming soon" for the
 // sign-in providers that are not wired yet. Not in Figma; kept deliberately plain.
@@ -57,9 +57,9 @@ export function ToastHost() {
       accessibilityLiveRegion="polite"
       accessibilityRole="alert"
     >
-      <Text variant="body14" weight="medium" color="white" align="center" numberOfLines={1} style={toast.action && styles.message}>
+      <V2Text variant="body14Medium" color="textOnDark" align="center" numberOfLines={1} style={toast.action && styles.message}>
         {toast.message}
-      </Text>
+      </V2Text>
       {toast.action && (
         <Pressable
           onPress={() => {
@@ -70,9 +70,9 @@ export function ToastHost() {
           accessibilityRole="button"
           accessibilityLabel={toast.action.label}
         >
-          <Text variant="body14" weight="bold" color="primary">
+          <V2Text variant="body14Bold" color="lime">
             {toast.action.label}
-          </Text>
+          </V2Text>
         </Pressable>
       )}
     </Animated.View>
@@ -86,7 +86,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm + spacing.xxs,
     borderRadius: radii.pill,
-    backgroundColor: colors.secondary,
+    backgroundColor: v2Colors.dark,
     maxWidth: '90%',
     zIndex: 1001,
     elevation: 1001,

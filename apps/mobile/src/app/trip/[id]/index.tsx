@@ -2,7 +2,7 @@ import { formatPrice, v2Colors, type TripDeparture, v2Opacity, v2Radii, v2Sizes,
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { ScreenStatusBar } from '@/lib/status-bar';
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -55,7 +55,7 @@ export default function TourDetailScreen() {
     const failed = listing.isError || departures.isError;
     return (
       <View style={styles.screen}>
-        <StatusBar style="dark" />
+        <ScreenStatusBar style="dark" />
         <View style={[styles.loading, { paddingTop: insets.top + v2Space.headerTop }]}>
           <BackButton />
           {failed ? (
@@ -99,7 +99,7 @@ export default function TourDetailScreen() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="light" />
+      <ScreenStatusBar style="light" />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + v2Sizes.stickyBarSpace + v2Space.stack }}

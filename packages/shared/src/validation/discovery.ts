@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import { LIMITS } from '../constants';
-import { localDateSchema, optionalPkPhoneSchema, optionalText, requiredText, uuidSchema } from './common';
+import { normalizePkPhone } from '../format/phone';
+import { PK_CITIES } from '../listing-wizard';
+import { localDateSchema, optionalText, requiredText, uuidSchema } from './common';
 
 // Figma: "Search Filter", "Search Filter Long", "Add loc" (Explore filters),
-// "Recommend a service", "Bucket List".
+// "Recommend a place" (v2), "Bucket List".
 
 export const SEARCH_SORTS = ['recommended', 'popular', 'rating', 'price_low', 'price_high', 'distance'] as const;
 export type SearchSort = (typeof SEARCH_SORTS)[number];
@@ -61,20 +63,60 @@ export const searchFiltersSchema = z
 export type SearchFiltersInput = z.input<typeof searchFiltersSchema>;
 export type SearchFilters = z.output<typeof searchFiltersSchema>;
 
+/** Instagram handle: letters, numbers, dots and underscores, up to 30 (Instagram's own rule). */
+const INSTAGRAM_HANDLE = /^@?([A-Za-z0-9._]{1,30})$/;
+/** instagram.com/<handle> links pasted into the field. */
+const INSTAGRAM_URL = /^(?:https?:\/\/)?(?:www\.)?instagram\.com\/([A-Za-z0-9._]{1,30})\/?(?:\?.*)?$/i;
+
+/** Recommend a place "Where": the first known Pakistani city named in the text, if any. */
+export function cityFromArea(area: string): string | undefined {
+  const parts = area.split(',').map((p) => p.trim().toLowerCase()).reverse();
+  for (const part of parts) {
+    const city = PK_CITIES.find((c) => c.name.toLowerCase() === part);
+    if (city) return city.name;
+  }
+  return undefined;
+}
+
 /**
- * "Recommend a service". `kind` is "Things to do (Moment experience)" or
- * "Business services (Moment Business)" and narrows the category picker.
+ * Recommend a place v2 (2010:2452 Type, 2010:2502 Details). One "Phone or
+ * Instagram" field: a Pakistani number goes to `contactPhone`, anything that
+ * looks like a handle (or an instagram.com link) to `contactHandle`. "Other"
+ * in the category sheet ('other') leaves `categoryId` empty.
  */
-export const recommendPlaceSchema = z.object({
-  kind: z.enum(['experience', 'service'], { message: 'Pick what kind of service this is' }),
-  name: requiredText('Name', LIMITS.recommendationName),
-  categoryId: uuidSchema.optional(),
-  city: requiredText('City', { max: 80 }),
-  address: optionalText(200, 'Address'),
-  contactPhone: optionalPkPhoneSchema,
-  note: optionalText(LIMITS.recommendationNote, 'Notes'),
-  location: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).optional(),
-});
+export const recommendPlaceSchema = z
+  .object({
+    type: z.enum(['shop', 'solo_pro'], { message: 'Pick a business or a solo pro' }),
+    name: requiredText('Name', LIMITS.recommendationName),
+    /** A category id, or 'other'. */
+    categoryId: z.union([uuidSchema, z.literal('other')], { message: 'Pick a category' }),
+    area: requiredText('Where', { max: 200 }),
+    contact: z.string().trim().max(80).optional(),
+    note: optionalText(LIMITS.recommendationNote, 'Why you love it'),
+  })
+  .transform(({ contact, categoryId, ...form }, ctx) => {
+    let contactPhone: string | undefined;
+    let contactHandle: string | undefined;
+    if (contact) {
+      const looksLikePhone = /^[+\d][\d\s-]*$/.test(contact);
+      const handle = contact.match(INSTAGRAM_URL)?.[1] ?? (looksLikePhone ? undefined : contact.match(INSTAGRAM_HANDLE)?.[1]);
+      if (looksLikePhone) {
+        contactPhone = normalizePkPhone(contact, { allowLandline: true }) ?? undefined;
+        if (!contactPhone) ctx.addIssue({ code: 'custom', path: ['contact'], message: 'Enter a valid Pakistani phone number' });
+      } else if (handle && handle.length >= 2) {
+        contactHandle = `@${handle}`;
+      } else {
+        ctx.addIssue({ code: 'custom', path: ['contact'], message: 'Enter a phone number or an Instagram handle' });
+      }
+    }
+    return {
+      ...form,
+      categoryId: categoryId === 'other' ? undefined : categoryId,
+      city: cityFromArea(form.area),
+      contactPhone,
+      contactHandle,
+    };
+  });
 
 export type RecommendPlaceInput = z.input<typeof recommendPlaceSchema>;
 export type RecommendPlace = z.output<typeof recommendPlaceSchema>;

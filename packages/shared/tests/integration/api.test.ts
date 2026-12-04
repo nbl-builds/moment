@@ -446,7 +446,7 @@ describe.skipIf(!url || !key)('API client against local Supabase', () => {
 
     it('recommends a place', async () => {
       const rec = await me.recommendPlace(
-        recommendPlaceSchema.parse({ kind: 'experience', name: 'Pir Sohawa sunset point', city: 'Islamabad', location: { lat: 33.76, lng: 73.12 } }),
+        recommendPlaceSchema.parse({ type: 'solo_pro', name: 'Ayesha makeup studio', categoryId: 'other', area: 'DHA Phase 5, Lahore', contact: '@ayesha.mua' }),
       );
       expect(rec.status).toBe('new');
     });

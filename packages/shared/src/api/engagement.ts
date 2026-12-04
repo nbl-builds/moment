@@ -1,4 +1,3 @@
-import { toGeoPoint } from '../types';
 import type { BucketListItemForm, BucketListNameForm, BucketListVisibility, RecommendPlace } from '../validation/discovery';
 import type { QuizAnswers, QuizScores } from '../quiz';
 import type { ReviewForm } from '../validation/social';
@@ -192,7 +191,7 @@ export function createEngagementApi(db: MomentSupabaseClient) {
       },
     },
 
-    /** "Recommend a service". */
+    /** Recommend a place (2010:2502). */
     recommendPlace: async (form: RecommendPlace) => {
       const userId = await requireUserId(db);
       return unwrap(
@@ -200,16 +199,14 @@ export function createEngagementApi(db: MomentSupabaseClient) {
           .from('place_recommendations')
           .insert({
             user_id: userId,
+            provider_type: form.type,
             name: form.name,
-            city: form.city,
             category_id: form.categoryId ?? null,
-            address: form.address ?? null,
+            area: form.area,
+            city: form.city ?? null,
             contact_phone: form.contactPhone ?? null,
-            // The type picker has no column of its own; keep it with the note for the Moment team.
-            note: [`Type: ${form.kind === 'experience' ? 'Things to do' : 'Business services'}`, form.note]
-              .filter(Boolean)
-              .join('\n'),
-            geo: form.location ? toGeoPoint(form.location.lat, form.location.lng) : null,
+            contact_handle: form.contactHandle ?? null,
+            note: form.note ?? null,
           })
           .select('id, status, created_at')
           .single(),

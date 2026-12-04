@@ -3,11 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showToast } from '@/components/toast';
 import { Icon } from '@/components/ui/icon';
-import { Button, DatePickerSheet, PageTitle, TextField, Toggle, V2Text } from '@/components/v2';
+import { Button, DatePickerSheet, MessageScreen, PageTitle, TextField, Toggle, V2Text } from '@/components/v2';
 import { toAvatar } from '@/features/groups/components/people';
 import { firstName } from '@/features/groups/labels';
 import { useListing } from '@/features/booking/queries';
@@ -105,6 +105,16 @@ export default function CreatePlanScreen() {
     if (userId === me) return;
     setLeft((l) => (l.includes(userId) ? l.filter((x) => x !== userId) : [...l, userId]));
   };
+
+  if (!g) {
+    return group.isError ? (
+      <MessageScreen title="Couldn’t open this group" body="Check your connection and try again." action={{ label: 'Try again', onPress: () => void group.refetch() }} />
+    ) : (
+      <View style={[styles.screen, styles.loading]}>
+        <ActivityIndicator color={v2Colors.dark} accessibilityLabel="Loading" />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.screen}>
@@ -270,6 +280,7 @@ function DateField({ label, value, onPress }: { label: string; value: string | n
 }
 
 const styles = StyleSheet.create({
+  loading: { alignItems: 'center', justifyContent: 'center' },
   screen: { flex: 1, backgroundColor: v2Colors.bg },
   flex: { flex: 1 },
   pressed: { opacity: v2Opacity.pressed },

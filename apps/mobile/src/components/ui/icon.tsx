@@ -1,8 +1,6 @@
 import { buttonIcon, colors, v2Colors, type ColorToken, type V2ColorToken } from '@moment/shared';
 import { Image } from 'expo-image';
-import { useEffect } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { icons, type IconName } from './icons';
 
 export interface IconProps {
@@ -39,26 +37,6 @@ export function Icon({ name, size = buttonIcon.size, color, v2Color, style, acce
         tintColor={tint}
       />
     </View>
-  );
-}
-
-const SPIN_MS = 800;
-
-/** The Figma loading indicator, spinning. */
-export function Spinner({ size = buttonIcon.size, color }: Pick<IconProps, 'size' | 'color'>) {
-  const rotation = useSharedValue(0);
-
-  useEffect(() => {
-    rotation.value = withRepeat(withTiming(360, { duration: SPIN_MS, easing: Easing.linear }), -1);
-    return () => cancelAnimation(rotation);
-  }, [rotation]);
-
-  const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }] }));
-
-  return (
-    <Animated.View style={spin} accessibilityRole="progressbar" accessibilityLabel="Loading">
-      <Icon name="spinner" size={size} color={color} />
-    </Animated.View>
   );
 }
 

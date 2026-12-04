@@ -509,6 +509,8 @@ export function createChatApi(db: MomentSupabaseClient) {
         typing?: (e: { userId: string }) => void;
         /** Group chats: someone voted on a chat vote or a suggestion (refetch it). */
         vote?: (e: { kind: 'poll' | 'suggestion'; id: string }) => void;
+        /** Who has this chat open right now (Realtime presence; you included once tracked). */
+        online?: (userIds: string[]) => void;
       },
       me?: string,
     ) => {
@@ -517,7 +519,12 @@ export function createChatApi(db: MomentSupabaseClient) {
       void db.realtime.setAuth().then(() => {
         if (closed) return;
         channel = db
-          .channel(`conversation:${conversationId}`, { config: { private: true, broadcast: { self: false } } })
+          .channel(`conversation:${conversationId}`, {
+            config: { private: true, broadcast: { self: false }, ...(me && on.online ? { presence: { key: me } } : {}) },
+          })
+          .on('presence', { event: 'sync' }, () => {
+            if (channel) on.online?.(Object.keys(channel.presenceState()));
+          })
           .on('broadcast', { event: 'INSERT' }, ({ payload }) => {
             const record = (payload as { record?: Message }).record;
             if (record) on.message?.({ type: 'INSERT', message: record });
@@ -534,7 +541,9 @@ export function createChatApi(db: MomentSupabaseClient) {
             const { kind, id } = payload as { kind?: string; id?: string };
             if ((kind === 'poll' || kind === 'suggestion') && id) on.vote?.({ kind, id });
           })
-          .subscribe();
+          .subscribe((status) => {
+            if (status === 'SUBSCRIBED' && me && on.online && channel) void channel.track({ online_at: new Date().toISOString() });
+          });
       });
       return {
         typing: () => {

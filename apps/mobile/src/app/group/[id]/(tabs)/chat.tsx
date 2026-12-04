@@ -59,7 +59,7 @@ function GroupChat({ groupId, me }: { groupId: string; me: string }) {
       void queryClient.invalidateQueries({ queryKey: e.kind === 'poll' ? insideKeys.polls(groupId) : insideKeys.suggestions(groupId) }),
     [queryClient, groupId],
   );
-  const chat = useLiveChat(conversation.data, me, onVote);
+  const chat = useLiveChat(conversation.data, me, onVote, { presence: true });
   const suggestions = useSuggestions(groupId);
   const [pollOpen, setPollOpen] = useState(false);
   useHideTabBarWhile(pollOpen);
@@ -106,10 +106,11 @@ function GroupChat({ groupId, me }: { groupId: string; me: string }) {
     if (row.kind === 'message') return <Bubble item={row.item} />;
     if (row.kind === 'suggestion') {
       const s = suggestions.data?.find((x) => x.id === row.suggestionId);
-      return s ? <SuggestionCard s={s} memberIds={memberIds} sender={senderOf(row.senderId)} mine={row.senderId === me} onOpen={() => router.navigate({ pathname: '/group/[id]/suggestions', params: { id: groupId } })} /> : null;
+      if (!s) return <CardState query={suggestions} what="suggestion" />;
+      return <SuggestionCard s={s} memberIds={memberIds} sender={senderOf(row.senderId)} mine={row.senderId === me} onOpen={() => router.navigate({ pathname: '/group/[id]/suggestions', params: { id: groupId } })} />;
     }
     const poll = polls.data?.find((p) => p.id === row.pollId);
-    if (!poll) return null;
+    if (!poll) return <CardState query={polls} what="poll" />;
     return (
       <PollCard
         poll={poll}
@@ -181,18 +182,22 @@ function GroupChat({ groupId, me }: { groupId: string; me: string }) {
     );
   }
 
+  // "· 2 online" once someone else has the chat open (you count too).
+  const onlineCount = chat.online.filter((id) => memberIds.includes(id)).length;
+  const status = onlineCount >= 2 ? `${memberCount(active.length)} · ${onlineCount} online` : memberCount(active.length);
+
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={[styles.header, { paddingTop: insets.top + v2Space.headerTop }]}>
         <BackButton />
-        <View style={styles.who} accessible accessibilityRole="header" accessibilityLabel={`${g?.name ?? 'Group chat'}, ${memberCount(active.length)}`}>
+        <View style={styles.who} accessible accessibilityRole="header" accessibilityLabel={`${g?.name ?? 'Group chat'}, ${status}`}>
           <View style={styles.avatar}>{cover ? <Image source={cover} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>
           <View style={styles.flex}>
             <V2Text variant="body16Bold" color="dark" numberOfLines={1}>
               {g?.name ?? ' '}
             </V2Text>
             <V2Text variant="body12Medium" color="muted" numberOfLines={1}>
-              {memberCount(active.length)}
+              {status}
             </V2Text>
           </View>
         </View>
@@ -382,7 +387,21 @@ function Gap() {
   return <View style={styles.gap} />;
 }
 
+/** A poll or suggestion card whose data hasn't arrived: a spinner, or a retry line when it failed. */
+function CardState({ query, what }: { query: { isPending: boolean; isError: boolean; refetch: () => unknown }; what: string }) {
+  if (query.isPending) return <ActivityIndicator color={v2Colors.dark} style={styles.cardState} accessibilityLabel={`Loading ${what}`} />;
+  if (!query.isError) return null;
+  return (
+    <Pressable onPress={() => void query.refetch()} accessibilityRole="button" style={styles.cardState}>
+      <V2Text variant="body12Medium" color="orangeText" align="center">
+        {`Couldn’t load this ${what}. Tap to try again.`}
+      </V2Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  cardState: { paddingVertical: v2Space.stack },
   screen: { flex: 1, backgroundColor: v2Colors.bg },
   center: { alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1 },

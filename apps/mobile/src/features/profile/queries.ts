@@ -35,7 +35,8 @@ export function useNotifications() {
 
 /** Public app config (offer and reward amounts, social links, support contact, store links). */
 export interface AppSettings {
-  referralReward: number;
+  /** Invite reward, minor units; null hides the amount. */
+  referralReward: number | null;
   /** First booking offer, percent off ("up to 60% off"); null hides the copy. */
   firstBookingDiscountPct: number | null;
   /** Recommend a place reward, minor units; null hides the amount. */
@@ -52,7 +53,7 @@ export function useAppSettings() {
     queryFn: async (): Promise<AppSettings> => {
       const s = (await api.catalog.getPublicSettings()) as Record<string, unknown>;
       return {
-        referralReward: typeof s['referrals.reward_amount'] === 'number' ? s['referrals.reward_amount'] : 50000,
+        referralReward: typeof s['referrals.reward_amount'] === 'number' ? s['referrals.reward_amount'] : null,
         firstBookingDiscountPct: typeof s['offers.first_booking_discount_pct'] === 'number' ? s['offers.first_booking_discount_pct'] : null,
         recommendReward: typeof s['recommendations.reward_amount'] === 'number' ? s['recommendations.reward_amount'] : null,
         socialLinks: (s['app.social_links'] ?? {}) as AppSettings['socialLinks'],

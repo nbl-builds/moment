@@ -1,6 +1,6 @@
 import { adventureQuiz, sidesOf, v2Colors, v2Opacity, v2Quiz, v2Sizes, v2Space, type Side, type SpectrumKey } from '@moment/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { ScreenStatusBar } from '@/lib/status-bar';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -39,7 +39,7 @@ export default function AllTypesScreen() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="dark" />
+      <ScreenStatusBar style="dark" />
       <ScrollView
         contentContainerStyle={{ paddingTop: insets.top + v2Space.headerTop, paddingHorizontal: v2Space.screenX, paddingBottom: insets.bottom + v2Sizes.stickyBarSpace }}
         showsVerticalScrollIndicator={false}

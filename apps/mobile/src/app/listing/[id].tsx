@@ -1,9 +1,9 @@
-import { colors } from '@moment/shared';
+import { v2Colors } from '@moment/shared';
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { ComingNext } from '@/features/placeholders/coming-next';
+import { MessageScreen } from '@/components/v2';
 import { api } from '@/lib/api';
 
 /**
@@ -20,10 +20,18 @@ export default function ListingRedirect() {
     router.replace({ pathname: '/business/[slug]', params: l.type === 'service' ? { slug: l.business.slug, tab: 'services' } : { slug: l.business.slug } });
   }, [l]);
 
-  if (listing.isError) return <ComingNext title="Not found" note="This listing isn’t available any more." />;
+  if (listing.isError) {
+    return (
+      <MessageScreen
+        title="Couldn’t open this listing"
+        body="It may not be available any more, or your connection dropped."
+        action={{ label: 'Try again', onPress: () => void listing.refetch() }}
+      />
+    );
+  }
   return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.backgroundMuted }}>
-      <ActivityIndicator color={colors.secondary} />
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: v2Colors.bg }}>
+      <ActivityIndicator color={v2Colors.dark} />
     </View>
   );
 }

@@ -5,7 +5,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PhotoCard } from '@/components/v2';
+import { EmptyState, PhotoCard } from '@/components/v2';
 import { useLoginSheet } from '@/features/auth/login-sheet-provider';
 import { useMyProfile, useSession } from '@/features/auth/use-session';
 import { useUnread } from '@/features/bookings/queries';
@@ -132,6 +132,22 @@ export default function HomeScreen() {
         <View style={styles.section}>
           <QuizBanner onPress={() => go('/quiz')} />
         </View>
+
+        {(() => {
+          // Every rail hides itself when empty or failed: say why the page is bare.
+          const rails = [data.popular, data.pros, data.trips, data.picks];
+          if (rails.some((q) => q.isPending || (q.data?.length ?? 0) > 0)) return null;
+          const failed = rails.some((q) => q.isError);
+          return (
+            <View style={[styles.section, styles.notice]}>
+              <EmptyState
+                title={failed ? 'Couldn’t load places' : 'Nothing here yet'}
+                body={failed ? 'Check your connection and try again.' : 'We’re still adding places in this city. Try another city or search.'}
+                action={failed ? { label: 'Try again', onPress: () => void data.refresh() } : { label: 'Search', onPress: () => go('/search') }}
+              />
+            </View>
+          );
+        })()}
 
         <Section
           title="Popular near you"
@@ -284,6 +300,7 @@ function ListSkeletons({ count }: { count: number }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: v2Colors.bg },
   categories: { marginTop: v2Home.sectionGap },
+  notice: { paddingHorizontal: v2Space.screenX },
   section: { marginTop: v2Home.sectionGap },
   content: { marginTop: v2Home.headerToContent },
   list: { gap: v2Home.listGap, paddingHorizontal: v2Space.screenX },

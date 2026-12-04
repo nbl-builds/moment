@@ -2,7 +2,7 @@ import { formatDistanceKm, formatPrice, v2Colors, v2Listing, v2Opacity, v2Radii,
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { ScreenStatusBar } from '@/lib/status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -420,7 +420,7 @@ export default function BusinessScreen() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style={pinned ? 'dark' : 'light'} />
+      <ScreenStatusBar style={pinned ? 'dark' : 'light'} />
       <ScrollView
         ref={scrollRef}
         showsVerticalScrollIndicator={false}
@@ -479,7 +479,14 @@ export default function BusinessScreen() {
 
       {bar ? <StickyActionBar label={bar.label} value={bar.value} action={bar.action} /> : null}
 
-      <ShareSheet visible={sheet === 'share'} onClose={() => setSheet(null)} title={`${biz.name} on Moment`} url={businessLink(biz.slug)} />
+      <ShareSheet
+        visible={sheet === 'share'}
+        onClose={() => setSheet(null)}
+        title={`${biz.name} on Moment`}
+        url={businessLink(biz.slug)}
+        target={{ kind: 'business', id: biz.id }}
+        preview={{ name: biz.name, subtitle, image: biz.logo_url ?? biz.cover_url }}
+      />
       <BottomSheet
         visible={sheet === 'not-eligible'}
         onRequestClose={() => setSheet(null)}
@@ -518,7 +525,7 @@ function Rows({ loading, error, onRetry, empty, children }: { loading: boolean; 
 function LoadingPage({ heroHeight }: { heroHeight: number }) {
   return (
     <View style={styles.screen}>
-      <StatusBar style="light" />
+      <ScreenStatusBar style="light" />
       <Skeleton width="100%" height={heroHeight} radius={0} />
       <View style={styles.sheet}>
         <Skeleton width="100%" height={L.logo + L.identityPadding * 2 + 40} radius={v2Radii.card} />

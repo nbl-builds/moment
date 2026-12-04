@@ -136,6 +136,14 @@ select ok(
   exists (select 1 from public.get_available_times('22222222-0000-4000-e000-000000000002',
             ((now() at time zone 'Asia/Karachi')::date + 1)) where starts_at = pg_temp.tomorrow_at('11:00')),
   '11:00 is still free');
+select ok(
+  exists (select 1 from public.get_taken_times('22222222-0000-4000-e000-000000000002',
+            ((now() at time zone 'Asia/Karachi')::date + 1)) where starts_at = pg_temp.tomorrow_at('10:00')),
+  'Pick a time: 10:00 shows as taken');
+select ok(
+  not exists (select 1 from public.get_taken_times('22222222-0000-4000-e000-000000000002',
+                ((now() at time zone 'Asia/Karachi')::date + 1)) where starts_at = pg_temp.tomorrow_at('11:00')),
+  'Pick a time: a free time is not taken');
 
 select pg_temp.login('22222222-0000-4000-a000-000000000004');
 select throws_ok(

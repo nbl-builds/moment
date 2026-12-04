@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showToast } from '@/components/toast';
 import { Icon } from '@/components/ui/icon';
@@ -109,7 +109,15 @@ export default function WriteReviewScreen() {
         <BackButton />
         <PageTitle title="Write a review" />
 
-        {loading ? null : !biz || !visit ? (
+        {loading ? (
+          <ActivityIndicator color={v2Colors.dark} style={styles.spinner} accessibilityLabel="Loading" />
+        ) : business.isError || reviewable.isError ? (
+          <EmptyState
+            title="Couldn’t load this"
+            body="Check your connection and try again."
+            action={{ label: 'Try again', onPress: () => void Promise.all([business.refetch(), reviewable.refetch()]) }}
+          />
+        ) : !biz || !visit ? (
           <EmptyState
             title="Nothing to review yet"
             body={biz ? `You can review ${biz.name} after a visit you booked on Moment.` : 'Check your connection and try again.'}
@@ -221,6 +229,7 @@ export default function WriteReviewScreen() {
 }
 
 const styles = StyleSheet.create({
+  spinner: { marginTop: v2Space.titleTop },
   screen: { flex: 1, backgroundColor: v2Colors.bg },
   content: { paddingHorizontal: v2Space.screenX },
   stack: { gap: v2Space.stack },
