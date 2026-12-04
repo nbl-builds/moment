@@ -7,10 +7,13 @@ import { ApiError, requireUserId, unwrap, unwrapRequired, type MomentSupabaseCli
 
 // Groups, chat and support.
 
+/** Safety settings for public groups; private by default, so they are optional when creating. */
+type GroupSafety = 'requiresApproval' | 'verifiedOnly' | 'womenOnly' | 'hidePhone';
+
 export function createGroupsApi(db: MomentSupabaseClient) {
   return {
     /** "Create new group". The owner membership and group chat are created by trigger. */
-    create: async (form: CreateGroupForm) => {
+    create: async (form: Omit<CreateGroupForm, GroupSafety> & Partial<Pick<CreateGroupForm, GroupSafety>>) => {
       const userId = await requireUserId(db);
       return unwrap(
         db
@@ -27,6 +30,12 @@ export function createGroupsApi(db: MomentSupabaseClient) {
             max_members: form.maxMembers,
             interest_tag_ids: form.interestTagIds,
             cover_url: form.coverUrl ?? null,
+            type: form.type ?? null,
+            // Women only is enforced by approval until gender is known (CNIC verification).
+            requires_approval: (form.requiresApproval ?? true) || (form.womenOnly ?? false),
+            verified_only: form.verifiedOnly ?? false,
+            women_only: form.womenOnly ?? false,
+            hide_phone: form.hidePhone ?? true,
           })
           .select()
           .single(),
@@ -40,7 +49,8 @@ export function createGroupsApi(db: MomentSupabaseClient) {
         db
           .from('group_members')
           .select(
-            `role, status, group:groups!inner(id, name, description, cover_url, created_at, owner_id, visibility, sharing_enabled,
+            `role, status, invited_by, group:groups!inner(id, name, description, cover_url, created_at, owner_id, visibility, sharing_enabled, type,
+              start_date, end_date, destination_city, invite_token, invite_code,
               members:group_members(user_id, status, role, profile:profiles!group_members_user_id_fkey(id, display_name, avatar_url)))`,
           )
           .eq('user_id', userId)
@@ -197,6 +207,45 @@ export function createGroupsApi(db: MomentSupabaseClient) {
       const userId = await requireUserId(db);
       return unwrap(db.from('group_members').insert({ group_id: groupId, user_id: userId, status: 'requested', role: 'member' }));
     },
+
+    /** Group interest picker (Create group 2): tags with a section, in picker order. */
+    interestTags: () =>
+      unwrap(db.from('tags').select('id, slug, name, interest_group').not('interest_group', 'is', null).order('name')),
+
+    /** Discover groups (1977:4443): public groups, near a city first. Guests can browse. */
+    discover: ({ city, query, tag, womenOnly = false, limit = 30 }: { city?: string | null; query?: string; tag?: string | null; womenOnly?: boolean; limit?: number } = {}) =>
+      unwrap(
+        db.rpc('discover_groups', {
+          p_city: city ?? undefined,
+          p_query: query || undefined,
+          p_tag: tag ?? undefined,
+          p_women_only: womenOnly,
+          p_limit: limit,
+        }),
+      ),
+
+    /** "Join" on a public group: 'active' straight away, or 'requested' when the group approves each request. */
+    joinPublic: (groupId: string, interestTagIds: string[] = []) =>
+      unwrap(db.rpc('join_public_group', { p_group_id: groupId, p_interest_tag_ids: interestTagIds })),
+
+    /** Join from invite (1979:4248): the group behind an invite code (8 characters, any case) or an old invite token. Null when it's wrong. */
+    invitePreview: async (token: string) => {
+      const rows = await unwrap(db.rpc('group_invite_preview', { p_token: token }));
+      return rows[0] ?? null;
+    },
+
+    /** "Join <group>" from an invite link; returns the group id. */
+    joinByInvite: (token: string, interestTagIds: string[] = []) =>
+      unwrap(db.rpc('join_group_by_invite', { p_token: token, p_interest_tag_ids: interestTagIds })),
+
+    /** Join requests (1979:4407), for group admins. */
+    joinRequests: (groupId: string) => unwrap(db.rpc('group_join_requests', { p_group_id: groupId })),
+
+    /** Approve (becomes an active member) or decline (the request is removed). */
+    decideRequest: (groupId: string, userId: string, approve: boolean) =>
+      approve
+        ? unwrap(db.from('group_members').update({ status: 'active' }).eq('group_id', groupId).eq('user_id', userId).eq('status', 'requested'))
+        : unwrap(db.from('group_members').delete().eq('group_id', groupId).eq('user_id', userId).eq('status', 'requested')),
 
     /** Accept an invite, or leave. */
     setMyStatus: async (groupId: string, status: 'active' | 'left') => {

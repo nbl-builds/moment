@@ -153,7 +153,9 @@ insert into public.tags (slug, name) values
   ('adventure', 'Adventure'), ('hiking', 'Hiking'), ('nature', 'Nature'), ('water', 'Water'),
   ('heritage', 'Heritage'), ('history', 'History'), ('culture', 'Culture'), ('food', 'Food'),
   ('street-food', 'Street Food'), ('cooking', 'Cooking'), ('art', 'Art'), ('photography', 'Photography'),
-  ('wellness', 'Wellness'), ('beauty', 'Beauty'), ('nightlife', 'Nightlife'), ('family-friendly', 'Family Friendly');
+  ('wellness', 'Wellness'), ('beauty', 'Beauty'), ('nightlife', 'Nightlife'), ('family-friendly', 'Family Friendly')
+-- Hiking, Heritage and Photography also come from migration 041 (group interests).
+on conflict (slug) do nothing;
 
 -- ---------------------------------------------------------------------------
 -- Businesses (creator becomes owner via trigger)

@@ -70,6 +70,11 @@ export const icons = {
   'v2-trash': { source: require('../../../assets/icons/v2-trash.svg') },
   /** Figma: "Huge-icon/interface/outline/more-vertical" (List detail 1999:3281). */
   'v2-more-vertical': { source: require('../../../assets/icons/v2-more-vertical.svg') },
+  /** Group types (Create group 1 1976:4272): Trip crew, Wedding, Fitness, Study. */
+  'v2-backpack': { source: require('../../../assets/icons/v2-backpack.svg') },
+  'v2-diamond': { source: require('../../../assets/icons/v2-diamond.svg') },
+  'v2-activity': { source: require('../../../assets/icons/v2-activity.svg') },
+  'v2-teacher': { source: require('../../../assets/icons/v2-teacher.svg') },
   /** Figma: "Icon/Solid/Search". */
   'v2-search': { source: require('../../../assets/icons/v2-search.svg') },
   /** Figma: "Icon/Solid/Filter". */

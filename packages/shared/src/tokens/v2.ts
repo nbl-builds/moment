@@ -49,6 +49,8 @@ export const v2Colors = {
   socialBorder: palette.v2SocialBorder,
   /** Dashed outline of the "New list" tile (Bucket List 1999:3162). */
   dashedBorder: palette.v2DashedBorder,
+  /** Outlined white buttons ("Join with invite code" 1979:4316, Decline 1979:4407). */
+  outlineBorder: palette.v2OutlineBorder,
 } as const;
 
 export type V2ColorToken = keyof typeof v2Colors;
@@ -66,6 +68,8 @@ export const v2TextStyles = {
   h2: style('h2', fontWeight.bold), // 28 / 1.2
   h3: style('h3', fontWeight.bold), // 24 / 1.5
   h4: style('h4', fontWeight.bold), // 20 / 1.2
+  /** Section titles on Groups ("Coming up", "Your groups" 1969:3843). */
+  body18Bold: style('body18', fontWeight.bold),
   body16: style('body16', fontWeight.regular),
   body16Medium: style('body16', fontWeight.medium),
   body16SemiBold: style('body16', fontWeight.semibold),
@@ -260,6 +264,10 @@ export const v2Sizes = {
   toggleWidth: 52,
   toggleHeight: 32,
   toggleKnob: 26,
+  /** Small toggle (Create group 3 1976:4452): 48 x 28, 22pt knob. */
+  toggleWidthSm: 48,
+  toggleHeightSm: 28,
+  toggleKnobSm: 22,
   checkboxSm: 22,
   checkbox: 24,
   checkboxLg: 26,
@@ -284,6 +292,11 @@ export const v2Sizes = {
   avatarSm: 22,
   avatarLg: 30,
   avatarBorder: 2,
+  /** Discover rows 20 (overlap 6); Join from invite 44 (overlap 13). */
+  avatarXs: 20,
+  avatarXl: 44,
+  avatarOverlapXs: 6,
+  avatarOverlapXl: 13,
   /** Hairline dividers (nav bar top edge). */
   divider: 1,
   /** Field, OTP cell, checkbox and radio borders. */
@@ -957,4 +970,140 @@ export const v2BucketList = {
   buttonGap: 10,
   deleteCircle: 64,
   deleteIcon: 28,
+} as const;
+
+/**
+ * v2 Groups, part a (Groups home 1969:3843, New user 1979:4316, Discover
+ * 1977:4443, Create group 1976:4226 / 4321 / 4400, Join from invite 1979:4248,
+ * Join requests 1979:4407). Measured in the 428 x 926 frame (44pt status bar).
+ */
+export const v2Groups = {
+  /** Header 12 below the status bar; title to subtitle 2; 48pt dark "+" (lime, Bold 24). */
+  headerTop: 12,
+  titleGap: 2,
+  newButton: 48,
+  /** Header (y56) to the segmented control (y136); control to "Coming up" (y212). */
+  headerToTabs: 23,
+  tabsToContent: 24,
+  /** Section titles to their content; sections 20 apart; rows 10 apart. */
+  sectionGap: 14,
+  sectionsGap: 20,
+  rowsGap: 10,
+  /** Coming up hero: 196 tall, radius 24, 16 inset; scrim clear to 15% at 35% to dark 92%. */
+  heroHeight: 196,
+  heroInset: 16,
+  heroScrim: { alphas: [0, 0.15, 0.92] as const, locations: [0, 0.35, 1] as const },
+  heroTextGap: 10,
+  heroPillGap: 8,
+  /** "3 of 4 paid" chip on the hero: white 16%, 10 / 6, radius 14. */
+  heroChipAlpha: 0.16,
+  heroChipX: 10,
+  heroChipY: 6,
+  heroChipRadius: 14,
+  /** Group rows: white, radius 20, 12 padding, 14 gap; 64pt photo (radius 16); lines 4 apart; faces 8 to the caption. */
+  rowRadius: 20,
+  rowPadding: 12,
+  rowGap: 14,
+  rowPhoto: 64,
+  rowPhotoRadius: 16,
+  rowLineGap: 4,
+  rowNameGap: 8,
+  /** New user card: white, radius 20, 16 / 24, 14 gap; buttons 10 apart, outlined key 48 tall with a 1pt ring. */
+  emptyRadius: 20,
+  emptyX: 16,
+  emptyY: 24,
+  emptyGap: 14,
+  emptyButtonsGap: 10,
+  outlineButton: 48,
+  outlineBorder: 1,
+  /** Popular public groups tiles: 188 wide, radius 18; 80pt photo; 12 / 10 text padding, 2 gap; 12 apart. */
+  tileWidth: 188,
+  tileRadius: 18,
+  tilePhoto: 80,
+  tileX: 12,
+  tileY: 10,
+  tileGap: 12,
+  /** Placeholder while a tile loads (80 photo + 10 / 10 padding + two lines). */
+  tileSkeleton: 138,
+  /** Discover: search box white 52, radius 16, 16 side padding, 20pt icon 10 to the text; content blocks 12 apart. */
+  searchHeight: 52,
+  searchRadius: 16,
+  searchX: 16,
+  searchIcon: 20,
+  searchGap: 10,
+  blockGap: 12,
+  chipGap: 8,
+  /** Discover chips: 14 / 9, radius 18. */
+  chipX: 14,
+  chipY: 9,
+  chipRadius: 18,
+  /** Discover rows: radius 20, 12 padding, 12 gap; 72pt photo (radius 16); faces 6 to the pill. */
+  discoverPhoto: 72,
+  discoverGap: 12,
+  discoverMetaGap: 6,
+  /** Join key on a Discover row: 12 / 9, radius 14. */
+  joinX: 12,
+  joinY: 9,
+  joinRadius: 14,
+  /** Create group: steps bar 300 wide from x80 (centred between the close key and the edge), title block 20 below. */
+  stepsWidth: 300,
+  stepsTop: 18,
+  stepsToTitle: 24,
+  /** Cover picker: radius 20, 16 / 12, 14 gap; 52pt soft lime tile, radius 18. */
+  coverRadius: 20,
+  coverX: 16,
+  coverY: 12,
+  coverTile: 52,
+  coverTileRadius: 18,
+  coverPreview: 140,
+  /** Name field: 1.5pt dark ring when filled. Content blocks 12 apart. */
+  formGap: 12,
+  /** Type tiles: 2 columns 10 apart; 14 / 12, radius 18, 6 gap; 36pt icon tile (radius 12) with a 22pt icon. */
+  typeGap: 10,
+  typeX: 14,
+  typeY: 12,
+  typeRadius: 18,
+  typeInnerGap: 6,
+  typeIconTile: 36,
+  typeIconRadius: 12,
+  typeIcon: 22,
+  /** Interests: sections 18 apart, label 10 to chips; chips 16 / 10, radius 20, 8 apart. */
+  interestSectionGap: 18,
+  interestLabelGap: 10,
+  interestX: 16,
+  interestY: 10,
+  interestRadius: 20,
+  interestGap: 8,
+  noteRadius: 20,
+  notePadding: 16,
+  /** Privacy option cards: 16 padding, radius 20, 14 gap. Safety card radius 20, 4 vertical; rows 16 / 12, 12 gap. */
+  optionPadding: 16,
+  optionRadius: 20,
+  optionGap: 14,
+  safetyY: 4,
+  safetyRowX: 16,
+  safetyRowY: 12,
+  safetyRowGap: 12,
+  /** Join from invite: 420pt cover (scrim 40% to 10% at 45% to dark 95%); centred block at y239, 10 gap; sheet from y396, radius 28, 20 / 24, 12 gap. */
+  inviteCover: 420,
+  inviteScrim: { alphas: [0.4, 0.1, 0.95] as const, locations: [0, 0.45, 1] as const },
+  inviteBlockTop: 195,
+  inviteGap: 10,
+  inviteSheetTop: 352,
+  inviteSheetRadius: 28,
+  inviteSheetX: 20,
+  inviteSheetY: 24,
+  inviteSheetGap: 12,
+  inviteActionsGap: 8,
+  /** Join requests: cards 16 padding, radius 20, 12 gap; 48pt avatar; buttons 44 tall, radius 16, 10 apart. */
+  requestPadding: 16,
+  requestRadius: 20,
+  requestGap: 12,
+  requestAvatar: 48,
+  requestPillGap: 6,
+  requestButton: 44,
+  requestButtonRadius: 16,
+  requestButtonsGap: 10,
+  /** Group placeholder (until 8b): 260pt cover. */
+  placeholderCover: 260,
 } as const;
