@@ -316,3 +316,28 @@ pnpm exec supabase seed buckets --linked
 ```
 The seed is not idempotent (fixed ids): run it once per project. The trek's
 date is the next Fairy Meadows slot at least 2 days after loading.
+
+## Group Trips data on staging (Phase 9)
+
+Loaded 2026-12-04 with Phase 9: migration `20261207000046_group_trips.sql`
+(itinerary days, `listings.is_group_trip`, `bookings.payer_mode`, hosted trip
+groups per departure, `trip_updates`, `trip_packing_ticks`, `book_trip_seats`,
+`trip_departures`, `my_trip_groups`), then the seed `supabase/seeds/v2_trips.sql`
+on its own in one transaction (multi-day trips in every city, solo guides
+Daniyal Shah and Zubair Baloch, host logins `host.<company>@moment.test`, Ali's
+Hunza trip group with updates and chat). Its last section brings the older
+trips up to date (highlights, six photos, itineraries; single-day trips' stops
+on Day 1) and gives solo pros and tour companies a gallery; every statement
+there only fills what is missing; the rest of the seed has fixed ids, so run it once per project. It needs the v2 providers, groups and plans
+seeds first. Checked after loading: 20 open trips, 2 guide trips, 1 trip group
+(Hunza 18 Dec 06:00, 12 of 20 booked) with 3 updates, no trip step without a
+day, no trip under six photos. One staging-only business without photos
+(`ali-hunza-treks`, a portal sign-up test with no listings) is not seed data
+and was left alone:
+```bash
+pnpm exec supabase db push --linked --dry-run
+pnpm exec supabase db push --linked
+{ echo "begin;"; cat supabase/seeds/v2_trips.sql; echo "commit;"; } > /tmp/v2_trips_tx.sql
+pnpm exec supabase db query --linked -f /tmp/v2_trips_tx.sql
+pnpm exec supabase seed buckets --linked
+```
