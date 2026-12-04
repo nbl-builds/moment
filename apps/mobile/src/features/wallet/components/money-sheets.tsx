@@ -1,7 +1,7 @@
 import { formatPrice, PAYMENT_METHODS, parsePriceInput, v2Colors, v2Opacity, v2Space, v2Wallet as W } from '@moment/shared';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { showToast } from '@/components/toast';
 import { BottomSheet, Button, ListRowTile, RadioRow, TextField, V2Text } from '@/components/v2';
 import { methodTile, methodTitle, usePaymentMethods } from '@/features/payment-methods/queries';
@@ -166,7 +166,7 @@ export function WithdrawSheet({ visible, balance, onClose }: { visible: boolean;
       title="Withdraw"
       subtitle={`Available ${formatPrice(balance)}. Money goes to your JazzCash or Easypaisa account.`}
       footer={
-        accounts.length ? (
+        accounts.length || !saved.isSuccess ? (
           <Button label="Withdraw" onPress={() => void submit()} disabled={!ready} loading={busy} />
         ) : (
           <Button
@@ -198,6 +198,14 @@ export function WithdrawSheet({ visible, balance, onClose }: { visible: boolean;
               ))}
             </View>
           </>
+        ) : saved.isPending ? (
+          <ActivityIndicator color={v2Colors.dark} accessibilityLabel="Loading your accounts" />
+        ) : saved.isError ? (
+          <Pressable onPress={() => void saved.refetch()} accessibilityRole="button">
+            <V2Text variant="body14Medium" color="orangeText">
+              Couldn’t load your accounts. Tap to try again.
+            </V2Text>
+          </Pressable>
         ) : (
           <V2Text variant="body14Medium" color="muted">
             Save a JazzCash or Easypaisa account in Payment methods first.

@@ -57,6 +57,12 @@ export function createBookingsApi(db: MomentSupabaseClient) {
         db.rpc('get_available_times', { p_listing_id: listingId, p_date: date, p_option_id: optionId, p_staff_id: staffId }),
       ),
 
+    /** Pick a time: start times inside opening hours where nobody is free (shown dashed). */
+    listTakenTimes: async ({ listingId, date, optionId }: { listingId: string; date: string; optionId?: string }) => {
+      const rows = await unwrap(db.rpc('get_taken_times', { p_listing_id: listingId, p_date: date, p_option_id: optionId }));
+      return rows.map((r) => r.starts_at);
+    },
+
     /** Confirm & Pay. Pass the output of `createBookingSchema`. Retrying with the same idempotency key is safe. */
     create: (form: CreateBookingForm) => unwrap(db.rpc('create_booking', toCreateBookingArgs(form))),
 

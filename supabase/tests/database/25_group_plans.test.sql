@@ -201,6 +201,19 @@ select ok(
    where m.event = 'plan' and m.topic = 'group:00000000-0000-4000-7100-000000000011'
      and m.payload ->> 'id' = '00000000-0000-4000-7400-000000000001') > 0,
   'paid shares are broadcast to the group');
+
+-- Checklist ticks go out too (migration 050).
+create temp table t_before as
+select count(*) as n from realtime.messages m
+where m.event = 'plan' and m.topic = 'group:00000000-0000-4000-7100-000000000011'
+  and m.payload ->> 'id' = '00000000-0000-4000-7400-000000000001';
+update public.group_plan_tasks set done_at = null, done_by = null
+where plan_id = '00000000-0000-4000-7400-000000000001' and title = 'Warm jacket';
+select ok(
+  (select count(*) from realtime.messages m
+   where m.event = 'plan' and m.topic = 'group:00000000-0000-4000-7100-000000000011'
+     and m.payload ->> 'id' = '00000000-0000-4000-7400-000000000001') > (select n from t_before),
+  'checklist changes are broadcast to the group');
 select ok(private.realtime_group_topic_allowed('group:00000000-0000-4000-7100-000000000011') is false, 'the topic needs a signed-in member');
 select pg_temp.login('00000000-0000-4000-a000-000000000099');
 select ok(private.realtime_group_topic_allowed('group:00000000-0000-4000-7100-000000000011'), 'members may receive the group topic');

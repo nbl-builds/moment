@@ -1,9 +1,9 @@
-import { colors, toLocalDate } from '@moment/shared';
+import { toLocalDate, v2Colors } from '@moment/shared';
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { Button } from '@/components/ui';
+import { MessageScreen } from '@/components/v2';
 import { showToast } from '@/components/toast';
 import { toDraftVisit } from '@/features/booking/chain';
 import { bookingDraft, type DraftVisit } from '@/features/booking/draft';
@@ -11,7 +11,6 @@ import { clock, shortDay } from '@/features/booking/format';
 import { stillFree } from '@/features/booking/queries';
 import { serviceCart } from '@/features/business/cart';
 import { isHomeVisit, planPeriodLabel } from '@/features/business/labels';
-import { ComingNext } from '@/features/placeholders/coming-next';
 import { api } from '@/lib/api';
 
 /**
@@ -89,14 +88,16 @@ export default function BookingEntry() {
 
   if (start.isError) {
     return (
-      <ComingNext title="Booking" note={start.error instanceof Error ? start.error.message : 'Couldn’t start the booking.'}>
-        <Button label="Try again" variant="dark" size="small" onPress={() => start.refetch()} style={styles.retry} />
-      </ComingNext>
+      <MessageScreen
+        title="Couldn’t start the booking"
+        body={start.error instanceof Error ? start.error.message : 'Check your connection and try again.'}
+        action={{ label: 'Try again', onPress: () => void start.refetch() }}
+      />
     );
   }
   return (
     <View style={styles.loading}>
-      <ActivityIndicator color={colors.secondary} />
+      <ActivityIndicator color={v2Colors.dark} />
     </View>
   );
 }
@@ -163,10 +164,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.backgroundMuted,
-  },
-  retry: {
-    alignSelf: 'flex-start',
-    marginTop: 24,
+    backgroundColor: v2Colors.bg,
   },
 });

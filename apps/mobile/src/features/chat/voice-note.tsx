@@ -1,7 +1,8 @@
-import { colors } from '@moment/shared';
+import { v2Colors, v2VoiceNote as V } from '@moment/shared';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Icon, Text } from '@/components/ui';
+import { Icon } from '@/components/ui';
+import { V2Text } from '@/components/v2';
 
 const fmt = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000));
@@ -45,84 +46,45 @@ export function VoiceNote({ uri, durationMs, mine }: { uri: string; durationMs: 
       <View style={styles.track}>
         <View style={[styles.fill, mine && styles.fillMine, { width: `${Math.min(100, progress * 100)}%` }]} />
       </View>
-      <Text variant="body12" weight="medium" color={mine ? 'white' : 'secondaryTint2'}>
+      <V2Text variant="body12Medium" color={mine ? 'textOnDark' : 'muted'}>
         {fmt(playing || status.currentTime > 0 ? status.currentTime * 1000 : durationMs)}
-      </Text>
-      <Icon name="mic" size={16} color={mine ? 'white' : 'secondaryTint2'} />
+      </V2Text>
+      <Icon name="mic" size={V.mic} v2Color={mine ? 'textOnDark' : 'muted'} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   note: {
-    width: 220,
-    height: 56,
-    borderRadius: 28,
+    width: V.width,
+    height: V.height,
+    borderRadius: V.radius,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    gap: 10,
+    paddingHorizontal: V.paddingX,
+    gap: V.gap,
   },
-  mine: {
-    backgroundColor: colors.secondary,
-    borderBottomRightRadius: 4,
-  },
-  theirs: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 5,
-  },
-  play: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  playMine: {
-    backgroundColor: colors.primary,
-  },
-  playTheirs: {
-    backgroundColor: colors.secondary,
-  },
+  mine: { backgroundColor: v2Colors.dark, borderBottomRightRadius: V.tailMine },
+  theirs: { backgroundColor: v2Colors.card, borderTopLeftRadius: V.tailTheirs },
+  play: { width: V.play, height: V.play, borderRadius: V.play / 2, alignItems: 'center', justifyContent: 'center' },
+  playMine: { backgroundColor: v2Colors.lime },
+  playTheirs: { backgroundColor: v2Colors.dark },
   triangle: {
-    marginLeft: 3,
+    marginLeft: V.triangleNudge,
     width: 0,
     height: 0,
-    borderTopWidth: 7,
-    borderBottomWidth: 7,
-    borderLeftWidth: 11,
+    borderTopWidth: V.triangleHalf,
+    borderBottomWidth: V.triangleHalf,
+    borderLeftWidth: V.triangleWidth,
     borderTopColor: 'transparent',
     borderBottomColor: 'transparent',
-    borderLeftColor: colors.white,
+    borderLeftColor: v2Colors.card,
   },
-  triangleMine: {
-    borderLeftColor: colors.secondary,
-  },
-  pause: {
-    flexDirection: 'row',
-    gap: 4,
-  },
-  pauseBar: {
-    width: 4,
-    height: 13,
-    borderRadius: 1,
-    backgroundColor: colors.white,
-  },
-  barMine: {
-    backgroundColor: colors.secondary,
-  },
-  track: {
-    flex: 1,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.secondaryTint3,
-    overflow: 'hidden',
-  },
-  fill: {
-    height: 4,
-    backgroundColor: colors.secondary,
-  },
-  fillMine: {
-    backgroundColor: colors.primary,
-  },
+  triangleMine: { borderLeftColor: v2Colors.dark },
+  pause: { flexDirection: 'row', gap: V.pauseGap },
+  pauseBar: { width: V.pauseBarWidth, height: V.pauseBarHeight, borderRadius: V.pauseRadius, backgroundColor: v2Colors.card },
+  barMine: { backgroundColor: v2Colors.dark },
+  track: { flex: 1, height: V.track, borderRadius: V.track / 2, backgroundColor: v2Colors.subtle, overflow: 'hidden' },
+  fill: { height: V.track, backgroundColor: v2Colors.dark },
+  fillMine: { backgroundColor: v2Colors.lime },
 });

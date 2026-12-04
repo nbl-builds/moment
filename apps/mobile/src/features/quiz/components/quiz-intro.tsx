@@ -1,7 +1,7 @@
 import { adventureQuiz, typeByCode, v2Colors, v2Opacity, v2Quiz, v2Radii, v2Sizes, v2Space } from '@moment/shared';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StatusBar } from 'expo-status-bar';
+import { ScreenStatusBar } from '@/lib/status-bar';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, V2Text } from '@/components/v2';
@@ -30,7 +30,7 @@ export function QuizIntro({ onStart, onLater, answered }: QuizIntroProps) {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="light" />
+      <ScreenStatusBar style="light" />
       <View style={styles.photo}>
         <Image source={QUIZ_INTRO_PHOTO} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityIgnoresInvertColors />
         <LinearGradient

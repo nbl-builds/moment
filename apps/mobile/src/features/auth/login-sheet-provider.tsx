@@ -26,7 +26,7 @@ interface LoginSheetContextValue {
 const LoginSheetContext = createContext<LoginSheetContextValue | null>(null);
 
 /** Screens that are not worth coming back to after signing in. */
-const NO_RETURN = new Set(['/', '/onboarding', '/get-started', '/home', '/sign-in-email', '/sign-in-phone', '/verify-code']);
+const NO_RETURN = new Set(['/', '/onboarding', '/home', '/sign-in-email', '/sign-in-phone', '/verify-code']);
 
 /**
  * Hosts the single v2 "Login to book" sheet (2009:3958) above every screen.

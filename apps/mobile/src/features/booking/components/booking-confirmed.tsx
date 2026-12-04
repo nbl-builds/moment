@@ -1,7 +1,7 @@
 import { formatPrice, v2Booking, v2Colors, v2Opacity, v2Radii, v2Sizes, v2Space } from '@moment/shared';
 import { createEventInCalendarAsync } from 'expo-calendar/legacy';
 import { Image } from 'expo-image';
-import { StatusBar } from 'expo-status-bar';
+import { ScreenStatusBar } from '@/lib/status-bar';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -87,7 +87,7 @@ export function BookingConfirmed({ info, onViewBooking, onDone }: { info: Confir
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="light" />
+      <ScreenStatusBar style="light" />
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + B.doneTop }]} showsVerticalScrollIndicator={false}>
         <View style={styles.check} accessible={false}>
           <V2Text variant="h1" color="dark">

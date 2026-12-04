@@ -10,7 +10,6 @@ export type TripCardData = Awaited<ReturnType<typeof api.catalog.groupTrips>>[nu
 export type PickData = Awaited<ReturnType<typeof api.catalog.justForYou>>[number];
 /** Old listing and host cards, still used by Search results, bucket lists and groups until their v2 phases. */
 export type ListingCardData = Awaited<ReturnType<typeof api.catalog.popularActivities>>[number];
-export type HostCardData = Awaited<ReturnType<typeof api.catalog.topHosts>>[number];
 
 /** Cards per Home rail; Just for you shows three rows (1988:4024). */
 const RAIL = 10;

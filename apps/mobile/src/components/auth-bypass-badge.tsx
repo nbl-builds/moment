@@ -1,8 +1,8 @@
-import { colors, radii, spacing } from '@moment/shared';
+import { radii, spacing, v2Colors } from '@moment/shared';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AUTH_BYPASS } from '@/lib/auth-bypass';
-import { Text } from './ui';
+import { V2Text } from './v2/text';
 
 /**
  * Small "Auth bypass" pill, shown on every screen while the dev auth bypass is
@@ -19,9 +19,9 @@ export function AuthBypassBadge() {
       style={[styles.badge, { bottom: Math.max(insets.bottom - 32, spacing.xxs) }]}
       accessibilityLabel="Auth bypass is on"
     >
-      <Text variant="body10" weight="bold" color="onThird">
+      <V2Text variant="body10Bold" color="dark">
         Auth bypass
-      </Text>
+      </V2Text>
     </View>
   );
 }
@@ -33,7 +33,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xxs,
     borderRadius: radii.pill,
-    backgroundColor: colors.third,
+    backgroundColor: v2Colors.orange,
     zIndex: 1000,
     elevation: 1000,
   },

@@ -48,31 +48,40 @@ describe('search filters', () => {
 });
 
 describe('recommend a place', () => {
-  it('parses the Recommend a service form', () => {
-    expect(
-      recommendPlaceSchema.parse({
-        kind: 'service',
-        name: '  Kohsar Market Barber ',
-        city: 'Islamabad',
-        contactPhone: '051 2345678',
-        note: '',
-      }),
-    ).toEqual({
-      kind: 'service',
-      name: 'Kohsar Market Barber',
+  const base = { type: 'shop', name: '  Little Chefs cooking class ', categoryId: 'other', area: 'F-6 Markaz, Islamabad' } as const;
+
+  it('parses the v2 form and finds the city in Where', () => {
+    expect(recommendPlaceSchema.parse({ ...base, contact: '', note: '' })).toEqual({
+      type: 'shop',
+      name: 'Little Chefs cooking class',
+      categoryId: undefined,
+      area: 'F-6 Markaz, Islamabad',
       city: 'Islamabad',
-      contactPhone: '+92512345678',
-      address: undefined,
+      contactPhone: undefined,
+      contactHandle: undefined,
       note: undefined,
     });
   });
 
-  it('requires kind, name and city', () => {
-    const result = recommendPlaceSchema.safeParse({ name: 'X', city: '' });
+  it('sends a phone number to contactPhone and a handle to contactHandle', () => {
+    expect(recommendPlaceSchema.parse({ ...base, contact: '0300 1234567' }).contactPhone).toBe('+923001234567');
+    expect(recommendPlaceSchema.parse({ ...base, contact: '@littlechefs.isb' }).contactHandle).toBe('@littlechefs.isb');
+    expect(recommendPlaceSchema.parse({ ...base, contact: 'https://instagram.com/littlechefs.isb/' }).contactHandle).toBe('@littlechefs.isb');
+    expect(recommendPlaceSchema.safeParse({ ...base, contact: '12345' }).success).toBe(false);
+    expect(recommendPlaceSchema.safeParse({ ...base, contact: 'not a handle!' }).success).toBe(false);
+  });
+
+  it('leaves city empty when Where names no known city', () => {
+    expect(recommendPlaceSchema.parse({ ...base, area: 'Near Daman-e-Koh' }).city).toBeUndefined();
+  });
+
+  it('requires type, name, category and where', () => {
+    const result = recommendPlaceSchema.safeParse({ name: 'X', area: '' });
     const messages = result.error?.issues.map((i) => i.message);
-    expect(messages).toContain('Pick what kind of service this is');
+    expect(messages).toContain('Pick a business or a solo pro');
     expect(messages).toContain('Name must be at least 2 characters');
-    expect(messages).toContain('City is required');
+    expect(messages).toContain('Pick a category');
+    expect(messages).toContain('Where is required');
   });
 });
 

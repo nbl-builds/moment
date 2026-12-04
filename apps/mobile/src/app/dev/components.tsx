@@ -1,5 +1,6 @@
 import { v2Sizes, v2Space } from '@moment/shared';
 import { useState, type ReactNode } from 'react';
+import { Redirect } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import {
   BackButton,
@@ -50,7 +51,13 @@ function Section({ title, note, children }: { title: string; note?: string; chil
   );
 }
 
-export default function DevComponentsScreen() {
+/** Development builds only: release builds (staging, production) send the route Home. */
+export default function DevComponentsRoute() {
+  if (!__DEV__) return <Redirect href="/home" />;
+  return <DevComponentsScreen />;
+}
+
+function DevComponentsScreen() {
   const [loading, setLoading] = useState(false);
   const [taps, setTaps] = useState(0);
   const [overlay, setOverlay] = useState<DevOverlay>('none');

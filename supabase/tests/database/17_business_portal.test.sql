@@ -51,6 +51,39 @@ select is(public.record_listing_view(:walk, null, 'install-abc-123'), false, 'sa
 select pg_temp.logout();
 
 -- Inbox
+-- The integration suite (portal.test.ts) chats in these conversations and marks
+-- them read. Put back the portal_demo seed state (rolled back at the end) so the
+-- counts below don't depend on what ran before.
+delete from public.messages m
+using public.conversations c
+where c.id = m.conversation_id and c.business_id = :biz
+  and m.body not in (
+    'Assalam o alaikum! Is the food walk okay for my 70 year old father? He walks slowly.',
+    'Walaikum assalam Hamza! Absolutely, it is about 2 km with lots of stops. We will keep a gentle pace.',
+    'Thank you! Also, can we skip the spicy stops?', 'And is there parking near Delhi Gate?',
+    'Hi, I sent a booking request for the sunrise tour. Could you confirm soon? We fly back on Sunday.',
+    'Just checking in on this.', 'Also, what should I bring?', 'Is it okay to bring a camera inside the mosque?', 'Thanks!',
+    'We are three people for tonight, all good?', 'Yes Usman, see you at 6 under Delhi Gate!',
+    'Thank you for the lovely workshop, the kettle made it home safe.', 'So happy to hear that Zainab! Tag us when you use it.',
+    'Can we move our booking 30 minutes later?', 'Of course, I have noted it. See you then!');
+delete from public.conversations c where c.business_id = :biz and c.id::text not like '00000000-0000-4000-6300-%';
+delete from public.conversation_participants p
+using public.conversations c
+where c.id = p.conversation_id and c.business_id = :biz and p.user_id in (:manager, :staff);
+-- Seed time: Bilal's "Thanks!" was sent 58 minutes before it.
+create temp table seed_time on commit drop as
+select max(m.created_at) + interval '58 minutes' as t
+from public.messages m where m.conversation_id = '00000000-0000-4000-6300-000000000002' and m.body = 'Thanks!';
+update public.conversation_participants p set last_read_at = case
+    when p.conversation_id = '00000000-0000-4000-6300-000000000001' then s.t - interval '70 hours'
+    when p.conversation_id::text in ('00000000-0000-4000-6300-000000000003', '00000000-0000-4000-6300-000000000004',
+                                     '00000000-0000-4000-6300-000000000005') then s.t
+    else s.t - interval '4 days' end
+from seed_time s, public.conversations c
+where c.id = p.conversation_id and c.business_id = :biz and p.user_id = :owner;
+update public.conversations c set last_message_at = (select max(m.created_at) from public.messages m where m.conversation_id = c.id)
+where c.business_id = :biz;
+
 select pg_temp.login(:owner);
 select ok((select count(*) from public.business_inbox(:biz)) >= 5, 'owner sees the shared inbox');
 select is((select unread from public.business_inbox(:biz) where guest_name = 'Bilal Hussain'), 5, 'unread guest messages counted');

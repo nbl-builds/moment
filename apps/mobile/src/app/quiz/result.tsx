@@ -1,6 +1,6 @@
 import { leaning, secondSide, SPECTRUM_KEYS, v2Colors, v2Opacity, v2Quiz, v2Radii, v2Sizes, v2Space } from '@moment/shared';
 import { router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { ScreenStatusBar } from '@/lib/status-bar';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, EmptyState, V2Text } from '@/components/v2';
@@ -26,7 +26,7 @@ export default function QuizResultScreen() {
   if (!latest) {
     return (
       <View style={[styles.screen, styles.state, { paddingTop: insets.top }]}>
-        <StatusBar style="dark" />
+        <ScreenStatusBar style="dark" />
         {isPending ? (
           <ActivityIndicator color={v2Colors.dark} />
         ) : (
@@ -45,7 +45,7 @@ export default function QuizResultScreen() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="light" />
+      <ScreenStatusBar style="light" />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + v2Sizes.stickyBarSpace }} showsVerticalScrollIndicator={false}>
         <View style={[styles.hero, { paddingTop: insets.top + v2Quiz.heroTop }]}>
           <V2Text variant="body14Medium" color="mutedOnDark">

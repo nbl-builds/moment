@@ -1,4 +1,4 @@
-import { colors, v2Colors } from '@moment/shared';
+import { v2Colors } from '@moment/shared';
 import { useEffect } from 'react';
 import { type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
@@ -34,7 +34,7 @@ export function Skeleton({ width, height, radius = 12, tone = 'grey', style }: S
 
   return (
     <Animated.View
-      style={[{ width, height, borderRadius: radius, backgroundColor: tone === 'white' ? v2Colors.card : colors.secondaryTint6 }, pulse, style]}
+      style={[{ width, height, borderRadius: radius, backgroundColor: tone === 'white' ? v2Colors.card : v2Colors.bg }, pulse, style]}
       accessibilityLabel="Loading"
     />
   );

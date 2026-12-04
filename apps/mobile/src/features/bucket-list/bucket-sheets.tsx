@@ -185,6 +185,13 @@ export function BucketSheetsProvider({ children }: { children: ReactNode }) {
         footer={<Button label={removing ? 'Remove from list' : 'Save'} onPress={saveToPicked} disabled={!chosenRow} />}
       >
         {lists.isPending ? <ActivityIndicator color={v2Colors.dark} /> : null}
+        {lists.isError ? (
+          <Pressable onPress={() => void lists.refetch()} accessibilityRole="button">
+            <V2Text variant="body14Medium" color="orangeText">
+              Couldn’t load your lists. Tap to try again.
+            </V2Text>
+          </Pressable>
+        ) : null}
         {rows.map((list) => {
           const listPhoto = api.media.url(list.thumbnailUrl);
           return (

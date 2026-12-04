@@ -1,154 +1,115 @@
-import { brandGradients, colors } from '@moment/shared';
+import { v2Colors, v2Menu as M, v2Radii } from '@moment/shared';
 import * as Clipboard from 'expo-clipboard';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Linking, Pressable, Share, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BottomSheet } from '@/components/bottom-sheet';
+import { Linking, Platform, Share, StyleSheet, View } from 'react-native';
 import { showToast } from '@/components/toast';
-import { Icon, Text, type IconName } from '@/components/ui';
+import { Icon, type IconName } from '@/components/ui';
+import { BottomSheet, ListRow, V2Text } from '@/components/v2';
+import { useSession } from '@/features/auth/use-session';
+import type { SaveTarget } from '@/features/bucket-list/queries';
+import { useSuggestSheet, type SuggestPreview } from '@/features/groups/suggest-sheet';
 
-const CIRCLE = 60;
+/** Let the sheet slide away before another sheet or app opens. */
+const SHEET_SWAP_MS = 300;
 
 interface ShareSheetProps {
   visible: boolean;
   onClose: () => void;
   /** e.g. "Saffron Spa & Wellness on Moment" */
   title: string;
-  /** moment://business/<slug> */
+  /** Link to the page. */
   url: string;
+  /** What "Suggest to a group" suggests. */
+  target: SaveTarget;
+  preview: SuggestPreview;
 }
 
-type Target = { key: string; label: string; open: () => Promise<void> | void; render: () => React.ReactNode };
-
 /**
- * Share sheet (47:2457): brand apps on top, SMS / Email / Copy / More below.
- * Apps that aren't installed fall back to the system share sheet.
+ * Share a business or solo pro (v2; no Figma frame, in the style of the Menu
+ * rows 2015:2592): Suggest to a group first, then WhatsApp, Messages, Copy link
+ * and More. Apps that aren't installed fall back to the system share sheet.
  */
-export function ShareSheet({ visible, onClose, title, url }: ShareSheetProps) {
-  const insets = useSafeAreaInsets();
+export function ShareSheet({ visible, onClose, title, url, target, preview }: ShareSheetProps) {
+  const signedIn = Boolean(useSession());
+  const { openSuggest } = useSuggestSheet();
   const message = `${title}: ${url}`;
-  const enc = encodeURIComponent;
+  const text = encodeURIComponent(message);
 
-  const openOr = async (link: string) => {
+  const after = (fn: () => void | Promise<void>) => () => {
+    onClose();
+    setTimeout(() => void fn(), SHEET_SWAP_MS);
+  };
+  const more = async () => {
     try {
-      await Linking.openURL(link);
-    } catch {
       await Share.share({ message });
+    } catch {
+      showToast('Couldn’t open sharing');
     }
   };
-  const run = (fn: () => Promise<void> | void) => () => {
-    onClose();
-    // Let the sheet close before another app or sheet opens.
-    setTimeout(() => void fn(), 250);
-  };
+  const openApp = (link: string, app: string) => () =>
+    Linking.openURL(link).catch(() => {
+      showToast(`${app} isn’t available on this phone`);
+      void more();
+    });
 
-  const brand: Target[] = [
-    { key: 'facebook', label: 'Facebook', open: () => openOr(`https://www.facebook.com/sharer/sharer.php?u=${enc(url)}`), render: () => <Icon name="share-facebook" size={CIRCLE} /> },
+  const rows: { key: string; title: string; subtitle?: string; icon: IconName; onPress: () => void }[] = [
     {
-      key: 'messenger',
-      label: 'Messenger',
-      open: () => openOr(`fb-messenger://share?link=${enc(url)}`),
-      render: () => (
-        <LinearGradient colors={brandGradients.messenger} start={{ x: 0, y: 1 }} end={{ x: 1, y: 0 }} style={styles.brandCircle}>
-          <Icon name="share-messenger" size={40} />
-        </LinearGradient>
-      ),
+      key: 'group',
+      title: 'Suggest to a group',
+      subtitle: signedIn ? 'Your group votes on it in the chat' : 'Sign in to plan with your groups',
+      icon: 'v2-users',
+      onPress: after(() => openSuggest({ target, preview })),
     },
-    { key: 'twitter', label: 'Twitter', open: () => openOr(`https://twitter.com/intent/tweet?text=${enc(message)}`), render: () => <Icon name="share-twitter" size={CIRCLE} /> },
-    {
-      key: 'whatsapp',
-      label: 'WhatsApp',
-      open: () => openOr(`whatsapp://send?text=${enc(message)}`),
-      render: () => (
-        <LinearGradient colors={brandGradients.whatsapp} start={{ x: 0.5, y: 0 }} end={{ x: 0.5, y: 1 }} style={styles.brandCircle}>
-          <Icon name="share-whatsapp" size={36} />
-        </LinearGradient>
-      ),
-    },
-  ];
-
-  const utility: { key: string; label: string; icon: IconName; open: () => Promise<void> | void }[] = [
-    { key: 'sms', label: 'SMS', icon: 'share-sms', open: () => openOr(`sms:&body=${enc(message)}`) },
-    { key: 'email', label: 'Email', icon: 'share-email', open: () => openOr(`mailto:?subject=${enc(title)}&body=${enc(message)}`) },
+    { key: 'whatsapp', title: 'WhatsApp', icon: 'v2-chat-bubble', onPress: after(openApp(`whatsapp://send?text=${text}`, 'WhatsApp')) },
+    { key: 'sms', title: 'Messages', icon: 'share-sms', onPress: after(openApp(`sms:${Platform.OS === 'ios' ? '&' : '?'}body=${text}`, 'Messages')) },
     {
       key: 'copy',
-      label: 'Copy',
+      title: 'Copy link',
       icon: 'share-link-copy',
-      open: async () => {
-        await Clipboard.setStringAsync(url);
-        showToast('Link copied');
-      },
+      onPress: after(async () => {
+        try {
+          await Clipboard.setStringAsync(url);
+          showToast('Link copied');
+        } catch {
+          showToast('Couldn’t copy the link');
+        }
+      }),
     },
-    { key: 'more', label: 'More', icon: 'share-more', open: () => void Share.share({ message }) },
+    { key: 'more', title: 'More', icon: 'share-more', onPress: after(more) },
   ];
 
   return (
-    <BottomSheet visible={visible} onRequestClose={onClose} accessibilityLabel="Share">
-      <View style={[styles.content, { paddingBottom: insets.bottom + 19 }]}>
-        <View style={styles.row}>
-          {brand.map((t) => (
-            <Pressable key={t.key} onPress={run(t.open)} style={styles.cell} accessibilityRole="button" accessibilityLabel={`Share on ${t.label}`}>
-              {t.render()}
-              <Text variant="subText12" color="secondaryTint2" style={styles.label}>
-                {t.label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-        <View style={styles.divider} />
-        <View style={styles.row}>
-          {utility.map((t) => (
-            <Pressable key={t.key} onPress={run(t.open)} style={styles.cell} accessibilityRole="button" accessibilityLabel={t.key === 'copy' ? 'Copy link' : t.key === 'more' ? 'More options' : `Share by ${t.label}`}>
-              <View style={styles.grey}>
-                <Icon name={t.icon} size={24} color="secondary" />
+    <BottomSheet visible={visible} onRequestClose={onClose} title="Share" subtitle={preview.name} accessibilityLabel="Share">
+      <View>
+        {rows.map((r) => (
+          <ListRow
+            key={r.key}
+            title={r.title}
+            subtitle={r.subtitle}
+            onPress={r.onPress}
+            leading={
+              <View style={styles.icon}>
+                <Icon name={r.icon} size={M.rowIcon} v2Color="dark" />
               </View>
-              <Text variant="subText12" color="secondaryTint2" style={styles.label}>
-                {t.label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+            }
+            trailing={
+              <V2Text variant="h3" color="muted" accessible={false}>
+                ›
+              </V2Text>
+            }
+          />
+        ))}
       </View>
     </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  // Figma: icons 35pt below the sheet top, labels 16pt under them; divider 34pt below the labels.
-  content: {
-    paddingTop: 35,
-    paddingHorizontal: 20,
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-  },
-  cell: {
-    alignItems: 'center',
-    width: 80,
-  },
-  brandCircle: {
-    width: CIRCLE,
-    height: CIRCLE,
-    borderRadius: CIRCLE / 2,
+  icon: {
+    width: M.rowIconCircle,
+    height: M.rowIconCircle,
+    borderRadius: v2Radii.round,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  grey: {
-    width: CIRCLE,
-    height: CIRCLE,
-    borderRadius: CIRCLE / 2,
-    backgroundColor: colors.secondaryTint6,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  label: {
-    marginTop: 16,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: colors.chipBorder,
-    marginTop: 34,
-    marginBottom: 37,
+    backgroundColor: v2Colors.bg,
   },
 });

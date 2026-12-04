@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackButton, Button, Pill, V2Text } from '@/components/v2';
+import { BackButton, Button, MessageScreen, Pill, V2Text } from '@/components/v2';
 import { useLoginSheetForGuests } from '@/features/auth/guest-gate';
 import { useSession } from '@/features/auth/use-session';
 import { clock } from '@/features/booking/format';
@@ -16,7 +16,6 @@ import { dayKey, messageDay } from '@/features/chat/format';
 import { photoPaths, useLiveChat } from '@/features/chat/use-live-chat';
 import { getReplyMinutes, replyLabel } from '@/features/chat/mock';
 import { useBusiness } from '@/features/business/queries';
-import { ComingNext } from '@/features/placeholders/coming-next';
 import { api } from '@/lib/api';
 
 /**
@@ -28,7 +27,7 @@ export default function ChatScreen() {
   const { businessId, bookingId } = useLocalSearchParams<{ businessId: string; bookingId?: string }>();
   const session = useSession();
   useLoginSheetForGuests('message');
-  if (session === null) return <ComingNext title="Chat" note="Log in to chat with providers." />;
+  if (session === null) return <MessageScreen title="Chat" body="Log in to chat with providers." />;
   if (!session || !businessId) return <View style={[styles.screen, styles.center]}><ActivityIndicator color={v2Colors.dark} /></View>;
   return <Chat businessId={businessId} bookingId={bookingId} me={session.user.id} />;
 }
@@ -71,7 +70,9 @@ function Chat({ businessId, bookingId, me }: { businessId: string; bookingId?: s
       : 'Open now'
     : status
       ? 'Replies when they open'
-      : ' ';
+      : business.isError
+        ? 'Couldn’t load the business details'
+        : ' ';
   const bookingCard = booking ? <BookingCard booking={booking} /> : null;
 
   return (
@@ -82,7 +83,7 @@ function Chat({ businessId, bookingId, me }: { businessId: string; bookingId?: s
           <View style={styles.avatar}>{logo && <Image source={logo} style={StyleSheet.absoluteFill} contentFit="cover" />}</View>
           <View style={styles.flex}>
             <V2Text variant="body16Bold" color="dark" numberOfLines={1}>
-              {biz?.name ?? ' '}
+              {biz?.name ?? (business.isError ? 'Chat' : ' ')}
             </V2Text>
             <View style={styles.presence}>
               <View style={[styles.presenceDot, { backgroundColor: online ? v2Colors.lime : v2Colors.subtle }]} />

@@ -1,6 +1,6 @@
 import { v2Colors, v2Quiz, v2Radii, v2Space } from '@moment/shared';
 import { Image } from 'expo-image';
-import { StatusBar } from 'expo-status-bar';
+import { ScreenStatusBar } from '@/lib/status-bar';
 import { useEffect } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
@@ -25,7 +25,7 @@ export function QuizHalfway({ doneLabels, minutesLeft, peek, onKeepGoing, onFini
   const insets = useSafeAreaInsets();
   return (
     <View style={styles.dark}>
-      <StatusBar style="light" />
+      <ScreenStatusBar style="light" />
       <ScrollView contentContainerStyle={[styles.centre, { paddingTop: insets.top + v2Quiz.halfwayTop }]}>
         <View style={styles.ring} accessible accessibilityLabel="2 of 4 sections done">
           <Image source={HALFWAY_RING} style={StyleSheet.absoluteFill} contentFit="contain" />
@@ -92,7 +92,7 @@ export function QuizBuilding({ sections, done, questionCount, error, onRetry }: 
 
   return (
     <View style={styles.dark}>
-      <StatusBar style="light" />
+      <ScreenStatusBar style="light" />
       <ScrollView contentContainerStyle={[styles.centre, styles.buildingGap, { paddingTop: insets.top + v2Quiz.buildingTop }]}>
         <View style={styles.buildingRing}>
           <Animated.View style={[StyleSheet.absoluteFill, spin]}>

@@ -13,7 +13,7 @@ import {
   type SpectrumKey,
 } from '@moment/shared';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
+import { ScreenStatusBar } from '@/lib/status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, BackHandler, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
@@ -239,7 +239,7 @@ export default function QuizScreen() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="dark" />
+      <ScreenStatusBar style="dark" />
       {/* No swipe-back mid-quiz: back steps through the questions instead. */}
       <Stack.Screen options={{ gestureEnabled: false }} />
       <ScrollView

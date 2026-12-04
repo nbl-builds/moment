@@ -14,6 +14,7 @@ export { Slider, type SliderProps } from './slider';
 export { DatePickerSheet, toIsoDate, type DatePickerSheetProps } from './date-picker-sheet';
 export { Checkbox, CheckboxBox, CheckRow, type CheckboxProps, type CheckboxSize, type CheckRowProps } from './checkbox';
 export { EmptyState, type EmptyStateProps } from './empty-state';
+export { MessageScreen } from './message-screen';
 export { HeartCircle, type HeartCircleProps } from './heart-circle';
 export { FilterChips, type FilterChip, type FilterChipsProps } from './filter-chips';
 export { ListCard, ListRow, ListRowTile, type ListRowProps } from './list-row';

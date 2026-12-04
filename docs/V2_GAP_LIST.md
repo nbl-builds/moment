@@ -56,6 +56,16 @@ Biggest pieces of work: Groups v2 (tabs inside a group, suggestions and votes, p
 | 10 Adventure Quiz | **Done** 2026-12-04, approved and merged into `staging` (`feat/mobile-v2-quiz`); migration 047 and seed `v2_quiz.sql` applied to staging Supabase | `packages/shared/src/quiz/{adventure-quiz.json (40 questions, 16 types, 8 group types, XP rules), index.ts (scoring, types, levels, group personality), quiz.test.ts}`; `app/quiz/{index (Intro, questions, Halfway, Building), result, adjust (Does this feel like you), types (All 16 types)}.tsx`, `app/me/badge.tsx` (Adventure stats), `app/group/[id]/(tabs)/personality.tsx` (Group personality, linked from For you); `features/quiz/{images,progress,queries,share}.ts`, `features/quiz/components/{type-badge,spectrum-bar,quiz-intro,question-parts,quiz-moments}.tsx`, assets `assets/v2/quiz/*`; `Button` variant `raised`, `FilterChips` size `compact`, `StepProgress` `doneTone`; `v2Quiz` tokens; quiz API `save`, `adjust`, `history`, `stats`, `groupMembers`; migration `20261208000047_adventure_quiz_v2.sql`, seed `supabase/seeds/v2_quiz.sql`, DB test `07_quiz.test.sql` rewritten. Removed: `app/quiz.tsx`, `features/quiz/{model,layout}.ts`, `features/quiz/components/{answer-cards,glass-question,seat-question,thermometer-question,quiz-top-bar,leave-quiz-sheet,quiz-result,quiz-analyzing}.tsx`, the retake-after-3-bookings rule (`RETAKE_AFTER_BOOKINGS`, `profile.completedBookingCount`), `submit_quiz` |
 | 11a Menu, account and money | **Done** 2026-12-04, approved and merged into `staging` (`feat/mobile-v2-menu-a`); no migration | `app/(tabs)/profile.tsx` (Menu, replaces the old Profile tab), `app/me/{index (Profile), edit (Personal information), verify (v2 restyle)}.tsx`, `app/notifications.tsx`, `app/wallet.tsx`, `app/payment-methods/{index (list and empty), card (Add card)}.tsx` (was `app/payment-methods.tsx`), `app/memberships.tsx` and `app/coming-soon.tsx` (v2 restyle); `features/wallet/components/money-sheets.tsx` (Add money, Withdraw); `methodTile`, `requestWithdrawal` mock; `ListRow` `accessibilityLabel`; profile API `updateDateOfBirth`, `updateBio`; tokens `v2Menu`, `v2Account`, `v2PersonalInfo`, `v2Notifications`, `v2Wallet`, `v2PaymentMethods`, `v2Kept`, colours `credit`, `v2AddDashed`; icons `v2-lock`, `v2-apps`, asset `v2-mastercard.svg`. Removed: `features/profile/components/{menu-card,info-card}.tsx`, `features/profile/badge.ts`, `features/wallet/components/{deposit-sheet,transaction-row,transactions-sheet}.tsx`, `features/payment-methods/components/{add-method-sheet,method-picker-sheet}.tsx` |
 | 11b Menu extras and support | **Done** 2026-12-04, approved and merged into `staging` (`feat/mobile-v2-menu-b`); migration 048 applied locally, **not yet on staging Supabase** | `app/{offers,invite,privacy,help,support,feedback,feedback-sent,follow-us,list-your-business}.tsx`, `app/legal/[type].tsx`; `features/referrals/components/invite-panel.tsx` (Invite and Offers > Referrals), `features/support/{faq (v2 topics),api (FEEDBACK_CHOICES),mock (screenshot)}.ts`, legal renderer `features/profile/components/markdown.tsx` in v2; `Chip` size `sm`, `SearchField` variant `card`, chat `Composer` without attachments; `privacyPrefsSchema` v2 keys + `DEFAULT_PRIVACY_PREFS`; `BUSINESS_SIGNUP_URL` (`lib/env.ts`); `v2MenuExtras` tokens; migration `20261209000048_privacy_prefs_v2.sql` (v2 defaults, backfill, `find_people` and `group_member_phones` respect the switches), DB tests 14, 15 and 24 updated; assets `assets/v2/menu/*`. Removed: `app/coming-soon.tsx`, `features/profile/components/{follow-us-sheet,page-header}.tsx`, `features/support/components/{titled-sheet,option-sheet,support-composer}.tsx`, `features/referrals/components/invites-sheet.tsx`, `features/home/{promos.ts,components/promo-carousel.tsx}`, `deactivateAccount` mock, old images (feedback hero, invite illustration, offers banner, piggy bank) |
+| 12 Recommend a place and polish | **Done** 2026-12-04 on `feat/mobile-v2-polish`, waiting for approval (not merged); migrations 049 to 051 applied locally, **not yet on staging Supabase**; needs a **new staging APK** (see Phase 12 notes) | `app/recommend/{index (Type), details (Details and Category sheet), thanks}.tsx`, `features/recommend/categories.ts`, `recommendPlaceSchema`; migrations `20261210000049_recommend_place_v2.sql`, `20261210000050_plan_tasks_live.sql`, `20261210000051_taken_times.sql`; DB test `27_recommend_place.test.sql`; `lib/status-bar.ts`, `components/v2/message-screen.tsx`, v2 `share-sheet.tsx` and `confirm-sheet.tsx`, Pick a time taken slots, group chat presence |
+
+Phase 12 notes (Recommend a place and polish):
+- **Recommend a place (migration 049):** `place_recommendations` gains `provider_type` (shop or solo_pro), `area` and `contact_handle` (Instagram); `city` is optional (a city or an area is required) and is read from the area when it names Islamabad, Lahore or Karachi. Phone or Instagram takes a +92 number or an @handle / instagram.com link. Categories in Figma order map to category slugs; a chip whose category isn't in the database (Repairs today) still reaches the team as "Category: X" in the note. The Rs 500 line on Type shows only when `recommendations.reward_amount` is set in config. Entry points: Menu "Recommend a place" and Search no results. Guests get the login sheet on Send. Thanks: Sounds good goes back to where Recommend started, Recommend another goes back to Type
+- **Deviations:** the Thanks card shows the name's first letter on lime instead of a photo (a recommended place has no photo); the share sheet has no Figma frame (built in the Menu row style); the status bar change can't be seen on the iOS simulator (Expo Go there keeps dark icons), so check it on Android
+- **Polish:** checklist ticks update live (migration 050 broadcasts task changes on the plan topic); "2 online" in the group chat header (Realtime presence, shown from 2 members online); the business share sheet is v2 with "Suggest to a group" first; Pick a time shows taken times greyed out with a dashed border (migration 051, `get_taken_times`; for several services it uses the first one's); Yes / No confirm sheets are v2; light status bar on photo and dark headers (business, trip, group, plan, join, bucket list detail, quiz, splash); loading, empty and error states with Try again across screens and sheets (Home says why it is bare, plan, review, quiz adjust, group, listing, confirm, Withdraw, Save to list, Share with a group, Create plan, Menu, Adventure stats, chat cards, Add a place, Seats booked); the Components dev screen redirects to Home outside development builds
+- **Removed:** `app/get-started.tsx`, `features/placeholders/`, the old `components/ui` button / input / text / toggle / back button / OTP input, the old `components/bottom-sheet.tsx`, the host card, old booking sheet and map fallback, old layout files, 78 unused icons and 39 unused images. The 50000 referral fallback is gone (the invite reward shows only when config has it)
+- **Small phones:** checked in code at 375pt (iPhone SE width): wide art scales down or is capped and rails scroll. The SE simulator couldn't be driven here, so a quick look on a small phone is still worth doing
+- **New APK needed:** the staging APK (version 0.1.0, versionCode 1, built at `88c5472`) is older than `expo-calendar` (Add to calendar, Phase 6a) and the dark native splash (Phase 3). Both are native, so an `eas update` can't add them; build a new APK (bump `version` to 0.1.1 and `versionCode` to 2) before the next update
+- **Tests:** shared unit 175, integration 43, database 28 files / 622 tests, typecheck (shared, mobile, web) and lint all pass. DB test 17 now restores the portal demo inbox itself, so it passes after the integration tests
 
 Phase 11b notes (Menu extras and support):
 - **Config:** invite reward (Rs 1,000) from `referrals.reward_amount`, first-booking offer (60%) from `offers.first_booking_discount_pct`, social links from `app.social_links`; List your business > Get started opens `<portal>/business/signup` (staging portal in development and staging, `EXPO_PUBLIC_BUSINESS_PORTAL_URL` overrides)
@@ -113,7 +123,7 @@ Phase 8b notes (inside a group):
 - **Members:** invite card (link and code), Join requests for admins, member rows (quiz badge, Owner / Admin), a sheet per member (phone when the group shows numbers; Make / Remove admin and Remove for admins). Settings rows for admins: Group type, Who can join (private or public plus the safety switches; women only keeps approval on), Phone numbers. Leave group, or Delete group for the owner
 - **Suggest to a group** opens from the Save sheet (every heart: Search, business page, Solo pro profile) and For you picks. Bucket List: "Plan it with your crew" > Share and "Start a plan" share a list with a group (Start a plan opens the group when already shared); List options gain Invite to edit (people you share a group with) and Share with a group; friends' lists show in Bucket List as "Fatima's list"; editors can add and remove places and Leave list; group members only view
 - **Not in 8b:** plans, dates and paying together (8c; Plans tab is a placeholder), a push for new suggestions
-- **Phase 12 polish (decided 2026-12-04):** "2 online" in the group chat header (presence over the chat's Realtime channel), and restyling the old business share sheet (`features/business/components/share-sheet.tsx`, still the pre-v2 look, no "Suggest to a group" row)
+- **Phase 12 polish (decided 2026-12-04, done in Phase 12):** "2 online" in the group chat header (presence over the chat's Realtime channel), and restyling the old business share sheet (`features/business/components/share-sheet.tsx`, still the pre-v2 look, no "Suggest to a group" row)
 
 Phase 8a notes (Groups home, create and join):
 - **Data (migration 041):** `groups.type` (trip crew, family, friends, wedding, fitness, study), `requires_approval` (default on), `verified_only`, `women_only`, `hide_phone` (default on); `group_members.interest_tag_ids`; `tags.interest_group` with 15 interests in three sections. Groups stay private by default. RPCs: `discover_groups` (guests too), `join_public_group` (joins or sends a request; verified only checks `profiles.identity_verified_at`), `group_invite_preview` and `join_group_by_invite` (by `invite_token`), `group_join_requests` (admins: verified, quiz badge, completed bookings, interest match)
@@ -389,10 +399,10 @@ Questions go in a data file (plan Phase 10), not hardcoded in screens.
 ### Recommend a place `2010:2451`
 | Screen | Node | Status | Existing code | Notes |
 |---|---|---|---|---|
-| Type | 2010:2452 | new | `app/recommend.tsx` (placeholder) | Business or solo pro. "Rs 500 off" from config |
-| Details | 2010:2502 | new | none | `place_recommendations` table exists (needs columns, see below) |
-| Category sheet | 2010:2571 | new | none | |
-| Thanks | 2010:2667 | new | none | |
+| Type | 2010:2452 | **done** (Phase 12) | `app/recommend/index.tsx` | Business or solo pro. "Rs 500 off" from config |
+| Details | 2010:2502 | **done** (Phase 12) | `app/recommend/details.tsx` | `place_recommendations` with the new columns (migration 049) |
+| Category sheet | 2010:2571 | **done** (Phase 12) | `app/recommend/details.tsx` | |
+| Thanks | 2010:2667 | **done** (Phase 12) | `app/recommend/thanks.tsx` | Initial tile instead of a photo |
 
 ### Menu `2013:2388`
 | Screen | Node | Status | Existing code | Notes |
@@ -417,7 +427,7 @@ Questions go in a data file (plan Phase 10), not hardcoded in screens.
 | Privacy policy | 2016:2875 | restyle | `app/legal/[type].tsx` | |
 | Terms | 2016:2919 | restyle | `app/legal/[type].tsx` | |
 
-Screens with no v2 frame (decide: drop or keep): `app/get-started.tsx` (talks about Explore and hosts), `app/reset-password.tsx` (deep-link target). Kept and restyled in v2 in Phase 11a: `app/me/verify.tsx`, `app/memberships.tsx`; Phase 11b: `app/support.tsx` (support chat). `app/coming-soon.tsx` was removed in 11b (no links left).
+Screens with no v2 frame: `app/get-started.tsx` was removed in Phase 12 (nothing linked to it); `app/reset-password.tsx` stays (deep-link target). Kept and restyled in v2 in Phase 11a: `app/me/verify.tsx`, `app/memberships.tsx`; Phase 11b: `app/support.tsx` (support chat). `app/coming-soon.tsx` was removed in 11b (no links left).
 
 ## Data (plan section 7)
 
@@ -439,7 +449,7 @@ Screens with no v2 frame (decide: drop or keep): `app/get-started.tsx` (talks ab
 | `bucket_lists` | exists, needs new columns | Has `name`, `share_token`. Add: `visibility` (private/shared), optional `cover_url`; collaborators table for "Invite to edit" |
 | `bucket_list_items` | exists | Holds a listing or a business; tour items depend on the tours decision |
 | `quiz_results` | exists, needs new columns | Has `trait_scores` jsonb, `badge_id`, `completed_at` (= taken_at). Add: four spectrum scores (`pace`, `setting`, `company`, `style`), `type_code`, `adjusted`. Also: `quiz_question_kind` needs a `statement` value; `badges` needs the 16 types; answer weights move to spectrums |
-| `place_recommendations` | exists, needs new columns | Has `name`, `category_id`, `address`, `city`, `contact_phone`, `note`, `status`. Add: `type` (business/solo_pro), `area`, `contact_handle` (Instagram) |
+| `place_recommendations` | **done** (Phase 12, migration 049) | Added `provider_type` (shop/solo_pro), `area`, `contact_handle` (Instagram); `city` optional |
 | `provider_type` on providers | **added** (Phase 4a, new column) | `businesses.kind` is enum `business_kind` (`host`, `operator`, `venue`). Natural mapping: host → solo_pro, venue → shop, operator → tour_company, but `operator` also covers workshop studios. Decide: new column or rename the enum |
 
 Other data gaps found on the screens: `reviews.tags`, a "deals opt-in" and date of birth on profiles, a home-visit flag on services or providers, portfolio media for solo pros, solo-pro verification (only `business_private.verified_at` exists), a "most popular" flag on membership plans, categories Tutoring / Fitness / Repairs, and config keys for the first-booking offer and the recommend reward.
@@ -447,7 +457,7 @@ Other data gaps found on the screens: `reviews.tags`, a "deals opt-in" and date 
 ## Offers in config
 
 - Done in Phase 4a: `offers.first_booking_discount_pct` (60) drives the promo copy; `referrals.reward_amount` is Rs 1,000; `recommendations.reward_amount` (Rs 500) is in config and `useAppSettings` (the Recommend screen reads it in its phase).
-- Still left: the 50000 fallback in `features/profile/queries.ts` and `features/referrals/mock.ts`.
+- Done in Phase 12: the 50000 fallback is gone; the recommend reward shows on Recommend Type when config has it.
 
 ## What v2 removes
 
@@ -484,7 +494,7 @@ Per plan section 4: unlink these from navigation first and leave a note where co
 
 | Screen | What it is | Recommendation |
 |---|---|---|
-| `app/get-started.tsx` | Profile guide that talks about the Explore map and hosts | Remove. Onboarding v2 covers it |
+| `app/get-started.tsx` | Profile guide that talks about the Explore map and hosts | **Removed** in Phase 12 |
 | `app/all-bookings.tsx` | Booking history with a date filter | Remove once Bookings v2 has its Past / Cancelled tabs and filter sheet |
 | `app/create-password.tsx` | Separate password step for new email users | Remove once Finish signing up (email) holds the password field |
 | `app/group/intro.tsx` | Groups intro collage | Remove. Replaced by the Groups "New user" state |
@@ -494,4 +504,4 @@ Per plan section 4: unlink these from navigation first and leave a note where co
 | `app/me/verify.tsx` | Identity verification (mocked) | Keep and restyle: verified-only groups and "CNIC verified" pills need it |
 | `app/memberships.tsx` | The user's memberships list | Keep and restyle; link it from Menu (the plan lists membership under Profile) |
 | `app/support.tsx` | Chat with Moment support | Keep and restyle: Get help's "Chat with Moment support" card opens it |
-| `app/coming-soon.tsx` | Placeholder for unbuilt links | Keep until Phase 12, then remove when nothing links to it |
+| `app/coming-soon.tsx` | Placeholder for unbuilt links | **Removed** in Phase 11b |

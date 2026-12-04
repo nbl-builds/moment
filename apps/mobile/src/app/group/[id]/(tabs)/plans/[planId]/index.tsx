@@ -2,7 +2,7 @@ import { v2Colors, v2GroupPlans, v2Opacity, v2Space } from '@moment/shared';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showToast } from '@/components/toast';
 import { BackButton, BottomSheet, Button, EmptyState, V2Text } from '@/components/v2';
@@ -44,9 +44,11 @@ export default function PlanDetailScreen() {
     return (
       <View style={[styles.screen, styles.state, { paddingTop: insets.top + v2Space.headerTop }]}>
         <BackButton />
-        {plan.isError ? (
-          <EmptyState title="Couldn’t open this plan" body="It may have been deleted." action={{ label: 'Back to plans', onPress: () => router.back() }} />
-        ) : null}
+        {plan.isError || group.isError ? (
+          <EmptyState title="Couldn’t open this plan" body="Check your connection and try again. It may also have been deleted." action={{ label: 'Try again', onPress: () => void Promise.all([plan.refetch(), group.refetch()]) }} />
+        ) : (
+          <ActivityIndicator color={v2Colors.dark} style={styles.spinner} accessibilityLabel="Loading" />
+        )}
       </View>
     );
   }
@@ -258,7 +260,15 @@ function Detail({
       </BottomSheet>
 
       <BottomSheet visible={sheet === 'add'} onRequestClose={() => setSheet(null)} title="Add a place" subtitle="From your group’s suggestions">
-        {suggestions.isPending ? null : addable.length ? (
+        {suggestions.isPending ? (
+          <ActivityIndicator color={v2Colors.dark} accessibilityLabel="Loading" />
+        ) : suggestions.isError ? (
+          <Pressable onPress={() => void suggestions.refetch()} accessibilityRole="button">
+            <V2Text variant="body14Medium" color="orangeText">
+              Couldn’t load your group’s suggestions. Tap to try again.
+            </V2Text>
+          </Pressable>
+        ) : addable.length ? (
           addable.map((s) => (
             <OptionRow
               key={s.id}
@@ -315,6 +325,7 @@ function OptionLine({ option, votes, mine, onVote }: { option: PlanOption; votes
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: v2Colors.bg },
   state: { paddingHorizontal: v2Space.screenX, gap: v2Space.stack },
+  spinner: { marginTop: v2Space.titleTop },
   pressed: { opacity: v2Opacity.pressed },
   sheet: {
     marginTop: -P.sheetOverlap,

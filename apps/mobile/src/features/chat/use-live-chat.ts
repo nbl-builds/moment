@@ -26,6 +26,8 @@ export function useLiveChat(
   me: string,
   /** Group chats: a chat vote or suggestion changed (live votes). */
   onVote?: (e: { kind: 'poll' | 'suggestion'; id: string }) => void,
+  /** Group chats: share who has the chat open ("2 online"). */
+  { presence = false }: { presence?: boolean } = {},
 ) {
   const queryClient = useQueryClient();
   const messages = useQuery({
@@ -37,6 +39,7 @@ export function useLiveChat(
   // Local-only items: messages being sent, and voice notes (upload is mocked).
   const [pending, setPending] = useState<ChatItem[]>([]);
   const [typingUntil, setTypingUntil] = useState(0);
+  const [online, setOnline] = useState<string[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const channel = useRef<{ typing: () => void; leave: () => void } | null>(null);
   const lastTyping = useRef(0);
@@ -78,6 +81,7 @@ export function useLiveChat(
           setNow(Date.now());
         },
         vote: (e) => voteHandler.current?.(e),
+        ...(presence ? { online: setOnline } : {}),
       },
       me,
     );
@@ -85,8 +89,9 @@ export function useLiveChat(
     return () => {
       joined.leave();
       channel.current = null;
+      setOnline([]);
     };
-  }, [conversationId, me, markRead, queryClient]);
+  }, [conversationId, me, markRead, queryClient, presence]);
 
   // Hide "typing…" when it goes stale.
   useEffect(() => {
@@ -151,6 +156,8 @@ export function useLiveChat(
     pending,
     now,
     showTyping: typingUntil > now,
+    /** People with the chat open, you included (only with `presence`). */
+    online,
     typing,
     sendText,
     sendPhoto: () => void sendPhoto(),
