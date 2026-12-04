@@ -55,6 +55,8 @@ export const v2Colors = {
   rowDivider: palette.v2RowDivider,
   /** Disagree circles on the quiz's statement scale (1981:3663). */
   orangeRing: palette.v2DisagreeRing,
+  /** Money in: refunds, top-ups (Wallet 2014:2834). */
+  credit: palette.v2Credit,
 } as const;
 
 export type V2ColorToken = keyof typeof v2Colors;
@@ -1617,4 +1619,171 @@ export const v2Quiz = {
   noteRadius: 18,
   noteX: 16,
   noteY: 14,
+} as const;
+
+/**
+ * Menu (Phase 11a, section "Menu" 2013:2388): Menu 2013:2625 / full scroll 2013:2389.
+ * Positions are measured in the 428 x 926 frame.
+ */
+export const v2Menu = {
+  /** Bell key: 44pt white circle with a 22pt icon; 10pt orange dot 6 from the top, 4 from the right. */
+  bellIcon: 22,
+  bellDotTop: 6,
+  bellDotRight: 4,
+  /** Header bottom (y96) to the profile card (y116), and between sections. */
+  contentTop: 20,
+  contentGap: 20,
+  /** Profile card: dark, radius 24, 16 padding, 14 gap; 56pt photo with a 2pt lime ring, 12 to the name. */
+  cardRadius: 24,
+  cardPadding: 16,
+  cardGap: 14,
+  photo: 56,
+  photoRing: 2,
+  cardRowGap: 12,
+  /** Adventure badge row: dark grey, radius 16, 12 padding, 12 gap; 40pt lime tile radius 12; "View stats" 12 / 8 radius 12. */
+  badgeRadius: 16,
+  badgePadding: 12,
+  badgeTile: 40,
+  badgeTileRadius: 12,
+  statsX: 12,
+  statsY: 8,
+  statsRadius: 12,
+  /** Quick tiles: 10 apart, white radius 20, 14 padding, 8 gap; 36pt soft lime circle with an 18pt icon. */
+  tilesGap: 10,
+  tileRadius: 20,
+  tilePadding: 14,
+  tileGap: 8,
+  tileIconCircle: 36,
+  tileIcon: 18,
+  /** Groups: title 8 above the white list; rows have a 40pt grey circle with a 20pt icon. */
+  groupGap: 8,
+  rowIconCircle: 40,
+  rowIcon: 20,
+  /** Count and "New" pills on rows: 10 / 6, radius 20. */
+  countX: 10,
+  countY: 6,
+  countRadius: 20,
+} as const;
+
+/** Account screens (Phase 11a): Profile 2014:2534, Personal information 2014:2617, Notifications 2014:2703. */
+export const v2Account = {
+  /** Profile: cards radius 22, 16 padding, 12 gap; 72pt photo, 14 to the name block (4 gap); pills grey 10 / 6. */
+  cardRadius: 22,
+  cardPadding: 16,
+  cardGap: 12,
+  photo: 72,
+  photoGap: 14,
+  nameGap: 4,
+  pillGap: 6,
+  pillX: 10,
+  pillY: 6,
+  pillRadius: 20,
+  /** Verify card: soft lime, 16 / 14, 12 gap; dark key 14 / 10 radius 14. */
+  verifyX: 16,
+  verifyY: 14,
+  verifyKeyX: 14,
+  verifyKeyY: 10,
+  verifyKeyRadius: 14,
+  /** Type card: 52pt lime tile radius 16; mini bars 6 tall (radius 3), 14pt lime knob, labels 6 above. */
+  typeTile: 52,
+  typeTileRadius: 16,
+  miniBar: 6,
+  miniBarRadius: 3,
+  miniKnob: 14,
+  miniLabelGap: 6,
+  /** Over the photo while it uploads: dark at 50%. */
+  uploadScrim: 'rgba(19,22,23,0.5)',
+} as const;
+
+/** Kept screens restyled in v2 (no frames): Verify identity slots (64pt photo tile, radius 16) and Membership cards (44pt logo tile). */
+export const v2Kept = {
+  slotThumb: 64,
+  slotThumbRadius: 16,
+  slotIcon: 22,
+  logo: 44,
+  logoRadius: 12,
+} as const;
+
+/** Personal information (2014:2617): fields 48 tall, grey, radius 14, 14 across; labels 6 above; names 10 apart; rows 6 tall padding; grey keys 12 / 8 radius 14. */
+export const v2PersonalInfo = {
+  field: 48,
+  fieldX: 14,
+  fieldRadius: 14,
+  labelGap: 6,
+  namesGap: 10,
+  pronounGap: 8,
+  rowY: 6,
+  keyX: 12,
+  keyY: 8,
+  keyRadius: 14,
+  /** Bio box: 96 tall, 12 down. */
+  bio: 96,
+  bioY: 12,
+} as const;
+
+/** Notifications (2014:2703): cards radius 20, 12 padding, 12 gap; 44pt tile radius 12; 8pt unread dot; "Vote now" 12 / 8 radius 12; read cards grey with a 1pt line. */
+export const v2Notifications = {
+  cardRadius: 20,
+  cardPadding: 12,
+  cardGap: 12,
+  tile: 44,
+  tileRadius: 12,
+  textGap: 4,
+  metaGap: 6,
+  dot: 8,
+  actionX: 12,
+  actionY: 8,
+  actionRadius: 12,
+  readBorder: 1,
+  /** Filter chips: 10 / 6, 8 apart (white, dark when on). */
+  chipX: 10,
+  chipY: 6,
+  chipGap: 8,
+} as const;
+
+/** Wallet (2014:2779): balance card dark radius 22, 16 padding, 12 gap; Add money / Withdraw 48 tall pills 10 apart; transaction tiles 40 radius 12. */
+export const v2Wallet = {
+  cardRadius: 22,
+  cardPadding: 16,
+  cardGap: 12,
+  action: 48,
+  actionsGap: 10,
+  tile: 40,
+  tileRadius: 12,
+  periodX: 10,
+  periodY: 6,
+  /** Add money: quick amounts 14 / 8 radius 18, 8 apart. */
+  quickX: 14,
+  quickY: 8,
+  quickRadius: 18,
+  quickGap: 8,
+} as const;
+
+/** Payment methods (2015:2542, empty 2015:2615) and Add card (2015:2675). */
+export const v2PaymentMethods = {
+  /** Default card visual and the Add card preview: radius 24, 20 padding, 28 gap. */
+  visualRadius: 24,
+  visualPadding: 20,
+  visualGap: 28,
+  logoWidth: 35,
+  logoHeight: 28,
+  /** "+ Add payment method": 1.5pt dashed line, radius 22, 16 padding. */
+  addBorder: 1.5,
+  addColor: palette.v2AddDashed,
+  addRadius: 22,
+  addPadding: 16,
+  /** Empty card: radius 24, 24 / 32, 14 gap; 64pt lime tile radius 20 with a 28pt icon. Choice rows 8 / 12. */
+  emptyRadius: 24,
+  emptyX: 24,
+  emptyY: 32,
+  emptyGap: 14,
+  emptyTile: 64,
+  emptyTileRadius: 20,
+  emptyIcon: 28,
+  choiceY: 12,
+  /** Add card: labels 8 above the fields; default toggle 10 to its label; lock note 16pt icon, 8 gap. */
+  fieldGap: 8,
+  toggleGap: 10,
+  lockIcon: 16,
+  lockGap: 8,
 } as const;

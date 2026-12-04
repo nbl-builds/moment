@@ -32,3 +32,21 @@ export async function depositToWallet({ amount, method }: DepositInput): Promise
     created_at: new Date().toISOString(),
   };
 }
+
+export interface WithdrawalInput {
+  /** Minor units. */
+  amount: number;
+  /** Saved JazzCash / Easypaisa account the money goes to. */
+  methodId: string;
+  label: string;
+}
+
+/**
+ * MOCK: wallet withdrawals (Wallet "Withdraw" 2014:2815). Nothing moves: the
+ * payout model is undecided (plan section 8). Replace with a withdrawal
+ * request RPC when payments land. See docs/ROADMAP.md "To wire after UI".
+ */
+export async function requestWithdrawal({ amount, label }: WithdrawalInput): Promise<{ id: string; amount: number; label: string }> {
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  return { id: `mock-withdrawal-${Date.now()}`, amount, label };
+}

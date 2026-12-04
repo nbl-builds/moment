@@ -83,6 +83,10 @@ export const icons = {
   // (Button/close 2003:3323 at 22pt, the search field's clear key 2003:2955 at 14pt).
   /** Figma: "Huge-icon/ecommerce/outline/cart" (22pt, Bookings header 1996:3393). */
   'v2-cart': { source: require('../../../assets/icons/v2-cart.svg') },
+  /** Figma: "Huge-icon/device/outline/lock" (Menu 2013:2718). */
+  'v2-lock': { source: require('../../../assets/icons/v2-lock.svg') },
+  /** Figma: "Huge-icon/menu/outline/apps" (Menu Offers tile 2013:2678). */
+  'v2-apps': { source: require('../../../assets/icons/v2-apps.svg') },
   /** Figma: "Huge-icon/communication/outline/send" (22pt, Chat composer 1996:3699). */
   'v2-send': { source: require('../../../assets/icons/v2-send.svg') },
   /** Figma: "Huge-icon/navigation maps/outline/pin", the pin on a stand (Booking details address 1996:3453; glyph 17.5 x 18 in a 22pt box). */

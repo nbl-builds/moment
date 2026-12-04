@@ -52,3 +52,11 @@ export function usePaymentMethodMutations() {
   const remove = useMutation({ mutationFn: (id: string) => api.account.paymentMethods.remove(id), onSettled: refresh });
   return { add, setDefault, remove };
 }
+
+const BRAND_TILES: Record<string, string> = { Visa: 'VI', Mastercard: 'MC', Amex: 'AX', UnionPay: 'UP' };
+const KIND_TILES: Record<string, string> = { card: 'CD', jazzcash: 'JC', easypaisa: 'EP', applepay: 'AP' };
+
+/** Short label on the 44 x 32 method tile: "MC", "VI", "JC", "EP". */
+export function methodTile(m: Pick<SavedPaymentMethod, 'method' | 'brand'>) {
+  return m.method === 'card' ? (BRAND_TILES[m.brand ?? ''] ?? KIND_TILES.card!) : (KIND_TILES[m.method] ?? m.method.slice(0, 2).toUpperCase());
+}

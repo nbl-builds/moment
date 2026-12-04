@@ -1,23 +1,22 @@
-import { colors, formatDate, formatPrice, type ColorToken } from '@moment/shared';
+import { formatDate, formatPrice, v2Account as A, v2Colors, v2Kept as K, v2Opacity, v2Space } from '@moment/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Icon, Text } from '@/components/ui';
+import { Icon } from '@/components/ui';
+import { BackButton, EmptyState, PageTitle, Pill, V2Text, type PillVariant } from '@/components/v2';
 import { useSession } from '@/features/auth/use-session';
-import { Skeleton } from '@/features/home/components/skeleton';
-import { PageHeader } from '@/features/profile/components/page-header';
 import { profileKeys } from '@/features/profile/queries';
 import { api } from '@/lib/api';
 
 type Membership = Awaited<ReturnType<typeof api.account.memberships.listMine>>[number];
 
-const STATUS: Record<Membership['status'], { label: string; color: ColorToken }> = {
-  active: { label: 'Active', color: 'accepted' },
-  past_due: { label: 'Payment due', color: 'debit' },
-  cancelled: { label: 'Cancelled', color: 'blackTint3' },
-  expired: { label: 'Expired', color: 'blackTint3' },
+const STATUS: Record<Membership['status'], { label: string; variant: PillVariant }> = {
+  active: { label: 'Active', variant: 'lime' },
+  past_due: { label: 'Payment due', variant: 'orangeSoft' },
+  cancelled: { label: 'Cancelled', variant: 'bg' },
+  expired: { label: 'Expired', variant: 'bg' },
 };
 
 const INTERVAL: Record<Membership['plan']['interval'], string> = { month: 'month', year: 'year', one_time: '' };
@@ -48,45 +47,37 @@ function periodLine(m: Membership): string | null {
   return m.cancel_at_period_end || m.plan.interval === 'one_time' ? `Ends ${date}` : `Renews ${date}`;
 }
 
-/** Membership (not in Figma): the user's plans with sessions left and renewal date. */
+/** Membership (kept screen, no frame; v2 restyle): the user's plans with sessions left and renewal date. */
 export default function MembershipsScreen() {
   const insets = useSafeAreaInsets();
   const session = useSession();
   const list = useMyMemberships();
 
-  const body =
-    session === null ? (
-      <State title="Sign in to see your memberships" />
-    ) : list.isPending ? (
-      <View style={styles.list}>
-        {[0, 1].map((i) => (
-          <Skeleton key={i} width="100%" height={130} radius={15} />
-        ))}
-      </View>
-    ) : list.isError ? (
-      <State title="Couldn’t load your memberships" action={{ label: 'Try again', onPress: () => void list.refetch() }} />
-    ) : list.data.length === 0 ? (
-      <State
+  let body;
+  if (session === null) body = <EmptyState title="Sign in to see your memberships" body="Monthly plans from spas, salons and studios show here." />;
+  else if (list.isPending) body = <ActivityIndicator color={v2Colors.dark} />;
+  else if (list.isError)
+    body = <EmptyState title="Couldn’t load your memberships" body="Check your connection and try again." action={{ label: 'Try again', onPress: () => void list.refetch() }} />;
+  else if (list.data.length === 0)
+    body = (
+      <EmptyState
         title="No memberships yet"
         body="Spas, salons and studios offer monthly plans with sessions included. Find one near you."
         action={{ label: 'Browse places', onPress: () => router.navigate('/home') }}
       />
-    ) : (
-      <View style={styles.list}>
-        {list.data.map((m) => (
-          <MembershipCard key={m.id} membership={m} />
-        ))}
-      </View>
     );
+  else body = list.data.map((m) => <MembershipCard key={m.id} membership={m} />);
 
   return (
     <View style={styles.screen}>
-      <PageHeader title="Membership" />
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
-        refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />}
+        contentContainerStyle={{ paddingTop: insets.top + v2Space.headerTop, paddingHorizontal: v2Space.screenX, paddingBottom: insets.bottom + v2Space.screenBottom }}
+        refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={v2Colors.dark} />}
+        showsVerticalScrollIndicator={false}
       >
-        {body}
+        <BackButton />
+        <PageTitle title="Membership" />
+        <View style={styles.content}>{body}</View>
       </ScrollView>
     </View>
   );
@@ -107,122 +98,49 @@ function MembershipCard({ membership: m }: { membership: Membership }) {
       disabled={!slug}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
       accessibilityRole={slug ? 'button' : undefined}
-      accessibilityLabel={[m.plan.name, businessName, status.label, sessions, period].filter(Boolean).join(', ')}
+      accessibilityLabel={[m.plan.name, businessName, price, status.label, sessions, period].filter(Boolean).join(', ')}
       accessibilityHint={slug ? `Opens ${businessName}` : undefined}
     >
-      <View style={styles.cardTop}>
+      <View style={styles.top}>
         <View style={styles.logo}>
-          {logo ? (
-            <Image source={logo} style={styles.logoImage} contentFit="cover" accessible={false} />
-          ) : (
-            <Icon name="award" size={24} color="black" />
-          )}
+          {logo ? <Image source={logo} style={styles.logoImage} contentFit="cover" accessible={false} /> : <Icon name="v2-diamond" size={K.logo / 2} v2Color="dark" />}
         </View>
-        <View style={styles.cardTitle}>
-          <Text variant="subText16" weight="bold" color="black" numberOfLines={1}>
+        <View style={styles.title}>
+          <V2Text variant="body16Bold" color="dark" numberOfLines={1}>
             {m.plan.name}
-          </Text>
-          <Text variant="subText12" color="blackTint3" numberOfLines={1}>
-            {businessName} · {price}
-          </Text>
+          </V2Text>
+          <V2Text variant="body12Medium" color="muted" numberOfLines={1}>
+            {`${businessName} · ${price}`}
+          </V2Text>
         </View>
-        <Text variant="subText12" weight="bold" color={status.color}>
-          {status.label}
-        </Text>
+        <Pill label={status.label} variant={status.variant} />
       </View>
-      {(sessions || period) && <View style={styles.divider} />}
-      {sessions && (
-        <Text variant="subText14" weight="medium" color="black">
-          {sessions}
-        </Text>
-      )}
-      {period && (
-        <Text variant="subText12" color="blackTint1" style={styles.period}>
-          {period}
-        </Text>
-      )}
+      {sessions || period ? (
+        <View style={styles.facts}>
+          {sessions ? (
+            <V2Text variant="body14Bold" color="dark">
+              {sessions}
+            </V2Text>
+          ) : null}
+          {period ? (
+            <V2Text variant="body12Medium" color="muted">
+              {period}
+            </V2Text>
+          ) : null}
+        </View>
+      ) : null}
     </Pressable>
   );
 }
 
-function State({ title, body, action }: { title: string; body?: string; action?: { label: string; onPress: () => void } }) {
-  return (
-    <View style={styles.state}>
-      <Text variant="h4" color="black" align="center">
-        {title}
-      </Text>
-      {body && (
-        <Text variant="subText14" weight="medium" color="blackTint1" align="center" style={styles.stateBody}>
-          {body}
-        </Text>
-      )}
-      {action && <Button label={action.label} size="small" variant="dark" onPress={action.onPress} style={styles.stateButton} />}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.backgroundMuted,
-  },
-  content: {
-    flexGrow: 1,
-    paddingHorizontal: 20,
-  },
-  list: {
-    paddingTop: 20,
-    gap: 16,
-  },
-  card: {
-    borderRadius: 15,
-    backgroundColor: colors.white,
-    padding: 15,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  cardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  logo: {
-    width: 50,
-    height: 50,
-    borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: colors.backgroundMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logoImage: {
-    width: 50,
-    height: 50,
-  },
-  cardTitle: {
-    flex: 1,
-    gap: 2,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: colors.divider,
-    marginVertical: 12,
-  },
-  period: {
-    marginTop: 4,
-  },
-  state: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingBottom: 120,
-    paddingHorizontal: 12,
-  },
-  stateBody: {
-    marginTop: 12,
-  },
-  stateButton: {
-    marginTop: 24,
-  },
+  screen: { flex: 1, backgroundColor: v2Colors.bg },
+  pressed: { opacity: v2Opacity.pressed },
+  content: { gap: v2Space.stack },
+  card: { gap: A.cardGap, padding: A.cardPadding, borderRadius: A.cardRadius, backgroundColor: v2Colors.card },
+  top: { flexDirection: 'row', alignItems: 'center', gap: v2Space.rowGap },
+  logo: { width: K.logo, height: K.logo, borderRadius: K.logoRadius, overflow: 'hidden', backgroundColor: v2Colors.limeSoft, alignItems: 'center', justifyContent: 'center' },
+  logoImage: { width: K.logo, height: K.logo },
+  title: { flex: 1, gap: v2Space.lineGap },
+  facts: { gap: v2Space.lineGap, paddingHorizontal: A.pillX, paddingVertical: A.pillX, borderRadius: K.logoRadius, backgroundColor: v2Colors.bg },
 });

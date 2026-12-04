@@ -1,4 +1,4 @@
-import { colors } from '@moment/shared';
+import { v2Colors, v2Kept as K, v2Opacity, v2PaymentMethods as P, v2Space } from '@moment/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
@@ -7,8 +7,8 @@ import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showToast } from '@/components/toast';
-import { Button, Icon, Text } from '@/components/ui';
-import { PageHeader } from '@/features/profile/components/page-header';
+import { Icon } from '@/components/ui';
+import { BackButton, Button, ListCard, PageTitle, Pill, V2Text } from '@/components/v2';
 import { submitIdentityVerification } from '@/features/profile/mock';
 
 type Slot = 'cnicFront' | 'cnicBack' | 'selfie';
@@ -18,7 +18,7 @@ const SLOTS: { key: Slot; title: string; note: string; selfie?: boolean }[] = [
   { key: 'selfie', title: 'Selfie', note: 'Your face, well lit, no sunglasses or cap.', selfie: true },
 ];
 
-/** Identity Verification (no Figma frame): CNIC front and back plus a selfie. Submit is a mock. */
+/** Verify identity (kept screen, no frame; v2 restyle): CNIC front and back plus a selfie. Submit is a mock. */
 export default function VerifyIdentityScreen() {
   const insets = useSafeAreaInsets();
   const client = useQueryClient();
@@ -26,7 +26,7 @@ export default function VerifyIdentityScreen() {
   const [sending, setSending] = useState(false);
   const ready = SLOTS.every((s) => photos[s.key]);
 
-  const take = async (slot: (typeof SLOTS)[number]) => {
+  const take = (slot: (typeof SLOTS)[number]) => {
     const pick = async (camera: boolean) => {
       const options: ImagePicker.ImagePickerOptions = {
         mediaTypes: ['images'],
@@ -69,114 +69,73 @@ export default function VerifyIdentityScreen() {
 
   return (
     <View style={styles.screen}>
-      <PageHeader title="Verify Identity" />
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}>
-        <View style={styles.intro}>
-          <Icon name="shield-alert" size={40} />
-          <Text variant="body15" color="blackTint2" style={styles.introText}>
-            Hosts and groups trust verified guests more. Add your CNIC and a selfie; only the Moment team sees them.
-          </Text>
+      <ScrollView
+        contentContainerStyle={{ paddingTop: insets.top + v2Space.headerTop, paddingHorizontal: v2Space.screenX, paddingBottom: v2Space.stack }}
+        showsVerticalScrollIndicator={false}
+      >
+        <BackButton />
+        <PageTitle title="Verify your identity" subtitle="Businesses and groups trust verified guests more. Only the Moment team sees your documents." />
+        <View style={styles.content}>
+          <ListCard>
+            {SLOTS.map((slot, i) => {
+              const uri = photos[slot.key];
+              return (
+                <Pressable
+                  key={slot.key}
+                  onPress={() => take(slot)}
+                  style={({ pressed }) => [styles.slot, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Step ${i + 1}: ${slot.title}. ${slot.note}${uri ? ' Added. Tap to replace' : ''}`}
+                >
+                  <View style={[styles.thumb, slot.selfie && styles.thumbRound]}>
+                    {uri ? <Image source={uri} style={styles.photo} contentFit="cover" /> : <Icon name="v2-plus" size={K.slotIcon} v2Color="dark" />}
+                  </View>
+                  <View style={styles.text}>
+                    <V2Text variant="body14Bold" color="dark">
+                      {`${i + 1}. ${slot.title}`}
+                    </V2Text>
+                    <V2Text variant="body12Medium" color="muted">
+                      {slot.note}
+                    </V2Text>
+                  </View>
+                  {uri ? <Pill label="Added" variant="lime" /> : null}
+                </Pressable>
+              );
+            })}
+          </ListCard>
+          <View style={styles.note}>
+            <Icon name="v2-lock" size={P.lockIcon} v2Color="muted" />
+            <V2Text variant="body12Medium" color="muted" style={styles.flex}>
+              We store these privately and delete them once you’re verified, except what the law asks us to keep.
+            </V2Text>
+          </View>
         </View>
-        <View style={styles.slots}>
-          {SLOTS.map((slot, i) => {
-            const uri = photos[slot.key];
-            return (
-              <Pressable
-                key={slot.key}
-                onPress={() => void take(slot)}
-                style={({ pressed }) => [styles.slot, pressed && styles.pressed]}
-                accessibilityRole="button"
-                accessibilityLabel={`Step ${i + 1}: ${slot.title}${uri ? ', added. Tap to replace' : ''}`}
-              >
-                <View style={[styles.thumb, slot.selfie && styles.thumbRound]}>
-                  {uri ? <Image source={uri} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Icon name="camera-button" size={41} />}
-                </View>
-                <View style={styles.slotText}>
-                  <Text variant="subText16" weight="bold" color="black">
-                    {i + 1}. {slot.title}
-                  </Text>
-                  <Text variant="subText12" color="blackTint3" style={styles.slotNote}>
-                    {slot.note}
-                  </Text>
-                </View>
-                {uri ? <Icon name="check-circle" size={24} color="price" /> : <Icon name="chevron-right" size={16} color="black" />}
-              </Pressable>
-            );
-          })}
-        </View>
-        <Text variant="subText12" color="blackTint3" style={styles.privacy}>
-          We store these privately and delete them once you’re verified, except what the law asks us to keep.
-        </Text>
       </ScrollView>
-      <View style={[styles.bar, { paddingBottom: insets.bottom + 16 }]}>
-        <Button label="Submit" variant="dark" onPress={() => void submit()} loading={sending} disabled={!ready} />
+      <View style={[styles.footer, { paddingBottom: insets.bottom + v2Space.titleBottom }]}>
+        <Button label="Send for review" shape="pill" onPress={() => void submit()} loading={sending} disabled={!ready} />
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.backgroundMuted,
-  },
-  intro: {
-    marginTop: 20,
-    marginHorizontal: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  introText: {
-    flex: 1,
-  },
-  slots: {
-    marginTop: 20,
-    marginHorizontal: 20,
-    gap: 16,
-  },
-  slot: {
-    minHeight: 100,
-    borderRadius: 15,
-    backgroundColor: colors.surface,
-    padding: 10,
-    paddingRight: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-  },
-  pressed: {
-    opacity: 0.85,
-  },
+  screen: { flex: 1, backgroundColor: v2Colors.bg },
+  pressed: { opacity: v2Opacity.pressed },
+  flex: { flex: 1 },
+  content: { gap: v2Space.stack },
+  slot: { flexDirection: 'row', alignItems: 'center', gap: v2Space.rowGap, paddingHorizontal: v2Space.rowX, paddingVertical: v2Space.rowY },
   thumb: {
-    width: 80,
-    height: 80,
-    borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: colors.track,
+    width: K.slotThumb,
+    height: K.slotThumb,
+    borderRadius: K.slotThumbRadius,
+    backgroundColor: v2Colors.limeSoft,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
   },
-  thumbRound: {
-    borderRadius: 40,
-  },
-  slotText: {
-    flex: 1,
-  },
-  slotNote: {
-    marginTop: 4,
-  },
-  privacy: {
-    marginTop: 20,
-    marginHorizontal: 24,
-  },
-  bar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingTop: 12,
-    paddingHorizontal: 20,
-    backgroundColor: colors.backgroundMuted,
-  },
+  thumbRound: { borderRadius: K.slotThumb / 2 },
+  photo: { width: K.slotThumb, height: K.slotThumb },
+  text: { flex: 1, gap: v2Space.lineGap },
+  note: { flexDirection: 'row', alignItems: 'center', gap: P.lockGap, paddingHorizontal: v2Space.rowX },
+  footer: { paddingHorizontal: v2Space.screenX, paddingTop: v2Space.stack },
 });

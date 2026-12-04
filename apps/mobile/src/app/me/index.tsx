@@ -1,4 +1,4 @@
-import { colors, toLocalDate, typeByCode, v2Quiz } from '@moment/shared';
+import { spectrumOf, toLocalDate, typeByCode, v2Account as A, v2Colors, v2Opacity, v2Radii, v2Space, type SpectrumKey } from '@moment/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { File } from 'expo-file-system';
 import { Image } from 'expo-image';
@@ -8,56 +8,74 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showToast } from '@/components/toast';
-import { Button, Icon, Text } from '@/components/ui';
+import { Icon } from '@/components/ui';
+import { BackButton, EmptyState, PageTitle, V2Text } from '@/components/v2';
 import { useMyProfile } from '@/features/auth/use-session';
-import { badgeIcon, withArticle } from '@/features/profile/badge';
-import { InfoCard } from '@/features/profile/components/info-card';
-import { cityLabel, LocationSheet } from '@/features/profile/components/location-sheet';
-import { PageHeader } from '@/features/profile/components/page-header';
-import { TypeBadge } from '@/features/quiz/components/type-badge';
+import { useMyGroups } from '@/features/groups/queries';
+import { cityLabel } from '@/features/profile/components/location-sheet';
 import { getVerificationStatus } from '@/features/profile/mock';
+import { useAdventureStats, useQuizResults } from '@/features/quiz/queries';
 import { api } from '@/lib/api';
 
-/** Show profile (48:3951 unverified, 48:6140 verified). */
-export default function ShowProfileScreen() {
+/** Mini bars as drawn on Profile (2014:2590): Chill | Thrill and City | Nature put the first side on the right. */
+const MINI_BARS: { key: SpectrumKey; flip: boolean }[] = [
+  { key: 'pace', flip: true },
+  { key: 'setting', flip: true },
+  { key: 'company', flip: false },
+  { key: 'style', flip: false },
+];
+
+/**
+ * Profile (2014:2534): photo (tap to change), name, city and year joined,
+ * bookings and groups, bio; Verify your identity until verified; the adventure
+ * type with mini spectrum bars and View stats. Edit opens Personal information.
+ */
+export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const me = useMyProfile();
   const client = useQueryClient();
   const verification = useQuery({ queryKey: ['identity-verification'], queryFn: getVerificationStatus });
+  const stats = useAdventureStats();
+  const groups = useMyGroups();
+  const { latest } = useQuizResults();
   const [uploading, setUploading] = useState(false);
-  const [locationOpen, setLocationOpen] = useState(false);
 
-  if (me.isPending) {
-    return (
-      <View style={styles.screen}>
-        <PageHeader title="Profile" />
-        <ActivityIndicator color={colors.secondary} style={styles.loading} />
-      </View>
-    );
-  }
+  const header = (
+    <View style={styles.header}>
+      <BackButton />
+      {me.data ? (
+        <Pressable onPress={() => router.push('/me/edit')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Edit personal information">
+          <V2Text variant="body14Bold" color="dark">
+            Edit
+          </V2Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+
   if (!me.data) {
     return (
-      <View style={styles.screen}>
-        <PageHeader title="Profile" />
-        <View style={styles.error}>
-          <Text variant="subText16" weight="bold" color="black" align="center">
-            Couldn’t load your profile
-          </Text>
-          <Button label="Try again" size="small" variant="dark" onPress={() => void me.refetch()} style={styles.errorButton} />
-        </View>
+      <View style={[styles.screen, { paddingTop: insets.top + v2Space.headerTop, paddingHorizontal: v2Space.screenX }]}>
+        {header}
+        <PageTitle title="Profile" />
+        {me.isPending ? (
+          <ActivityIndicator color={v2Colors.dark} />
+        ) : (
+          <EmptyState title="Couldn’t load your profile" body="Check your connection and try again." action={{ label: 'Try again', onPress: () => void me.refetch() }} />
+        )}
       </View>
     );
   }
 
-  const { profile, private: details } = me.data;
+  const { profile } = me.data;
   const photo = api.media.url(profile.avatar_url);
+  const name = profile.display_name || 'Your name';
   const verified = Boolean(profile.identity_verified_at);
-  const badge = profile.badge;
-  // v2 types show their initials badge; old v1 badges keep their glyph until the quiz is retaken.
-  const adventureType = typeByCode(badge?.code);
-  const joined = toLocalDate(profile.created_at).slice(0, 4);
   const inReview = verification.data === 'in_review';
-  const aboutLine = [details?.pronouns, details?.email].filter(Boolean).join(' · ') || 'Click edit to add your details.';
+  const type = typeByCode(profile.badge?.code);
+  const place = [profile.home_city ? cityLabel(profile.home_city) : null, `Joined ${toLocalDate(profile.created_at).slice(0, 4)}`].filter(Boolean).join(' · ');
+  const bookings = stats.data?.bookings;
+  const groupCount = groups.data?.length;
 
   const changePhoto = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8, allowsEditing: true, aspect: [1, 1] });
@@ -65,9 +83,9 @@ export default function ShowProfileScreen() {
     if (!asset) return;
     setUploading(true);
     try {
-      const type = asset.mimeType ?? 'image/jpeg';
+      const mime = asset.mimeType ?? 'image/jpeg';
       const body = await new File(asset.uri).arrayBuffer();
-      await api.profile.uploadAvatar({ body, contentType: type, extension: type.split('/')[1]?.replace('jpeg', 'jpg') ?? 'jpg' });
+      await api.profile.uploadAvatar({ body, contentType: mime, extension: mime.split('/')[1]?.replace('jpeg', 'jpg') ?? 'jpg' });
       await client.invalidateQueries({ queryKey: ['me'] });
       showToast('Profile photo updated');
     } catch (e) {
@@ -77,224 +95,208 @@ export default function ShowProfileScreen() {
     }
   };
 
-  const saveCity = async (city: string) => {
-    setLocationOpen(false);
-    try {
-      await api.profile.updateHomeCity(city);
-      // Home's rails read the home city from `me`.
-      await client.invalidateQueries({ queryKey: ['me'] });
-      showToast(`Home city set to ${city}`);
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Couldn’t save your city');
-    }
-  };
-
   return (
     <View style={styles.screen}>
-      <PageHeader title="Profile" />
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 30 }}>
-        <View style={styles.card}>
-          <View style={styles.photoWrap}>
-            <View style={styles.photo}>
-              {photo ? (
-                <Image source={photo} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel="Your profile photo" />
-              ) : (
-                <Icon name="avatar-placeholder" size={134} />
-              )}
-              {uploading && (
-                <View style={styles.uploading}>
-                  <ActivityIndicator color={colors.white} />
-                </View>
-              )}
-            </View>
-            <Pressable
-              onPress={() => void changePhoto()}
-              disabled={uploading}
-              hitSlop={8}
-              style={styles.camera}
-              accessibilityRole="button"
-              accessibilityLabel={photo ? 'Change profile photo' : 'Add profile photo'}
-            >
-              <Icon name="camera-badge" size={30} />
-            </Pressable>
-          </View>
-
-          <View style={styles.nameRow}>
-            <Text variant="h3" color="black" align="center" style={styles.name}>
-              {profile.display_name || 'Your name'}
-            </Text>
-            {verified && <Icon name="verified-shield" size={18} accessibilityLabel="Identity verified" />}
-          </View>
-          <Text variant="subText16" color="blackTint3" align="center" style={styles.joined}>
-            Joined in {joined}
-          </Text>
-
-          {!verified && (
-            <>
-              <View style={styles.divider} />
-              <View style={styles.verify}>
-                <Icon name="shield-alert" size={40} />
-                <View style={styles.verifyText}>
-                  <Text variant="subText16" weight="medium" color="black">
-                    Identity Verification
-                  </Text>
-                  <Text variant="subText10" color="blackTint3">
-                    {inReview ? 'We’re checking your documents.' : 'Show the community you are real.'}
-                  </Text>
-                </View>
-                {!inReview && (
-                  <Button label="Verify Now" variant="outline" size="small" onPress={() => router.push('/me/verify')} style={styles.verifyButton} />
+      <ScrollView
+        contentContainerStyle={{ paddingTop: insets.top + v2Space.headerTop, paddingHorizontal: v2Space.screenX, paddingBottom: insets.bottom + v2Space.screenBottom }}
+        showsVerticalScrollIndicator={false}
+      >
+        {header}
+        <PageTitle title="Profile" />
+        <View style={styles.content}>
+          <View style={styles.card}>
+            <View style={styles.identity}>
+              <Pressable
+                onPress={() => void changePhoto()}
+                disabled={uploading}
+                accessibilityRole="button"
+                accessibilityLabel={photo ? 'Change profile photo' : 'Add profile photo'}
+                style={({ pressed }) => [styles.photo, pressed && styles.pressed]}
+              >
+                {photo ? (
+                  <Image source={photo} style={StyleSheet.absoluteFill} contentFit="cover" />
+                ) : (
+                  <V2Text variant="h3" color="muted">
+                    {name.charAt(0).toUpperCase()}
+                  </V2Text>
                 )}
+                {uploading ? (
+                  <View style={styles.uploading}>
+                    <ActivityIndicator color={v2Colors.textOnDark} />
+                  </View>
+                ) : null}
+              </Pressable>
+              <View style={styles.nameBlock}>
+                <View style={styles.nameRow}>
+                  <V2Text variant="h3" color="dark" numberOfLines={1} style={styles.shrink}>
+                    {name}
+                  </V2Text>
+                  {verified ? <Icon name="verified-shield" size={18} accessibilityLabel="Identity verified" /> : null}
+                </View>
+                <V2Text variant="body12Medium" color="muted">
+                  {place}
+                </V2Text>
+                <View style={styles.pills}>
+                  {bookings != null ? <CountPill label={`${bookings} ${bookings === 1 ? 'booking' : 'bookings'}`} /> : null}
+                  {groupCount != null ? <CountPill label={`${groupCount} ${groupCount === 1 ? 'group' : 'groups'}`} /> : null}
+                </View>
               </View>
-            </>
-          )}
-
-          <View style={[styles.divider, verified && styles.dividerVerified]} />
-          <Pressable
-            onPress={() => router.push(badge ? '/me/badge' : '/quiz')}
-            style={styles.badgeRow}
-            accessibilityRole="button"
-            accessibilityLabel={badge ? `Your MAQ badge: ${badge.name}` : 'Take the Adventure Quiz to get your badge'}
-          >
-            <View style={styles.badgeText}>
-              <Text variant="subText16" weight="bold" color="black">
-                Your MAQ badge
-              </Text>
-              <Text variant="subText12" color="blackTint3" style={styles.badgeLine}>
-                {badge ? `You are ${withArticle(badge.name.toLowerCase())}!` : 'Take the Adventure Quiz to get one.'}
-              </Text>
             </View>
-            {adventureType ? (
-              <TypeBadge initials={adventureType.initials} size={v2Quiz.badgeGrid} />
+            {profile.bio ? (
+              <V2Text variant="body14Medium" color="dark">
+                {profile.bio}
+              </V2Text>
             ) : (
-              <Icon name={badgeIcon(badge?.code)} size={44} color="black" />
+              <Pressable onPress={() => router.push('/me/edit')} accessibilityRole="button">
+                <V2Text variant="body14Medium" color="muted">
+                  Add a short bio so groups know you. Tap Edit.
+                </V2Text>
+              </Pressable>
             )}
+          </View>
+
+          {!verified ? (
+            <View style={styles.verify}>
+              <View style={styles.flex}>
+                <V2Text variant="body15Bold" color="dark">
+                  {inReview ? 'We’re checking your documents' : 'Verify your identity'}
+                </V2Text>
+                <V2Text variant="body12Medium" color="dark">
+                  {inReview ? 'This usually takes a day. We’ll let you know.' : 'Get a verified badge. Some groups only accept verified members.'}
+                </V2Text>
+              </View>
+              {inReview ? null : (
+                <Pressable
+                  onPress={() => router.push('/me/verify')}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.verifyKey, pressed && styles.pressed]}
+                >
+                  <V2Text variant="body12Bold" color="lime">
+                    Verify
+                  </V2Text>
+                </Pressable>
+              )}
+            </View>
+          ) : null}
+
+          <Pressable
+            onPress={() => router.push(type ? '/me/badge' : '/quiz')}
+            accessibilityRole="button"
+            accessibilityLabel={type ? `Adventure type: ${type.name}. View stats` : 'Take the Adventure Quiz'}
+            style={({ pressed }) => [styles.typeCard, pressed && styles.pressed]}
+          >
+            <View style={styles.identity}>
+              <View style={styles.typeTile}>
+                <V2Text variant="body16Bold" color="dark">
+                  {type?.initials ?? '?'}
+                </V2Text>
+              </View>
+              <View style={styles.flex}>
+                <V2Text variant="body12Medium" color="mutedOnDark">
+                  Adventure type
+                </V2Text>
+                <V2Text variant="h3" color="textOnDark" numberOfLines={1}>
+                  {type?.name ?? 'Not taken yet'}
+                </V2Text>
+              </View>
+            </View>
+            {latest
+              ? MINI_BARS.map(({ key, flip }) => {
+                  const s = spectrumOf(key);
+                  const toRight = flip ? latest.scores[key] : 100 - latest.scores[key];
+                  return <MiniBar key={key} left={flip ? s.right : s.left} right={flip ? s.left : s.right} percent={toRight} />;
+                })
+              : null}
+            <View style={styles.footer}>
+              <V2Text variant="body12Medium" color="mutedOnDark">
+                {latest ? 'Retake the quiz anytime' : 'About 6 minutes, 16 types'}
+              </V2Text>
+              <V2Text variant="body14Bold" color="lime">
+                {latest ? 'View stats' : 'Take the quiz'}
+              </V2Text>
+            </View>
           </Pressable>
         </View>
-
-        <View style={styles.cards}>
-          <InfoCard title="Personal Information" subtitle={aboutLine} action="Edit" onAction={() => router.push('/me/edit')} />
-          <InfoCard
-            title="Adventure Quiz"
-            subtitle={badge ? `You are ${withArticle(badge.name)}!` : 'Find your travel personality.'}
-            action={badge ? 'Edit' : 'Start'}
-            onAction={() => router.push(badge ? '/me/badge' : '/quiz')}
-          />
-          <InfoCard
-            title="Location"
-            subtitle={profile.home_city ? cityLabel(profile.home_city) : 'Add your home city for picks near you.'}
-            action={profile.home_city ? 'Change' : 'Edit'}
-            onAction={() => setLocationOpen(true)}
-          />
-        </View>
       </ScrollView>
+    </View>
+  );
+}
 
-      <LocationSheet visible={locationOpen} current={profile.home_city} onPick={(c) => void saveCity(c)} onClose={() => setLocationOpen(false)} />
+function CountPill({ label }: { label: string }) {
+  return (
+    <View style={styles.pill}>
+      <V2Text variant="body12Bold" color="dark">
+        {label}
+      </V2Text>
+    </View>
+  );
+}
+
+/** Read-only bar: labels above, a 14pt lime knob `percent` of the way to the right label. */
+function MiniBar({ left, right, percent }: { left: string; right: string; percent: number }) {
+  return (
+    <View style={styles.mini} accessible accessibilityLabel={`${percent >= 50 ? right : left} ${percent >= 50 ? percent : 100 - percent}%`}>
+      <View style={styles.miniLabels}>
+        <V2Text variant="body12Medium" color="mutedOnDark">
+          {left}
+        </V2Text>
+        <V2Text variant="body12Medium" color="mutedOnDark">
+          {right}
+        </V2Text>
+      </View>
+      <View style={styles.miniTrack}>
+        <View style={[styles.miniKnob, { left: `${percent}%` }]} />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.backgroundMuted,
-  },
-  loading: {
-    marginTop: 80,
-  },
-  error: {
-    marginTop: 80,
-    alignItems: 'center',
-  },
-  errorButton: {
-    marginTop: 12,
-    alignSelf: 'center',
-  },
-  card: {
-    marginTop: 20,
-    marginHorizontal: 20,
-    borderRadius: 15,
-    backgroundColor: colors.surface,
-    paddingTop: 30,
-    paddingBottom: 20,
-  },
-  photoWrap: {
-    alignSelf: 'center',
-  },
+  screen: { flex: 1, backgroundColor: v2Colors.bg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  pressed: { opacity: v2Opacity.pressed },
+  flex: { flex: 1, gap: v2Space.lineGap },
+  shrink: { flexShrink: 1 },
+  content: { gap: A.cardGap },
+  card: { gap: A.cardGap, padding: A.cardPadding, borderRadius: A.cardRadius, backgroundColor: v2Colors.card },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: A.photoGap },
   photo: {
-    width: 130,
-    height: 130,
-    borderRadius: 20,
+    width: A.photo,
+    height: A.photo,
+    borderRadius: v2Radii.round,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.divider,
+    backgroundColor: v2Colors.bg,
   },
-  uploading: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: colors.scrim,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  camera: {
-    position: 'absolute',
-    top: -11,
-    right: -17,
-  },
-  nameRow: {
-    marginTop: 8,
-    marginHorizontal: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 11,
-  },
-  name: {
-    flexShrink: 1,
-    letterSpacing: 0.24,
-  },
-  joined: {
-    marginTop: 4,
-  },
-  divider: {
-    marginTop: 24,
-    marginHorizontal: 20,
-    height: 1,
-    backgroundColor: colors.divider,
-  },
-  dividerVerified: {
-    marginHorizontal: 15,
-  },
+  uploading: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: A.uploadScrim },
+  nameBlock: { flex: 1, gap: A.nameGap },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: A.pillGap },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: A.pillGap },
+  pill: { paddingHorizontal: A.pillX, paddingVertical: A.pillY, borderRadius: A.pillRadius, backgroundColor: v2Colors.bg },
   verify: {
-    marginTop: 20,
-    marginLeft: 12,
-    marginRight: 20,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: A.cardGap,
+    paddingHorizontal: A.verifyX,
+    paddingVertical: A.verifyY,
+    borderRadius: A.cardRadius,
+    backgroundColor: v2Colors.limeSoft,
   },
-  verifyText: {
-    flex: 1,
+  verifyKey: { paddingHorizontal: A.verifyKeyX, paddingVertical: A.verifyKeyY, borderRadius: A.verifyKeyRadius, backgroundColor: v2Colors.dark },
+  typeCard: { gap: A.cardGap, padding: A.cardPadding, borderRadius: A.cardRadius, backgroundColor: v2Colors.dark },
+  typeTile: { width: A.typeTile, height: A.typeTile, borderRadius: A.typeTileRadius, alignItems: 'center', justifyContent: 'center', backgroundColor: v2Colors.lime },
+  mini: { gap: A.miniLabelGap },
+  miniLabels: { flexDirection: 'row', justifyContent: 'space-between' },
+  miniTrack: { height: A.miniBar, borderRadius: A.miniBarRadius, backgroundColor: v2Colors.darkRaised, marginHorizontal: A.miniKnob / 2 },
+  miniKnob: {
+    position: 'absolute',
+    top: (A.miniBar - A.miniKnob) / 2,
+    width: A.miniKnob,
+    height: A.miniKnob,
+    marginLeft: -A.miniKnob / 2,
+    borderRadius: v2Radii.round,
+    backgroundColor: v2Colors.lime,
   },
-  verifyButton: {
-    borderWidth: 1,
-    borderColor: colors.black,
-    borderRadius: 12,
-  },
-  badgeRow: {
-    marginTop: 20,
-    marginHorizontal: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  badgeText: {
-    flex: 1,
-  },
-  badgeLine: {
-    marginTop: 4,
-  },
-  cards: {
-    marginTop: 20,
-    gap: 16,
-  },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });
