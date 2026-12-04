@@ -13,8 +13,8 @@ import { JoinCodeSheet } from '@/features/groups/components/join-code-sheet';
 import { coverSource, toAvatar } from '@/features/groups/components/people';
 import { PublicTile } from '@/features/groups/components/public-tile';
 import { inDaysLabel, memberCount, typeLabel } from '@/features/groups/labels';
-import { groupActivity } from '@/features/groups/mock';
-import { activeMembers, useDiscoverGroups, useMyGroups, type MyGroupRow } from '@/features/groups/queries';
+import { groupActivity, votingActivity } from '@/features/groups/mock';
+import { activeMembers, useDiscoverGroups, useMyGroups, useOpenVotes, type MyGroupRow, type OpenVote } from '@/features/groups/queries';
 import { useUserPlace } from '@/features/home/use-user-place';
 import { Skeleton } from '@/features/home/components/skeleton';
 
@@ -55,10 +55,12 @@ export default function GroupsTab() {
   const hasGroups = groups.length > 0;
   const newUser = session === null || (mine.isSuccess && !hasGroups);
   const popular = useDiscoverGroups({ city: place.city, limit: 10 }, segment === 'mine' && newUser);
+  const openVotes = useOpenVotes(groups.filter((r) => r.status === 'active').map((r) => r.group.id));
 
   const refresh = () => {
     setNow(Date.now());
     void mine.refetch();
+    void openVotes.refetch();
     if (newUser) void popular.refetch();
   };
   const create = () => requireAccount('join', () => router.push('/group/new'));
@@ -160,7 +162,7 @@ export default function GroupsTab() {
           />
           <View style={styles.rows}>
             {shown.map((r) => (
-              <MyGroup key={r.group.id} row={r} onPress={() => openGroup(r)} />
+              <MyGroup key={r.group.id} row={r} votes={(openVotes.data ?? []).filter((v) => v.group_id === r.group.id)} onPress={() => openGroup(r)} />
             ))}
           </View>
         </View>
@@ -260,10 +262,14 @@ function ComingUp({ row, now, onPress }: { row: MyGroupRow; now: number; onPress
   );
 }
 
-function MyGroup({ row, onPress }: { row: MyGroupRow; onPress: () => void }) {
+function MyGroup({ row, votes, onPress }: { row: MyGroupRow; votes: OpenVote[]; onPress: () => void }) {
   const g = row.group;
   const people = activeMembers(g.members);
-  const activity = groupActivity(g.id);
+  const voting = votingActivity(
+    votes.map((v) => ({ title: v.listing?.title ?? v.business?.name ?? 'Suggestion', voters: v.votes.length })),
+    people.length,
+  );
+  const activity = voting ? { ...groupActivity(g.id), ...voting } : groupActivity(g.id);
   const invited = row.status === 'invited';
   const inviter = invited ? g.members.find((m) => m.user_id === row.invited_by)?.profile?.display_name : undefined;
   return (

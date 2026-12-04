@@ -1,4 +1,4 @@
-import { v2Bookings, v2Colors, v2Opacity, v2Radii } from '@moment/shared';
+import { v2Bookings, v2Colors, v2GroupInside, v2Opacity, v2Radii } from '@moment/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
@@ -21,6 +21,8 @@ export interface ChatItem {
   /** Optimistic message not confirmed by the server yet. */
   sending?: boolean;
   failed?: boolean;
+  /** Group chat: who sent it (name on top of their bubble, 30pt avatar beside it; Chat 1974:4270). */
+  sender?: { name: string; photo: string | null };
 }
 
 /**
@@ -30,17 +32,24 @@ export interface ChatItem {
  */
 export function Bubble({ item, day }: { item: ChatItem; day?: string }) {
   const time = item.sending ? 'Sending' : item.failed ? 'Not sent' : messageTime(item.createdAt);
-  const row = (
+  const who = item.mine ? 'You' : (item.sender?.name ?? 'They');
+  const sender = !item.mine && item.sender ? item.sender : null;
+  const content = (
     <View
-      style={[styles.row, item.mine && styles.rowMine]}
+      style={[styles.row, item.mine && styles.rowMine, sender && styles.flexShrink]}
       accessible
-      accessibilityLabel={`${item.mine ? 'You' : 'They'} said ${item.body ?? (item.voice ? 'a voice note' : 'a photo')}, ${time}`}
+      accessibilityLabel={`${who} said ${item.body ?? (item.voice ? 'a voice note' : 'a photo')}, ${time}`}
     >
       {item.photos.map((path) => (
         <Photo key={path} path={path} />
       ))}
       {item.voice && <VoiceNote uri={item.voice.uri} durationMs={item.voice.durationMs} mine={item.mine} />}
       <View style={[styles.bubble, item.mine ? styles.mine : styles.theirs, item.failed && styles.failed, !item.body && styles.timeOnly]}>
+        {sender ? (
+          <V2Text variant="body12Bold" color="muted" numberOfLines={1}>
+            {sender.name}
+          </V2Text>
+        ) : null}
         {item.body ? (
           <V2Text variant="body14Medium" color={item.mine ? 'textOnDark' : 'dark'} style={styles.text}>
             {item.body}
@@ -52,6 +61,14 @@ export function Bubble({ item, day }: { item: ChatItem; day?: string }) {
       </View>
     </View>
   );
+  const row = sender ? (
+    <View style={styles.senderRow}>
+      <SenderAvatar name={sender.name} photo={sender.photo} />
+      {content}
+    </View>
+  ) : (
+    content
+  );
   if (!day) return row;
   return (
     <View style={styles.dayBlock}>
@@ -59,6 +76,21 @@ export function Bubble({ item, day }: { item: ChatItem; day?: string }) {
         {day}
       </V2Text>
       {row}
+    </View>
+  );
+}
+
+/** 30pt round photo (or initial) beside someone else's message in a group chat. */
+export function SenderAvatar({ name, photo }: { name: string; photo: string | null }) {
+  return (
+    <View style={styles.avatar}>
+      {photo ? (
+        <Image source={photo} style={StyleSheet.absoluteFill} contentFit="cover" />
+      ) : (
+        <V2Text variant="body12Bold" color="dark">
+          {name.charAt(0).toUpperCase()}
+        </V2Text>
+      )}
     </View>
   );
 }
@@ -89,6 +121,17 @@ export function TypingBubble() {
 const styles = StyleSheet.create({
   row: { alignItems: 'flex-start', gap: C.bubbleGap },
   rowMine: { alignItems: 'flex-end' },
+  flexShrink: { flexShrink: 1 },
+  senderRow: { flexDirection: 'row', alignItems: 'flex-end', gap: v2GroupInside.senderGap },
+  avatar: {
+    width: v2GroupInside.senderAvatar,
+    height: v2GroupInside.senderAvatar,
+    borderRadius: v2Radii.round,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: v2Colors.limeSoft,
+  },
   dayBlock: { gap: C.messageGap },
   bubble: {
     maxWidth: C.bubbleText + C.bubbleX * 2,

@@ -7,19 +7,22 @@ import { showToast } from '@/components/toast';
 import { Icon } from '@/components/ui';
 import { BottomSheet, Button, RadioRow, V2Text } from '@/components/v2';
 import { useLoginSheet } from '@/features/auth/login-sheet-provider';
+import { useSuggestSheet } from '@/features/groups/suggest-sheet';
 import { api } from '@/lib/api';
 import { ListNameSheet } from './components/list-name-sheet';
 import { OptionRow } from './components/option-row';
 import { placesText } from './labels';
-import { shareToGroup } from './mock';
 import { useBucketLists, useBucketMutations, useSavedListings, type SaveTarget } from './queries';
 
 const B = v2BucketList;
 
 // Save flow (App Design 2): a heart opens "choose" (2000:3180), then "Save to a
 // list" (2000:3435) or "New list" (2000:3690), ending on "Saved" (2000:3933).
-// Guests get the Login to save sheet. "Suggest to a group" waits for Groups v2
-// (Phase 8) and says so.
+// Guests get the Login to save sheet. "Suggest to a group" opens the Suggest to
+// a group sheet (1977:4265).
+
+/** Time for one sheet to close before the next opens. */
+const SHEET_SWAP_MS = 300;
 
 type Step = 'choose' | 'pick' | 'new' | 'saved' | null;
 
@@ -43,6 +46,7 @@ const Ctx = createContext<BucketSheetsValue | null>(null);
 
 export function BucketSheetsProvider({ children }: { children: ReactNode }) {
   const { openLoginSheet } = useLoginSheet();
+  const { openSuggest } = useSuggestSheet();
   const saved = useSavedListings();
   const lists = useBucketLists();
   const { addToList, removeFromList, createAndAdd, createList } = useBucketMutations();
@@ -102,9 +106,10 @@ export function BucketSheetsProvider({ children }: { children: ReactNode }) {
   };
 
   const suggest = () => {
-    void shareToGroup({}).then((ok) => {
-      if (!ok) showToast('Suggesting to a group is coming soon');
-    });
+    if (!target) return;
+    setStep(null);
+    // Let the Save sheet slide away before the next one opens.
+    setTimeout(() => openSuggest({ target, preview }), SHEET_SWAP_MS);
   };
 
   const saveToPicked = () => {

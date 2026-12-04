@@ -1,6 +1,6 @@
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import type { Message, TablesInsert, TablesUpdate } from '../types';
-import type { CreateGroupForm, FeedbackForm, GroupSettings, SendMessageForm } from '../validation/social';
+import type { CreateGroupForm, FeedbackForm, GroupSettings, GroupType, SendMessageForm } from '../validation/social';
 import { FEEDBACK_TOPIC_LABELS } from '../validation/social';
 import { LISTING_CARD_SELECT, type PageOptions } from './catalog';
 import { ApiError, requireUserId, unwrap, unwrapRequired, type MomentSupabaseClient } from './errors';
@@ -72,7 +72,10 @@ export function createGroupsApi(db: MomentSupabaseClient) {
       unwrapRequired(
         db
           .from('groups')
-          .select('*, members:group_members(user_id, role, status, profile:profiles!group_members_user_id_fkey(id, display_name, avatar_url))')
+          .select(
+            `*, members:group_members(user_id, role, status, interest_tag_ids, joined_at,
+              profile:profiles!group_members_user_id_fkey(id, display_name, avatar_url, badge:badges!profiles_personality_badge_fk(name)))`,
+          )
           .eq('id', groupId)
           .maybeSingle(),
         'Group',
@@ -247,6 +250,154 @@ export function createGroupsApi(db: MomentSupabaseClient) {
         ? unwrap(db.from('group_members').update({ status: 'active' }).eq('group_id', groupId).eq('user_id', userId).eq('status', 'requested'))
         : unwrap(db.from('group_members').delete().eq('group_id', groupId).eq('user_id', userId).eq('status', 'requested')),
 
+    /** Group type and safety (Members > settings rows). Women only always needs approval. */
+    updateSafety: (
+      groupId: string,
+      s: Partial<{ type: GroupType; visibility: 'public' | 'private'; requiresApproval: boolean; verifiedOnly: boolean; womenOnly: boolean; hidePhone: boolean }>,
+    ) => {
+      const patch: TablesUpdate<'groups'> = {};
+      if (s.type !== undefined) patch.type = s.type;
+      if (s.visibility !== undefined) {
+        patch.visibility = s.visibility;
+        if (s.visibility === 'private') patch.is_open_to_match = false;
+      }
+      if (s.requiresApproval !== undefined) patch.requires_approval = s.requiresApproval;
+      if (s.verifiedOnly !== undefined) patch.verified_only = s.verifiedOnly;
+      if (s.womenOnly !== undefined) {
+        patch.women_only = s.womenOnly;
+        if (s.womenOnly) patch.requires_approval = true;
+      }
+      if (s.hidePhone !== undefined) patch.hide_phone = s.hidePhone;
+      return unwrap(db.from('groups').update(patch).eq('id', groupId).select('id').single());
+    },
+
+    /** "Your group's vibe" > Edit: my own interests in this group. */
+    setMyInterests: async (groupId: string, interestTagIds: string[]) => {
+      const userId = await requireUserId(db);
+      return unwrap(db.from('group_members').update({ interest_tag_ids: interestTagIds }).eq('group_id', groupId).eq('user_id', userId));
+    },
+
+    /** Make or remove an admin (owners and admins). Ownership is not handed over from the app. */
+    setRole: (groupId: string, userId: string, role: 'admin' | 'member') =>
+      unwrap(db.from('group_members').update({ role }).eq('group_id', groupId).eq('user_id', userId).select('user_id').single()),
+
+    /** Phone numbers members can see, only when the group does not hide them. */
+    memberPhones: (groupId: string) => unwrap(db.rpc('group_member_phones', { p_group_id: groupId })),
+
+    /** The group chat (made with the group). */
+    conversationId: async (groupId: string) => {
+      const row = await unwrapRequired(db.from('conversations').select('id').eq('group_id', groupId).eq('type', 'group').maybeSingle(), 'Group chat');
+      return row.id;
+    },
+
+    /**
+     * For you > "Picked for <group>": listings that fit the group's type and
+     * interests (and members' quiz badges), with how many members they fit.
+     */
+    picks: async (groupId: string, limit = 10) => {
+      const picks = await unwrap(db.rpc('group_picks', { p_group_id: groupId, p_limit: limit }));
+      if (!picks.length) return [];
+      const rows = await unwrap(
+        db.from('listings').select(LISTING_CARD_SELECT).in('id', picks.map((p) => p.listing_id)).order('sort_order', { referencedTable: 'listing_media' }),
+      );
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      return picks.flatMap((p) => {
+        const listing = byId.get(p.listing_id);
+        return listing ? [{ listing, fits: p.fits, members: p.members }] : [];
+      });
+    },
+
+    /** Suggestions (1973:3910): newest first, with who suggested, the listing or business, and every vote. */
+    suggestions: (groupId: string) =>
+      unwrap(
+        db
+          .from('group_suggestions')
+          .select(
+            `id, group_id, note, status, decided_at, created_at, suggested_by,
+              suggester:profiles!group_suggestions_suggested_by_fkey(id, display_name, avatar_url),
+              listing:listings(${LISTING_CARD_SELECT}),
+              business:businesses(id, slug, name, logo_url, cover_url, provider_type, rating_avg, rating_count, locations:business_locations(area, city, is_primary)),
+              votes:group_suggestion_votes(user_id, vote, created_at)`,
+          )
+          .eq('group_id', groupId)
+          .order('created_at', { ascending: false }),
+      ),
+
+    /** Groups home "Voting now": open suggestions in these groups, newest first, with who voted. */
+    openVotes: (groupIds: string[]) =>
+      groupIds.length
+        ? unwrap(
+            db
+              .from('group_suggestions')
+              .select('id, group_id, created_at, listing:listings(title), business:businesses(name), votes:group_suggestion_votes(user_id)')
+              .in('group_id', groupIds)
+              .eq('status', 'open')
+              .order('created_at', { ascending: false }),
+          )
+        : Promise.resolve([]),
+
+    /** "Suggest to a group" (1977:4265): also posts a card in the group chat. */
+    suggest: (form: { groupId: string; listingId?: string; businessId?: string; note?: string | null }) =>
+      unwrap(
+        db
+          .from('group_suggestions')
+          .insert({ group_id: form.groupId, listing_id: form.listingId ?? null, business_id: form.businessId ?? null, note: form.note?.trim() || null })
+          .select('id')
+          .single(),
+      ),
+
+    /** "I'm in" (yes), "Not for me" (no), or null to take the vote back. */
+    vote: async (suggestionId: string, vote: 'yes' | 'no' | null) => {
+      const userId = await requireUserId(db);
+      if (vote === null) {
+        return unwrap(db.from('group_suggestion_votes').delete().eq('suggestion_id', suggestionId).eq('user_id', userId));
+      }
+      return unwrap(
+        db.from('group_suggestion_votes').upsert({ suggestion_id: suggestionId, user_id: userId, vote }, { onConflict: 'suggestion_id,user_id' }),
+      );
+    },
+
+    /** The suggester or an admin marks a suggestion decided (going ahead) or drops it. */
+    decideSuggestion: (suggestionId: string, status: 'decided' | 'dropped') =>
+      unwrap(db.rpc('decide_group_suggestion', { p_suggestion_id: suggestionId, p_status: status })),
+
+    /** Votes started in the chat, with every member's choice. */
+    polls: (pollIds: string[]) =>
+      pollIds.length
+        ? unwrap(
+            db
+              .from('group_polls')
+              .select('id, group_id, question, options, closed_at, created_at, created_by, votes:group_poll_votes(user_id, option_index)')
+              .in('id', pollIds),
+          )
+        : Promise.resolve([]),
+
+    /** "Start a vote" in the chat: 2 to 4 options; posts a vote card. Returns the poll id. */
+    startPoll: (groupId: string, question: string, options: string[]) =>
+      unwrap(db.rpc('start_group_poll', { p_group_id: groupId, p_question: question.trim(), p_options: options.map((o) => o.trim()) })),
+
+    /** Pick an option on a chat vote; null takes the vote back. */
+    votePoll: async (pollId: string, optionIndex: number | null) => {
+      const userId = await requireUserId(db);
+      if (optionIndex === null) return unwrap(db.from('group_poll_votes').delete().eq('poll_id', pollId).eq('user_id', userId));
+      return unwrap(
+        db.from('group_poll_votes').upsert({ poll_id: pollId, user_id: userId, option_index: optionIndex }, { onConflict: 'poll_id,user_id' }),
+      );
+    },
+
+    /** People I share a group with ("Invite to edit" on a bucket list). */
+    myPeople: () => unwrap(db.rpc('my_group_people')),
+
+    /** Bucket lists shared with this group (For you). */
+    sharedLists: (groupId: string) =>
+      unwrap(
+        db
+          .from('bucket_lists')
+          .select('id, name, user_id, count:bucket_list_items(count)')
+          .eq('group_id', groupId)
+          .order('updated_at', { ascending: false }),
+      ),
+
     /** Accept an invite, or leave. */
     setMyStatus: async (groupId: string, status: 'active' | 'left') => {
       const userId = await requireUserId(db);
@@ -353,7 +504,12 @@ export function createChatApi(db: MomentSupabaseClient) {
      */
     join: (
       conversationId: string,
-      on: { message?: (event: ChatMessageEvent) => void; typing?: (e: { userId: string }) => void },
+      on: {
+        message?: (event: ChatMessageEvent) => void;
+        typing?: (e: { userId: string }) => void;
+        /** Group chats: someone voted on a chat vote or a suggestion (refetch it). */
+        vote?: (e: { kind: 'poll' | 'suggestion'; id: string }) => void;
+      },
       me?: string,
     ) => {
       let channel: RealtimeChannel | undefined;
@@ -373,6 +529,10 @@ export function createChatApi(db: MomentSupabaseClient) {
           .on('broadcast', { event: 'typing' }, ({ payload }) => {
             const userId = (payload as { userId?: string }).userId;
             if (userId && userId !== me) on.typing?.({ userId });
+          })
+          .on('broadcast', { event: 'vote' }, ({ payload }) => {
+            const { kind, id } = payload as { kind?: string; id?: string };
+            if ((kind === 'poll' || kind === 'suggestion') && id) on.vote?.({ kind, id });
           })
           .subscribe();
       });

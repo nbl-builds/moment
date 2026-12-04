@@ -7,6 +7,17 @@ import { ApiError, requireUserId, unwrap, unwrapRequired, type MomentSupabaseCli
 // Bucket List, Recommend a place, reviews and the Adventure Quiz.
 
 export function createEngagementApi(db: MomentSupabaseClient) {
+  /** Lists friends invited me to edit. */
+  const editableListIds = async (userId: string) =>
+    (await unwrap(db.from('bucket_list_members').select('bucket_list_id').eq('user_id', userId))).map((r) => r.bucket_list_id);
+  /** Display names of list owners (bucket_lists.user_id points at auth users, not profiles). */
+  const ownerNames = async (ids: string[]) => {
+    const unique = [...new Set(ids)];
+    if (!unique.length) return new Map<string, string>();
+    const rows = await unwrap(db.from('profiles').select('id, display_name').in('id', unique));
+    return new Map(rows.map((r) => [r.id, r.display_name]));
+  };
+
   return {
     /**
      * Bucket lists (Figma "Bucket List"): named lists of saved experiences and
@@ -14,22 +25,29 @@ export function createEngagementApi(db: MomentSupabaseClient) {
      * is in any of them.
      */
     bucketList: {
-      /** All my lists, newest first, with item count and the first three items' photos for the collage. */
+      /**
+       * My lists and the lists friends invited me to edit, newest first, with
+       * item count, the first three items' photos for the collage, the group a
+       * list is shared with, and `role` (owner or editor).
+       */
       lists: async () => {
         const userId = await requireUserId(db);
+        const editable = await editableListIds(userId);
         const rows = await unwrap(
           db
             .from('bucket_lists')
             .select(
-              `id, name, visibility, share_token, created_at, updated_at,
+              `id, name, visibility, share_token, created_at, updated_at, user_id, group_id,
+              group:groups(id, name),
               count:bucket_list_items(count),
               first:bucket_list_items(created_at, listing:listings(media:listing_media(url, sort_order)), business:businesses(cover_url, logo_url))`,
             )
-            .eq('user_id', userId)
+            .or(editable.length ? `user_id.eq.${userId},id.in.(${editable.join(',')})` : `user_id.eq.${userId}`)
             .order('created_at', { ascending: false })
             .order('created_at', { referencedTable: 'first', ascending: true })
             .limit(3, { referencedTable: 'first' }),
         );
+        const owners = await ownerNames(rows.filter((r) => r.user_id !== userId).map((r) => r.user_id));
         return rows.map(({ count, first, ...list }) => {
           const photos = first
             .map((item) => {
@@ -40,6 +58,8 @@ export function createEngagementApi(db: MomentSupabaseClient) {
           return {
             ...list,
             visibility: list.visibility as BucketListVisibility,
+            role: (list.user_id === userId ? 'owner' : 'editor') as 'owner' | 'editor',
+            ownerName: list.user_id === userId ? null : (owners.get(list.user_id) ?? null),
             itemCount: count[0]?.count ?? 0,
             photos,
             thumbnailUrl: photos[0] ?? null,
@@ -53,8 +73,10 @@ export function createEngagementApi(db: MomentSupabaseClient) {
           db
             .from('bucket_lists')
             .select(
-              `id, name, visibility, share_token, created_at, updated_at,
-              items:bucket_list_items(id, note, created_at, listing:listings(${LISTING_CARD_SELECT}),
+              `id, name, visibility, share_token, created_at, updated_at, user_id, group_id,
+              group:groups(id, name, members:group_members(user_id, status, profile:profiles!group_members_user_id_fkey(id, display_name, avatar_url))),
+              editors:bucket_list_members(user_id, profile:profiles!bucket_list_members_user_id_fkey(id, display_name, avatar_url)),
+              items:bucket_list_items(id, note, created_at, added_by, listing:listings(${LISTING_CARD_SELECT}),
                 business:businesses(id, slug, name, logo_url, cover_url, rating_avg, rating_count, provider_type, locations:business_locations(area, city, is_primary)))`,
             )
             .eq('id', listId)
@@ -62,8 +84,35 @@ export function createEngagementApi(db: MomentSupabaseClient) {
             .maybeSingle(),
           'Bucket list',
         );
-        return { ...list, visibility: list.visibility as BucketListVisibility };
+        const userId = await requireUserId(db);
+        const owner = list.user_id === userId ? null : ((await ownerNames([list.user_id])).get(list.user_id) ?? null);
+        return {
+          ...list,
+          visibility: list.visibility as BucketListVisibility,
+          role: (list.user_id === userId ? 'owner' : list.editors.some((e) => e.user_id === userId) ? 'editor' : 'viewer') as 'owner' | 'editor' | 'viewer',
+          ownerName: owner,
+        };
       },
+
+      /** "Plan it with your crew" > Share: show the list to a group's members, or stop (null). Only groups I'm in. */
+      shareWithGroup: (listId: string, groupId: string | null) =>
+        unwrap(db.from('bucket_lists').update({ group_id: groupId }).eq('id', listId).select('id, group_id').single()),
+
+      /** "Invite to edit": friends from my groups who can add and remove places. */
+      inviteEditors: async (listId: string, userIds: string[]) => {
+        if (!userIds.length) return [];
+        const userId = await requireUserId(db);
+        return unwrap(
+          db
+            .from('bucket_list_members')
+            .upsert(userIds.map((id) => ({ bucket_list_id: listId, user_id: id, invited_by: userId })), { onConflict: 'bucket_list_id,user_id', ignoreDuplicates: true })
+            .select('user_id'),
+        );
+      },
+
+      /** The owner removes an editor, or an editor leaves the list. */
+      removeEditor: (listId: string, userId: string) =>
+        unwrap(db.from('bucket_list_members').delete().eq('bucket_list_id', listId).eq('user_id', userId)),
 
       createList: async (form: BucketListNameForm & { visibility?: BucketListVisibility }) => {
         const userId = await requireUserId(db);
@@ -86,14 +135,17 @@ export function createEngagementApi(db: MomentSupabaseClient) {
       /** Deletes the list and everything saved in it. */
       deleteList: (listId: string) => unwrap(db.from('bucket_lists').delete().eq('id', listId)),
 
+      /** Saves into a list; on a friend's list the item still belongs to its owner, with `added_by` me. */
       addItem: async (form: BucketListItemForm) => {
         const userId = await requireUserId(db);
+        const list = await unwrapRequired(db.from('bucket_lists').select('user_id').eq('id', form.bucketListId).maybeSingle(), 'Bucket list');
         return unwrap(
           db
             .from('bucket_list_items')
             .insert({
               bucket_list_id: form.bucketListId,
-              user_id: userId,
+              user_id: list.user_id,
+              added_by: userId,
               listing_id: form.listingId ?? null,
               business_id: form.businessId ?? null,
               note: form.note ?? null,
@@ -122,8 +174,12 @@ export function createEngagementApi(db: MomentSupabaseClient) {
       /** What is saved where, to fill hearts and tick lists: id -> list ids holding it. */
       savedIds: async () => {
         const userId = await requireUserId(db);
+        const editable = await editableListIds(userId);
         const rows = await unwrap(
-          db.from('bucket_list_items').select('bucket_list_id, listing_id, business_id').eq('user_id', userId),
+          db
+            .from('bucket_list_items')
+            .select('bucket_list_id, listing_id, business_id')
+            .or(editable.length ? `user_id.eq.${userId},bucket_list_id.in.(${editable.join(',')})` : `user_id.eq.${userId}`),
         );
         const listings = new Map<string, string[]>();
         const businesses = new Map<string, string[]>();
