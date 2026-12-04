@@ -55,12 +55,21 @@ export const emergencyContactSchema = z.object({
   phone: pkMobileSchema,
 });
 
-/** Privacy & Sharing toggles; matches `profile_private.privacy_prefs`. */
+/**
+ * Privacy and sharing toggles (2015:2906); stored in `profile_private.privacy_prefs`
+ * (jsonb). v2 keys; rows saved by the v1 screen still hold the old keys, which
+ * readers ignore (missing keys fall back to `DEFAULT_PRIVACY_PREFS`).
+ */
 export const privacyPrefsSchema = z.object({
-  profile_public: z.boolean(),
-  likes_visible_to_groups: z.boolean(),
-  bookings_visible_to_hosts: z.boolean(),
+  /** Show my profile to group members (name, photo and adventure type). */
+  profile_visible_to_groups: z.boolean(),
+  /** Hide my phone number: only pros I book see it. */
+  hide_phone: z.boolean(),
+  /** Let friends find me by phone number or email. */
+  findable_by_contact: z.boolean(),
 });
+
+export const DEFAULT_PRIVACY_PREFS = { profile_visible_to_groups: true, hide_phone: true, findable_by_contact: false } as const;
 
 /** Payment method > Add: a card or a mobile wallet number. Only display details are stored. */
 export const addCardSchema = z.object({

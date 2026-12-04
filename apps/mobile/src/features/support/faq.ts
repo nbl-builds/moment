@@ -1,126 +1,108 @@
-// Receive help (48:5465): questions people ask most, grouped by topic. Figma
-// only has placeholder rows, so this is Moment's own copy. Keep answers short
-// and in line with the Terms (cancellation policies, wallet, PKR).
+// Get help (2016:2560): questions grouped by the topic chips. Invented copy
+// (Figma shows four questions); listed under "Copy to review" in docs/ROADMAP.md.
+
+export type FaqTopic = 'bookings' | 'payments' | 'groups' | 'trips' | 'account';
+
+export const FAQ_TOPICS: { value: FaqTopic; label: string }[] = [
+  { value: 'bookings', label: 'Bookings' },
+  { value: 'payments', label: 'Payments' },
+  { value: 'groups', label: 'Groups' },
+  { value: 'trips', label: 'Group trips' },
+  { value: 'account', label: 'Account' },
+];
 
 export interface FaqItem {
   id: string;
+  topic: FaqTopic;
   question: string;
   answer: string;
 }
 
-export interface FaqSection {
-  title: string;
-  items: FaqItem[];
-}
-
-export const FAQ: FaqSection[] = [
+export const FAQ: FaqItem[] = [
   {
-    title: 'Your account',
-    items: [
-      {
-        id: 'sign-in-phone',
-        question: 'How do I sign in with my phone?',
-        answer:
-          'Enter your +92 mobile number on the sign in sheet and type the code we send you by SMS. You can also continue with your email, Apple, Google or Facebook. Once you’re in, turn on Face ID so signing in next time takes a second.',
-      },
-      {
-        id: 'change-contact',
-        question: 'How do I change my number or email?',
-        answer:
-          'Go to Profile > Personal Info and tap Edit next to your phone number or email. We’ll send a code to the new number or a link to the new email to confirm it’s yours. Your bookings, wallet and badge stay with your account.',
-      },
-      {
-        id: 'delete-account',
-        question: 'How do I delete my account?',
-        answer:
-          'Go to Profile > Privacy & Sharing > Manage my data and tap Delete account. Your account is closed straight away and deleted for good after 30 days; sign in before then to change your mind. Booking and payment records are kept as Pakistani tax rules require.',
-      },
-    ],
+    id: 'reschedule',
+    topic: 'bookings',
+    question: 'How do I cancel or reschedule?',
+    answer:
+      'Open Bookings, tap the booking, then Reschedule or Cancel. Free cancellation depends on each shop’s policy, shown before you pay.',
   },
   {
-    title: 'Bookings',
-    items: [
-      {
-        id: 'how-to-book',
-        question: 'How do I book an experience?',
-        answer:
-          'Open an experience or business, tap Book, then pick a day and a time slot, add your guests and any notes for the host. Review the price in PKR, add a coupon if you have one and pay. You’ll see the booking under Bookings as soon as the host confirms it.',
-      },
-      {
-        id: 'reschedule',
-        question: 'Can I change or reschedule a booking?',
-        answer:
-          'Open the booking in Bookings and tap Reschedule to pick a new day or slot, if the host has space. If you need something else changed, like the number of guests, message the host from the booking and they’ll update it for you.',
-      },
-      {
-        id: 'cancel-refund',
-        question: 'How do cancellations and refunds work?',
-        answer:
-          'Every listing shows its cancellation policy before you book. Flexible: full refund up to 24 hours before. Moderate: full refund up to 48 hours before. Strict: 50% refund up to 7 days before. Non-refundable: no refund. If the host cancels, you always get a full refund. Refunds go back to your payment method or your Moment wallet.',
-      },
-    ],
+    id: 'how-to-book',
+    topic: 'bookings',
+    question: 'How do I book a shop or a solo pro?',
+    answer: 'Open a shop or a pro from Home or Search, pick a service, then a day and a time. You see the full price before you pay.',
   },
   {
-    title: 'Payments',
-    items: [
-      {
-        id: 'payment-methods',
-        question: 'How can I pay?',
-        answer:
-          'Pay with a debit or credit card, JazzCash or Easypaisa, or use your Moment wallet balance. All prices are in Pakistani Rupees (PKR) and include taxes and Moment’s service fee, shown before you pay. We never store your full card number.',
-      },
-      {
-        id: 'wallet',
-        question: 'What is my Moment wallet?',
-        answer:
-          'Your wallet holds refunds you chose to keep on Moment and referral rewards. It’s used automatically at checkout if you turn it on. Wallet credit can be spent on any booking but can’t be withdrawn as cash.',
-      },
-      {
-        id: 'coupons',
-        question: 'How do I use a coupon?',
-        answer:
-          'On the payment step tap Add coupon and pick a saved coupon or type a code. Each coupon shows its minimum spend, expiry and whether it’s one use per person. Find current deals under Profile > Offers.',
-      },
-    ],
+    id: 'late',
+    topic: 'bookings',
+    question: 'What if I’m running late?',
+    answer: 'Message the shop or pro from the booking. Most hold your slot for 10 to 15 minutes; after that they may ask you to reschedule.',
   },
   {
-    title: 'Groups',
-    items: [
-      {
-        id: 'create-group',
-        question: 'How do I plan a trip with a group?',
-        answer:
-          'Go to Groups, tap Create group, give it a name and invite friends with a link. Everyone can like experiences, and the group sees what’s popular so you can book together.',
-      },
-      {
-        id: 'group-match',
-        question: 'What is Group Match?',
-        answer:
-          'Group Match compares what everyone in the group has liked and shows the experiences you all agree on first. The more you like, the better the matches get.',
-      },
-      {
-        id: 'likes-privacy',
-        question: 'Who can see my likes in a group?',
-        answer:
-          'The group owner decides whether likes are shared with everyone or kept private. You can also turn off Show my likes to groups under Profile > Privacy & Sharing > Sharing.',
-      },
-    ],
+    id: 'refund',
+    topic: 'payments',
+    question: 'When do I get my refund?',
+    answer:
+      'Refunds to your Moment wallet are instant. Refunds to a card or a mobile wallet take 5 to 10 working days, depending on your bank.',
   },
   {
-    title: 'Adventure Quiz',
-    items: [
-      {
-        id: 'maq',
-        question: 'What is the Moment Adventure Quiz?',
-        answer:
-          'The Moment Adventure Quiz (MAQ) is about 40 quick questions, around 6 minutes, on how you like to explore: Thrill or Chill, Nature or City, Small circle or Big crowd, Planner or Spontaneous. Together they give you one of 16 adventure types. Your type shows as a badge on your profile and shapes the Just for you picks on Home and the For you picks in your groups. If it does not feel right, you can adjust it.',
-      },
-      {
-        id: 'retake-quiz',
-        question: 'Can I retake the quiz?',
-        answer:
-          'Yes, any time. Open Adventure stats from your badge and tap Retake quiz. We keep your earlier results, so you can see how your type changes as you explore.',
-      },
-    ],
+    id: 'payment-methods',
+    topic: 'payments',
+    question: 'How can I pay?',
+    answer: 'With a debit or credit card, JazzCash, Easypaisa or your Moment wallet. Save them in Menu, Payment methods.',
+  },
+  {
+    id: 'coupons',
+    topic: 'payments',
+    question: 'How do I use a coupon?',
+    answer: 'Tap Apply on a coupon in Menu, Offers. It is added at checkout when the booking qualifies.',
+  },
+  {
+    id: 'split',
+    topic: 'groups',
+    question: 'Can my group split the cost?',
+    answer: 'Yes. In a group plan, choose Split payment: each member pays their own share, and the booking is confirmed once everyone has paid.',
+  },
+  {
+    id: 'create-group',
+    topic: 'groups',
+    question: 'How do I plan with friends?',
+    answer: 'Create a group in Groups, invite friends with a link, then suggest places and vote. The group’s Plans tab keeps the shortlist and the checklist.',
+  },
+  {
+    id: 'group-privacy',
+    topic: 'groups',
+    question: 'Who can see my phone number in a group?',
+    answer: 'Nobody. Members chat inside Moment, so your number stays hidden. You can also hide it from pros in Menu, Privacy and sharing.',
+  },
+  {
+    id: 'trip-seats',
+    topic: 'trips',
+    question: 'How do group trips work?',
+    answer: 'Tour companies and guides run trips with set dates. Book seats for yourself or your group; the host shares the plan and meeting point.',
+  },
+  {
+    id: 'trip-cancel',
+    topic: 'trips',
+    question: 'What if a trip is cancelled?',
+    answer: 'If the host cancels, you get a full refund to your original payment method or your Moment wallet, whichever you choose.',
+  },
+  {
+    id: 'maq',
+    topic: 'account',
+    question: 'What is the Adventure Quiz?',
+    answer: 'About 40 quick questions that find your adventure type, out of 16. Your type shows on your profile and helps us suggest places. Retake it any time.',
+  },
+  {
+    id: 'change-contact',
+    topic: 'account',
+    question: 'How do I change my number or email?',
+    answer: 'Open Menu, Personal information, then Edit next to your phone number or email.',
+  },
+  {
+    id: 'delete-account',
+    topic: 'account',
+    question: 'How do I delete my account?',
+    answer: 'Open Menu, Privacy and sharing, then Delete my data. Your account closes now and is deleted for good after 30 days.',
   },
 ];

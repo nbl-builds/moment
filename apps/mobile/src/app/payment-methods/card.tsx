@@ -149,7 +149,7 @@ export default function AddCardScreen() {
         </View>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: insets.bottom + v2Space.titleBottom }]}>
-        <Button label="Save card" shape="pill" onPress={() => void save()} loading={busy} />
+        <Button label="Save card" shape="pill" fullWidth onPress={() => void save()} loading={busy} />
       </View>
     </KeyboardAvoidingView>
   );

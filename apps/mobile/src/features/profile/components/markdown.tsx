@@ -1,10 +1,10 @@
-import { colors } from '@moment/shared';
+import { v2Colors, v2MenuExtras as X, v2Radii } from '@moment/shared';
 import { StyleSheet, View } from 'react-native';
-import { Text } from '@/components/ui';
+import { V2Text } from '@/components/v2';
 
 // A tiny Markdown renderer for the legal documents (Terms, Privacy): `#` and
 // `##` headings, paragraphs, `- ` lists and **bold**. Nothing else is needed,
-// so no dependency.
+// so no dependency. v2 look: Privacy policy 2016:2875, Terms 2016:2919.
 
 type Block = { kind: 'h1' | 'h2' | 'p'; text: string } | { kind: 'list'; items: string[] };
 
@@ -51,9 +51,9 @@ function Inline({ text }: { text: string }) {
     <>
       {parts.map((part, i) =>
         part.startsWith('**') && part.endsWith('**') ? (
-          <Text key={i} variant="body15" weight="bold" color="black">
+          <V2Text key={i} variant="body14Bold" color="dark">
             {part.slice(2, -2)}
-          </Text>
+          </V2Text>
         ) : (
           part
         ),
@@ -62,82 +62,62 @@ function Inline({ text }: { text: string }) {
   );
 }
 
-/** Renders a Markdown document. `skipTitle` drops a leading `#` heading the screen already shows. */
-export function Markdown({ source, skipTitle }: { source: string; skipTitle?: boolean }) {
-  let blocks = parseMarkdown(source);
-  if (skipTitle && blocks[0]?.kind === 'h1') blocks = blocks.slice(1);
+type Section = { heading: string | null; blocks: Block[] };
 
+/** Groups blocks under their `##` heading; text before the first one has no heading. A leading `#` title is dropped (the page shows it). */
+function sections(source: string): Section[] {
+  const blocks = parseMarkdown(source);
+  const out: Section[] = [];
+  for (const block of blocks) {
+    if (block.kind === 'h1' && out.length === 0) continue;
+    if (block.kind === 'h1' || block.kind === 'h2') out.push({ heading: block.text, blocks: [] });
+    else if (out.length === 0) out.push({ heading: null, blocks: [block] });
+    else out[out.length - 1]?.blocks.push(block);
+  }
+  return out;
+}
+
+/** A legal document in one white card: numbered headings ("1. What we collect"), Medium 14 grey text. */
+export function Markdown({ source }: { source: string }) {
+  let n = 0;
   return (
-    <View style={styles.doc}>
-      {blocks.map((block, i) => {
-        switch (block.kind) {
-          case 'h1':
-            return (
-              <Text key={i} variant="h4" color="black" accessibilityRole="header" style={styles.h1}>
-                {block.text}
-              </Text>
-            );
-          case 'h2':
-            return (
-              <Text key={i} variant="subText16" weight="bold" color="black" accessibilityRole="header" style={styles.h2}>
-                {block.text}
-              </Text>
-            );
-          case 'p':
-            return (
-              <Text key={i} variant="body15" color="blackTint2" style={styles.body}>
-                <Inline text={block.text} />
-              </Text>
-            );
-          case 'list':
-            return (
-              <View key={i} style={styles.list}>
-                {block.items.map((item, j) => (
-                  <View key={j} style={styles.item}>
+    <View style={styles.card}>
+      {sections(source).map((section, i) => (
+        <View key={i} style={styles.section}>
+          {section.heading ? (
+            <V2Text variant="body16Bold" color="dark" accessibilityRole="header">
+              {`${++n}. ${section.heading.replace(/^\d+\.\s*/, '')}`}
+            </V2Text>
+          ) : null}
+          {section.blocks.map((block, j) =>
+            block.kind === 'list' ? (
+              <View key={j} style={styles.list}>
+                {block.items.map((item, k) => (
+                  <View key={k} style={styles.item}>
                     <View style={styles.bullet} />
-                    <Text variant="body15" color="blackTint2" style={[styles.body, styles.itemText]}>
+                    <V2Text variant="body14Medium" color="muted" style={styles.flex}>
                       <Inline text={item} />
-                    </Text>
+                    </V2Text>
                   </View>
                 ))}
               </View>
-            );
-        }
-      })}
+            ) : (
+              <V2Text key={j} variant="body14Medium" color="muted">
+                <Inline text={block.text} />
+              </V2Text>
+            ),
+          )}
+        </View>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  doc: {
-    gap: 12,
-  },
-  h1: {
-    marginTop: 8,
-  },
-  h2: {
-    marginTop: 12,
-  },
-  body: {
-    lineHeight: 21,
-    letterSpacing: 0.15,
-  },
-  list: {
-    gap: 8,
-  },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  bullet: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    marginTop: 8,
-    backgroundColor: colors.blackTint2,
-  },
-  itemText: {
-    flex: 1,
-  },
+  card: { gap: X.legalGap, padding: X.legalPadding, borderRadius: v2Radii.card, backgroundColor: v2Colors.card },
+  section: { gap: X.legalHeadingGap },
+  list: { gap: X.legalHeadingGap },
+  item: { flexDirection: 'row', alignItems: 'flex-start', gap: X.chipGap },
+  bullet: { width: X.legalBullet, height: X.legalBullet, borderRadius: v2Radii.round, marginTop: X.legalBulletTop, backgroundColor: v2Colors.muted },
+  flex: { flex: 1 },
 });

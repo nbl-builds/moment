@@ -77,7 +77,11 @@ select is((select count(*)::int from public.find_people('Ali Raza')), 0, 'never 
 select pg_temp.logout();
 update public.profile_private set phone = '+923331234567' where user_id = '00000000-0000-4000-a000-000000000024';
 select pg_temp.login('00000000-0000-4000-a000-000000000099');
-select is((select display_name from public.find_people('0333 1234567')), 'Zainab Rizvi', 'find by local phone number');
+select is((select count(*)::int from public.find_people('0333 1234567')), 0, 'not findable by phone by default (privacy)');
+select pg_temp.logout();
+update public.profile_private set privacy_prefs = privacy_prefs || '{"findable_by_contact": true}' where user_id = '00000000-0000-4000-a000-000000000024';
+select pg_temp.login('00000000-0000-4000-a000-000000000099');
+select is((select display_name from public.find_people('0333 1234567')), 'Zainab Rizvi', 'find by local phone number when allowed');
 
 -- Covers: upload into your own folder only
 select lives_ok(

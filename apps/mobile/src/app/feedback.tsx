@@ -1,294 +1,191 @@
-import { colors, FEEDBACK_TOPIC_LABELS, FEEDBACK_TOPICS, feedbackSchema, LIMITS, type FeedbackTopic } from '@moment/shared';
+import { feedbackSchema, LIMITS, v2Colors, v2MenuExtras as X, v2Opacity, v2Space } from '@moment/shared';
 import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showToast } from '@/components/toast';
-import { Button, Icon, Text, textStyle } from '@/components/ui';
+import { BackButton, Button, Chip, PageTitle, V2Text, v2TextStyle } from '@/components/v2';
+import { useLoginSheet } from '@/features/auth/login-sheet-provider';
 import { useSession } from '@/features/auth/use-session';
-import { FEEDBACK_AREAS, sendFeedback, type FeedbackArea } from '@/features/support/api';
-import { OptionSheet } from '@/features/support/components/option-sheet';
+import { FEEDBACK_CHOICES, sendFeedback, type FeedbackChoice } from '@/features/support/api';
+import { uploadFeedbackScreenshot } from '@/features/support/mock';
 
-const INSET = 20;
-const FIELD = { height: 53, radius: 12, padX: 20 } as const;
-const TOPIC_OPTIONS = FEEDBACK_TOPICS.map((value) => ({ value, label: FEEDBACK_TOPIC_LABELS[value] }));
+const RATINGS = [1, 2, 3, 4, 5] as const;
 
-type Errors = Partial<Record<'topic' | 'area' | 'message', string>>;
-
-/** Give us feedback (48:6365); the message box shows once both topics are picked (48:6410). */
+/**
+ * Give us feedback (2016:2638): what it is about, a 1 to 5 rating, the message
+ * and an optional screenshot (kept on the phone for now). Sends a support
+ * ticket, then Feedback sent.
+ */
 export default function FeedbackScreen() {
   const insets = useSafeAreaInsets();
   const session = useSession();
-  const [topic, setTopic] = useState<FeedbackTopic | null>(null);
-  const [area, setArea] = useState<FeedbackArea | null>(null);
+  const { openLoginSheet } = useLoginSheet();
+  const [choice, setChoice] = useState<FeedbackChoice | null>(null);
+  const [rating, setRating] = useState<number | null>(null);
   const [message, setMessage] = useState('');
-  const [sheet, setSheet] = useState<'topic' | 'area' | null>(null);
-  const [errors, setErrors] = useState<Errors>({});
+  const [screenshot, setScreenshot] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
+  const pickScreenshot = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 });
+      const uri = result.canceled ? null : result.assets[0]?.uri;
+      if (uri) setScreenshot(uri);
+    } catch {
+      showToast('Couldn’t open your photos');
+    }
+  };
+
   const submit = async () => {
-    const next: Errors = {};
-    if (!topic) next.topic = 'Pick what your feedback is about';
-    if (!area) next.area = 'Pick a topic';
-    const parsed = feedbackSchema.safeParse({ topic: topic ?? undefined, message });
-    if (!parsed.success) {
-      for (const issue of parsed.error.issues) {
-        if (issue.path[0] === 'message' && topic && area) next.message ??= issue.message;
-      }
-    }
-    setErrors(next);
-    if (Object.keys(next).length || !parsed.success || !topic || !area) return;
-    if (!session) {
-      showToast('Log in to send feedback');
-      return;
-    }
+    if (!choice) return setError('Pick what your feedback is about');
+    const parsed = feedbackSchema.safeParse({ topic: 'other', message });
+    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Tell us a bit more');
+    setError(null);
+    if (!session) return openLoginSheet();
     setSending(true);
     try {
-      await sendFeedback({ topic, area, message: parsed.data.message });
-      showToast('Thanks! Your feedback was sent');
-      router.back();
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Couldn’t send your feedback');
+      if (screenshot) await uploadFeedbackScreenshot(screenshot);
+      await sendFeedback({ choice, rating, message: parsed.data.message });
+      router.replace('/feedback-sent');
+    } catch {
+      showToast('Couldn’t send your feedback. Try again.');
       setSending(false);
     }
   };
 
-  const showMessage = Boolean(topic && area);
-
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 48 }]}
+        contentContainerStyle={{ paddingTop: insets.top + v2Space.headerTop, paddingHorizontal: v2Space.screenX, paddingBottom: v2Space.stack }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Pressable onPress={() => router.back()} hitSlop={10} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
-          <Icon name="x" size={28} color="black" />
-        </Pressable>
-
-        <Image
-          source={require('../../assets/images/profile/feedback-hero.jpg')}
-          style={styles.hero}
-          contentFit="cover"
-          accessibilityLabel="A traveller greeting a smiling local host"
-        />
-        <Text variant="h3" color="black" style={styles.title}>
-          Share your feedback
-        </Text>
-        <Text variant="body15" color="blackTint2" style={styles.body}>
-          Thank you for taking the time to send us your recommendations, thoughts and issues. We take your feedback and experiences seriously.
-          We will pass it on to our internal team for further review.
-        </Text>
-        <Text variant="body15" color="blackTint2" style={[styles.body, styles.paragraph]}>
-          If you need assistance with a specific question, be sure to check our{' '}
-          <Text variant="body15" weight="semibold" color="blackTint2" onPress={() => router.push('/help')} accessibilityRole="link">
-            Help Center
-          </Text>{' '}
-          or{' '}
-          <Text variant="body15" weight="semibold" color="blackTint2" onPress={() => router.push('/support')} accessibilityRole="link">
-            contact us
-          </Text>
-          .
-        </Text>
-
-        <Text variant="body15" color="black" style={[styles.label, styles.firstLabel]}>
-          What’s your feedback about ?
-        </Text>
-        <Select
-          value={topic ? FEEDBACK_TOPIC_LABELS[topic] : null}
-          placeholder="Please select"
-          label="What’s your feedback about"
-          error={errors.topic}
-          onPress={() => setSheet('topic')}
-        />
-
-        <Text variant="body15" color="black" style={[styles.label, styles.nextLabel]}>
-          Select the topic
-        </Text>
-        <Select
-          value={area ? (FEEDBACK_AREAS.find((a) => a.value === area)?.label ?? null) : null}
-          placeholder="Pick one"
-          label="Topic"
-          error={errors.area}
-          onPress={() => setSheet('area')}
-        />
-
-        {showMessage && (
-          <>
-            <View style={[styles.box, styles.message, errors.message && styles.boxError]}>
-              <TextInput
-                value={message}
-                onChangeText={(t) => {
-                  setMessage(t);
-                  if (errors.message) setErrors((e) => ({ ...e, message: undefined }));
+        <BackButton />
+        <PageTitle title="Give us feedback" subtitle="Tell us what’s working and what isn’t. We read every message." />
+        <View style={styles.content}>
+          <V2Text variant="body14Bold" color="dark" accessibilityRole="header">
+            What’s it about?
+          </V2Text>
+          <View style={styles.chips}>
+            {FEEDBACK_CHOICES.map((c) => (
+              <Chip
+                key={c.value}
+                label={c.label}
+                size="sm"
+                role="checkbox"
+                selected={c.value === choice}
+                onPress={() => {
+                  setChoice(c.value);
+                  setError(null);
                 }}
-                placeholder="Type your message here..."
-                placeholderTextColor={colors.blackTint2}
-                multiline
-                textAlignVertical="top"
-                maxLength={LIMITS.supportBody}
-                style={styles.input}
-                accessibilityLabel="Your feedback"
               />
+            ))}
+          </View>
+
+          <V2Text variant="body14Bold" color="dark" accessibilityRole="header">
+            How was your experience?
+          </V2Text>
+          <View style={styles.ratings} accessibilityRole="radiogroup">
+            {RATINGS.map((r) => {
+              const on = r === rating;
+              return (
+                <Pressable
+                  key={r}
+                  onPress={() => setRating(on ? null : r)}
+                  accessibilityRole="radio"
+                  accessibilityLabel={`${r} out of 5`}
+                  accessibilityState={{ selected: on }}
+                  style={({ pressed }) => [styles.rating, { backgroundColor: on ? v2Colors.dark : v2Colors.card }, pressed && styles.pressed]}
+                >
+                  <V2Text variant="body16Bold" color={on ? 'lime' : 'dark'}>
+                    {String(r)}
+                  </V2Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <V2Text variant="body14Bold" color="dark" accessibilityRole="header">
+            Your message
+          </V2Text>
+          <TextInput
+            value={message}
+            onChangeText={(t) => {
+              setMessage(t);
+              if (error && choice) setError(null);
+            }}
+            placeholder="What should we keep, fix or add?"
+            placeholderTextColor={v2Colors.muted}
+            multiline
+            textAlignVertical="top"
+            maxLength={LIMITS.supportBody}
+            style={[v2TextStyle('body14Medium'), styles.message]}
+            accessibilityLabel="Your message"
+          />
+          {screenshot ? (
+            <View style={styles.attach}>
+              <Image source={screenshot} style={styles.thumb} contentFit="cover" accessibilityLabel="Your screenshot" />
+              <V2Text variant="body14Bold" color="dark" style={styles.flex}>
+                Screenshot added
+              </V2Text>
+              <Pressable onPress={() => setScreenshot(null)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Remove screenshot">
+                <V2Text variant="body12Bold" color="orangeText">
+                  Remove
+                </V2Text>
+              </Pressable>
             </View>
-            {errors.message && <FieldError text={errors.message} />}
-          </>
-        )}
-
-        <Button
-          label="Submit"
-          onPress={() => void submit()}
-          loading={sending}
-          disabled={sending}
-          style={showMessage ? styles.submitAfterMessage : styles.submit}
-        />
+          ) : (
+            <Pressable onPress={() => void pickScreenshot()} accessibilityRole="button" style={({ pressed }) => [styles.attach, pressed && styles.pressed]}>
+              <V2Text variant="body14Bold" color="dark">
+                + Add a screenshot
+              </V2Text>
+            </Pressable>
+          )}
+          {error ? (
+            <V2Text variant="body12Medium" color="orangeText" accessibilityLiveRegion="polite">
+              {error}
+            </V2Text>
+          ) : null}
+        </View>
       </ScrollView>
-
-      <OptionSheet
-        visible={sheet === 'topic'}
-        title="Your feedback is about"
-        options={TOPIC_OPTIONS}
-        selected={topic}
-        onSelect={(v) => {
-          setTopic(v);
-          setErrors((e) => ({ ...e, topic: undefined }));
-        }}
-        onClose={() => setSheet(null)}
-      />
-      <OptionSheet
-        visible={sheet === 'area'}
-        title="Select the topic"
-        options={FEEDBACK_AREAS}
-        selected={area}
-        onSelect={(v) => {
-          setArea(v);
-          setErrors((e) => ({ ...e, area: undefined }));
-        }}
-        onClose={() => setSheet(null)}
-      />
+      <View style={[styles.footer, { paddingBottom: insets.bottom + v2Space.titleBottom }]}>
+        <Button label="Send feedback" shape="pill" fullWidth onPress={() => void submit()} loading={sending} />
+      </View>
     </KeyboardAvoidingView>
   );
 }
 
-function Select({ value, placeholder, label, error, onPress }: { value: string | null; placeholder: string; label: string; error?: string; onPress: () => void }) {
-  return (
-    <>
-      <Pressable
-        onPress={onPress}
-        style={({ pressed }) => [styles.box, styles.select, error && styles.boxError, pressed && styles.pressed]}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityValue={{ text: value ?? 'Not selected' }}
-        accessibilityHint={error}
-      >
-        <Text variant="body15" weight={value ? 'medium' : 'regular'} color={value ? 'black' : 'blackTint2'} style={styles.selectText} numberOfLines={1}>
-          {value ?? placeholder}
-        </Text>
-        <Icon name="chevron-down" size={24} color="black" />
-      </Pressable>
-      {error && <FieldError text={error} />}
-    </>
-  );
-}
-
-function FieldError({ text }: { text: string }) {
-  return (
-    <Text variant="subText13" color="debit" style={styles.error} accessibilityLiveRegion="polite">
-      {text}
-    </Text>
-  );
-}
-
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.backgroundMuted,
+  screen: { flex: 1, backgroundColor: v2Colors.bg },
+  pressed: { opacity: v2Opacity.pressed },
+  flex: { flex: 1 },
+  content: { gap: v2Space.stack },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: X.chipGap },
+  ratings: { flexDirection: 'row', gap: X.ratingGap },
+  rating: { flex: 1, height: X.rating, borderRadius: X.ratingRadius, alignItems: 'center', justifyContent: 'center' },
+  message: {
+    height: X.message,
+    padding: X.messagePadding,
+    paddingTop: X.messagePadding,
+    borderRadius: X.messageRadius,
+    borderWidth: X.messageBorder,
+    borderColor: v2Colors.dark,
+    backgroundColor: v2Colors.card,
+    color: v2Colors.dark,
   },
-  content: {
-    paddingHorizontal: INSET,
-  },
-  close: {
-    width: 28,
-    height: 28,
-  },
-  hero: {
-    marginTop: 43,
-    width: '100%',
-    aspectRatio: 388 / 288,
-    borderRadius: 15,
-    backgroundColor: colors.track,
-  },
-  title: {
-    marginTop: 13,
-    lineHeight: 32,
-    letterSpacing: 0.24,
-  },
-  body: {
-    marginTop: 11,
-    lineHeight: 21,
-    letterSpacing: 0.15,
-  },
-  paragraph: {
-    marginTop: 21,
-  },
-  label: {
-    lineHeight: 21,
-    letterSpacing: 0.15,
-    marginBottom: 10,
-  },
-  firstLabel: {
-    marginTop: 32,
-  },
-  nextLabel: {
-    marginTop: 32,
-  },
-  box: {
-    borderWidth: 1,
-    borderColor: colors.blackTint3,
-    borderRadius: FIELD.radius,
-  },
-  boxError: {
-    borderColor: colors.debit,
-  },
-  select: {
-    height: FIELD.height,
+  attach: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: FIELD.padX,
-    paddingRight: 18,
-    gap: 12,
+    gap: v2Space.rowGap,
+    paddingHorizontal: X.attachX,
+    paddingVertical: X.attachY,
+    borderRadius: X.attachRadius,
+    backgroundColor: v2Colors.card,
   },
-  pressed: {
-    backgroundColor: colors.track,
-  },
-  selectText: {
-    flex: 1,
-    lineHeight: 21,
-    letterSpacing: 0.15,
-  },
-  message: {
-    marginTop: 31,
-    height: 183,
-    paddingHorizontal: FIELD.padX,
-    paddingTop: 13,
-    paddingBottom: 13,
-  },
-  input: {
-    ...textStyle('body15'),
-    flex: 1,
-    lineHeight: 21,
-    letterSpacing: 0.15,
-    color: colors.black,
-    padding: 0,
-  },
-  error: {
-    marginTop: 6,
-  },
-  submit: {
-    marginTop: 55,
-  },
-  submitAfterMessage: {
-    marginTop: 48,
-  },
+  thumb: { width: X.attachThumb, height: X.attachThumb, borderRadius: X.codeRadius },
+  footer: { paddingHorizontal: v2Space.screenX, paddingTop: v2Space.stack },
 });

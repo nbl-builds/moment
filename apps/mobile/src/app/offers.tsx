@@ -1,29 +1,52 @@
-import { colors } from '@moment/shared';
+import { formatPrice, v2Colors, v2MenuExtras as X, v2Opacity, v2Space } from '@moment/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useEffect } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { showToast } from '@/components/toast';
-import { Button, Icon, Text } from '@/components/ui';
+import { BackButton, EmptyState, PageTitle, Pill, SegmentedControl, V2Text } from '@/components/v2';
 import { useSession } from '@/features/auth/use-session';
-import { PromoCarousel } from '@/features/home/components/promo-carousel';
-import { Skeleton } from '@/features/home/components/skeleton';
 import { markOffersSeen } from '@/features/offers/seen';
-import { PageHeader } from '@/features/profile/components/page-header';
-import { profileKeys, useOffers, useSavedCoupons } from '@/features/profile/queries';
+import { profileKeys, useAppSettings, useOffers, useSavedCoupons } from '@/features/profile/queries';
+import { InvitePanel, useInviteLine } from '@/features/referrals/components/invite-panel';
 import { api } from '@/lib/api';
 
 type Coupon = Awaited<ReturnType<typeof api.catalog.listPublicCoupons>>[number];
+type Tab = 'coupons' | 'referrals';
 
-/** Offers (48:5415): promo banners, Coupons with Apply (saved for checkout), Referral. */
+const TABS = [
+  { value: 'coupons', label: 'Coupons' },
+  { value: 'referrals', label: 'Referrals' },
+] as const;
+
+const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Karachi' });
+
+/** "Min spend Rs 3,000 · ends 15 Feb" or "Up to Rs 5,000 · ends 28 Feb". */
+function couponLine(c: Coupon): string {
+  const parts: string[] = [];
+  if (c.min_subtotal_amount) parts.push(`Min spend ${formatPrice(c.min_subtotal_amount, { currency: c.currency ?? undefined })}`);
+  else if (c.max_discount_amount) parts.push(`Up to ${formatPrice(c.max_discount_amount, { currency: c.currency ?? undefined })}`);
+  if (c.ends_at) parts.push(`ends ${DATE.format(new Date(c.ends_at))}`);
+  return parts.length ? parts.join(' · ') : (c.description ?? `Use code ${c.code}`);
+}
+
+/**
+ * Offers (2015:2738): Coupons (the first-booking offer from config, then public
+ * coupons with Apply, saved for checkout) and Referrals (the invite panel).
+ */
 export default function OffersScreen() {
   const insets = useSafeAreaInsets();
-  const userId = useSession()?.user.id;
+  const session = useSession();
+  const userId = session?.user.id;
   const client = useQueryClient();
+  const settings = useAppSettings();
   const offers = useOffers();
   const saved = useSavedCoupons();
+  const inviteLine = useInviteLine();
+  const [tab, setTab] = useState<Tab>('coupons');
   const savedIds = new Set((saved.data ?? []).map((s) => s.coupon_id));
+  const pct = settings.data?.firstBookingDiscountPct;
 
   useEffect(() => {
     if (offers.data) void markOffersSeen(offers.data.map((c) => c.id));
@@ -36,185 +59,118 @@ export default function OffersScreen() {
     onSettled: () => client.invalidateQueries({ queryKey: profileKeys.savedCoupons(userId) }),
   });
 
-  const refresh = () => {
-    void offers.refetch();
-    void saved.refetch();
-  };
+  let coupons;
+  if (session === null) coupons = <EmptyState title="Sign in to see your coupons" body="Coupons from shops and pros show here." />;
+  else if (session === undefined || offers.isPending) coupons = <ActivityIndicator color={v2Colors.dark} />;
+  else if (offers.isError)
+    coupons = <EmptyState title="Couldn’t load coupons" body="Check your connection and try again." action={{ label: 'Try again', onPress: () => void offers.refetch() }} />;
+  else if (offers.data.length === 0) coupons = <EmptyState title="No coupons right now" body="Check back soon for deals from shops and pros." />;
+  else
+    coupons = offers.data.map((c) => {
+      const applied = savedIds.has(c.id);
+      const pending = toggle.isPending && toggle.variables.id === c.id;
+      return (
+        <CouponCard
+          key={c.id}
+          coupon={c}
+          applied={pending ? toggle.variables.apply : applied}
+          disabled={pending || saved.isPending}
+          onPress={() => toggle.mutate({ id: c.id, apply: !applied })}
+        />
+      );
+    });
 
   return (
     <View style={styles.screen}>
-      <PageHeader title="Offers" />
       <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
-        refreshControl={<RefreshControl refreshing={offers.isRefetching} onRefresh={refresh} />}
+        contentContainerStyle={{ paddingTop: insets.top + v2Space.headerTop, paddingHorizontal: v2Space.screenX, paddingBottom: insets.bottom + v2Space.screenBottom }}
+        refreshControl={
+          <RefreshControl refreshing={offers.isRefetching} onRefresh={() => void Promise.all([offers.refetch(), saved.refetch()])} tintColor={v2Colors.dark} />
+        }
+        showsVerticalScrollIndicator={false}
       >
-        <View style={styles.carousel}>
-          <PromoCarousel />
-        </View>
-
-        <View style={styles.section}>
-          <Text variant="h4" color="black" style={styles.heading}>
-            Coupons
-          </Text>
-          <View style={styles.coupons}>
-            {userId === null ? (
-              <View style={styles.state}>
-                <Text variant="subText14" weight="medium" color="blackTint1" align="center">
-                  Sign in to see your coupons.
-                </Text>
-              </View>
-            ) : offers.isPending ? (
-              <Skeleton width="100%" height={70} radius={15} />
-            ) : offers.isError ? (
-              <View style={styles.state}>
-                <Text variant="subText14" weight="medium" color="blackTint1" align="center">
-                  Couldn’t load coupons
-                </Text>
-                <Button label="Try again" size="small" variant="dark" onPress={() => void offers.refetch()} />
-              </View>
-            ) : offers.data.length === 0 ? (
-              <View style={styles.state}>
-                <Text variant="subText14" weight="medium" color="blackTint1" align="center">
-                  No coupons right now. Check back soon.
-                </Text>
-              </View>
-            ) : (
-              offers.data.map((c) => {
-                const applied = savedIds.has(c.id);
-                const pending = toggle.isPending && toggle.variables.id === c.id;
-                return (
-                  <CouponRow
-                    key={c.id}
-                    coupon={c}
-                    applied={pending ? toggle.variables.apply : applied}
-                    disabled={pending || saved.isPending}
-                    onPress={() => toggle.mutate({ id: c.id, apply: !applied })}
-                  />
-                );
-              })
-            )}
-          </View>
-
-          <Text variant="h4" color="black" style={[styles.heading, styles.referralHeading]}>
-            Referral
-          </Text>
-          <Pressable
-            onPress={() => router.push('/invite')}
-            style={({ pressed }) => [styles.referral, pressed && styles.pressed]}
-            accessibilityRole="button"
-            accessibilityLabel="Refer a friend"
-          >
-            <Text variant="body15" weight="medium" color="black" style={styles.referralLabel}>
-              Refer a friend
-            </Text>
-            <Icon name="chevron-right" size={16} color="black" />
-          </Pressable>
+        <BackButton />
+        <PageTitle title="Offers" />
+        <View style={styles.content}>
+          <SegmentedControl options={TABS} value={tab} onChange={setTab} tone="dark" />
+          {tab === 'coupons' ? (
+            <>
+              {pct ? (
+                <View style={styles.hero}>
+                  <Pill label="New here" variant="dark" />
+                  <V2Text variant="h3" color="dark">
+                    {`Up to ${pct}% off your first booking`}
+                  </V2Text>
+                  <V2Text variant="body12Medium" color="dark">
+                    Valid on shops and solo pros.
+                  </V2Text>
+                  <Pressable
+                    onPress={() => router.navigate('/home')}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [styles.heroKey, pressed && styles.pressed]}
+                  >
+                    <V2Text variant="body14Bold" color="lime">
+                      Book now
+                    </V2Text>
+                  </Pressable>
+                </View>
+              ) : null}
+              {coupons}
+            </>
+          ) : (
+            <>
+              <V2Text variant="body14Medium" color="muted">
+                {inviteLine}
+              </V2Text>
+              <InvitePanel />
+            </>
+          )}
         </View>
       </ScrollView>
     </View>
   );
 }
 
-function CouponRow({ coupon, applied, disabled, onPress }: { coupon: Coupon; applied: boolean; disabled: boolean; onPress: () => void }) {
+function CouponCard({ coupon, applied, disabled, onPress }: { coupon: Coupon; applied: boolean; disabled: boolean; onPress: () => void }) {
   return (
     <View style={styles.coupon}>
-      <View style={styles.couponText}>
-        <Text variant="body15" weight="medium" color="black" numberOfLines={1} style={styles.couponTitle}>
+      <View style={styles.code}>
+        <V2Text variant="body12Bold" color="dark" numberOfLines={1}>
+          {coupon.code}
+        </V2Text>
+      </View>
+      <View style={styles.text}>
+        <V2Text variant="body14Bold" color="dark" numberOfLines={2}>
           {coupon.title}
-        </Text>
-        <Text variant="subText12" color="blackTint3" numberOfLines={2}>
-          {coupon.description ?? `Use code ${coupon.code}`}
-        </Text>
+        </V2Text>
+        <V2Text variant="body12Medium" color="muted" numberOfLines={2}>
+          {couponLine(coupon)}
+        </V2Text>
       </View>
       <Pressable
         onPress={onPress}
         disabled={disabled}
-        style={({ pressed }) => [styles.apply, applied && styles.applied, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.key, { backgroundColor: applied ? v2Colors.dark : v2Colors.limeSoft }, pressed && styles.pressed]}
         accessibilityRole="button"
         accessibilityLabel={applied ? `${coupon.title}, applied. Remove` : `Apply ${coupon.title}`}
         accessibilityState={{ selected: applied, disabled }}
       >
-        <Text variant="subText14" weight="medium" color="black">
+        <V2Text variant="body12Bold" color={applied ? 'lime' : 'dark'}>
           {applied ? 'Applied' : 'Apply'}
-        </Text>
+        </V2Text>
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.backgroundMuted,
-  },
-  carousel: {
-    marginTop: 20,
-  },
-  section: {
-    paddingHorizontal: 20,
-  },
-  heading: {
-    marginTop: 30,
-    letterSpacing: 0.2,
-  },
-  coupons: {
-    marginTop: 23,
-    gap: 16,
-  },
-  // Figma 48:5442: 70pt white card, text 15 from the left, Apply 13 from the right.
-  coupon: {
-    minHeight: 70,
-    borderRadius: 15,
-    backgroundColor: colors.white,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 15,
-    paddingRight: 13,
-    paddingVertical: 12,
-    gap: 12,
-  },
-  couponText: {
-    flex: 1,
-  },
-  couponTitle: {
-    lineHeight: 20,
-    marginBottom: 4,
-  },
-  apply: {
-    minWidth: 77,
-    alignItems: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 20,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.black,
-  },
-  applied: {
-    backgroundColor: colors.primary,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  referralHeading: {
-    marginTop: 45,
-  },
-  // Figma 48:5456: 60pt white row, label 23 from the left, chevron 16 from the right.
-  referral: {
-    marginTop: 23,
-    height: 60,
-    borderRadius: 15,
-    backgroundColor: colors.white,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 23,
-    paddingRight: 16,
-  },
-  referralLabel: {
-    flex: 1,
-  },
-  state: {
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 12,
-  },
+  screen: { flex: 1, backgroundColor: v2Colors.bg },
+  pressed: { opacity: v2Opacity.pressed },
+  content: { gap: v2Space.stack },
+  hero: { gap: X.heroGap, padding: X.heroPadding, borderRadius: X.heroRadius, backgroundColor: v2Colors.lime },
+  heroKey: { alignSelf: 'flex-start', paddingHorizontal: X.heroKeyX, paddingVertical: X.heroKeyY, borderRadius: X.heroKeyRadius, backgroundColor: v2Colors.dark },
+  coupon: { flexDirection: 'row', alignItems: 'center', gap: X.couponGap, padding: X.couponPadding, borderRadius: X.couponRadius, backgroundColor: v2Colors.card },
+  code: { padding: X.codePadding, borderRadius: X.codeRadius, borderWidth: X.codeBorder, borderStyle: 'dashed', borderColor: v2Colors.dark },
+  text: { flex: 1, gap: v2Space.lineGap },
+  key: { paddingHorizontal: X.keyX, paddingVertical: X.keyY, borderRadius: X.keyRadius },
 });

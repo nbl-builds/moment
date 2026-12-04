@@ -1,4 +1,4 @@
-import { v2Colors, v2Opacity, v2Search } from '@moment/shared';
+import { v2Colors, v2Opacity, v2Search, v2MenuExtras } from '@moment/shared';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { V2Text } from './text';
@@ -16,6 +16,8 @@ export interface ChipProps {
   labelColor?: 'textOnDark';
   /** Toggle chips read as checkboxes; plain chips (Recent) as buttons. */
   role?: 'button' | 'checkbox';
+  /** sm: Bold 12, 12 / 8 padding (Get help topics 2016:2598, Feedback topics 2016:2670). */
+  size?: 'md' | 'sm';
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 }
@@ -24,7 +26,7 @@ export interface ChipProps {
  * v2 tap chip (Search and filters 2003:2918): Bold 14, 14 / 10 padding,
  * radius 20. White or grey when off, dark with a lime label when on.
  */
-export function Chip({ label, onPress, selected = false, fill = 'card', leading, labelColor, role = 'button', accessibilityLabel, style }: ChipProps) {
+export function Chip({ label, onPress, selected = false, fill = 'card', leading, labelColor, role = 'button', size = 'md', accessibilityLabel, style }: ChipProps) {
   const dark = selected || labelColor === 'textOnDark';
   return (
     <Pressable
@@ -34,13 +36,14 @@ export function Chip({ label, onPress, selected = false, fill = 'card', leading,
       accessibilityState={role === 'checkbox' ? { checked: selected } : undefined}
       style={({ pressed }) => [
         styles.chip,
+        size === 'sm' && styles.sm,
         { backgroundColor: dark ? v2Colors.dark : v2Colors[fill] },
         pressed && styles.pressed,
         style,
       ]}
     >
       {leading}
-      <V2Text variant="body14Bold" color={labelColor ?? (selected ? 'lime' : 'dark')} numberOfLines={1}>
+      <V2Text variant={size === 'sm' ? 'body12Bold' : 'body14Bold'} color={labelColor ?? (selected ? 'lime' : 'dark')} numberOfLines={1}>
         {label}
       </V2Text>
     </Pressable>
@@ -57,5 +60,6 @@ const styles = StyleSheet.create({
     paddingVertical: v2Search.chipY,
     borderRadius: v2Search.chipRadius,
   },
+  sm: { paddingHorizontal: v2MenuExtras.chipX, paddingVertical: v2MenuExtras.chipY },
   pressed: { opacity: v2Opacity.pressed },
 });

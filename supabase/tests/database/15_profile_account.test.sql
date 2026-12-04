@@ -23,6 +23,12 @@ $$;
 select has_column('public', 'profile_private', 'pronouns', 'pronouns column');
 select has_column('public', 'profile_private', 'emergency_contact_phone', 'emergency contact column');
 select has_column('public', 'profile_private', 'privacy_prefs', 'privacy prefs column');
+select is((select privacy_prefs from public.profile_private limit 1) ?& array['profile_visible_to_groups', 'hide_phone', 'findable_by_contact'], true, 'privacy prefs use the v2 keys');
+select is(
+  (select column_default from information_schema.columns where table_schema = 'public' and table_name = 'profile_private' and column_name = 'privacy_prefs'),
+  '''{"hide_phone": true, "findable_by_contact": false, "profile_visible_to_groups": true}''::jsonb',
+  'new accounts get the v2 defaults'
+);
 select has_column('public', 'profiles', 'identity_verified_at', 'verified column');
 select ok((select relrowsecurity from pg_class where oid = 'public.saved_payment_methods'::regclass), 'RLS on saved_payment_methods');
 select ok((select relrowsecurity from pg_class where oid = 'public.saved_coupons'::regclass), 'RLS on saved_coupons');

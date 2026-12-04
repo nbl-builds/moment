@@ -112,7 +112,7 @@ export default function VerifyIdentityScreen() {
         </View>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: insets.bottom + v2Space.titleBottom }]}>
-        <Button label="Send for review" shape="pill" onPress={() => void submit()} loading={sending} disabled={!ready} />
+        <Button label="Send for review" shape="pill" fullWidth onPress={() => void submit()} loading={sending} disabled={!ready} />
       </View>
     </View>
   );
