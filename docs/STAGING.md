@@ -341,3 +341,22 @@ pnpm exec supabase db push --linked
 pnpm exec supabase db query --linked -f /tmp/v2_trips_tx.sql
 pnpm exec supabase seed buckets --linked
 ```
+
+## Adventure Quiz v2 on staging (Phase 10)
+
+Loaded 2026-12-04 with Phase 10: migration `20261208000047_adventure_quiz_v2.sql`
+(`quiz_results` v2 columns, `completed_at` renamed `taken_at`, the 16 types as
+badges with tags, v1 personality badges retired, `save_quiz_result`,
+`adjust_quiz_result`, `adventure_stats`, `group_personality`; `submit_quiz`
+dropped), then the seed `supabase/seeds/v2_quiz.sql` on its own in one
+transaction (Ali's two results for the drift note, Hamza, Fatima and Usman in
+Uni Friends). The seed inserts rows without fixed ids: run it once per project.
+It needs the v2 groups seed first. Checked after loading: the 7 older v1 results
+kept as version 1, 5 v2 results, the four profile badges follow the latest type
+(Ali TNSF, Hamza CUBP, Fatima TNSP, Usman CNSF), all 16 types active with tags:
+```bash
+pnpm exec supabase db push --linked --dry-run
+pnpm exec supabase db push --linked
+{ echo "begin;"; cat supabase/seeds/v2_quiz.sql; echo "commit;"; } > /tmp/v2_quiz_tx.sql
+pnpm exec supabase db query --linked -f /tmp/v2_quiz_tx.sql
+```
