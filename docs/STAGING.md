@@ -17,15 +17,30 @@ never run these commands against it.
 
 ## Sign in on staging
 
-No SMS provider yet, so only these test numbers work (fixed codes, no SMS is sent):
+**The dev auth bypass never works on the APK** (it needs `__DEV__` and
+`EXPO_PUBLIC_APP_ENV=development`), so sign in with a test account. The v2 APK
+signs in with **email + password**: phone sign-in is behind `EXPO_PUBLIC_PHONE_AUTH`,
+which is off in the EAS `preview` environment. Every seeded account uses the
+password **`password123`**. Seed accounts are fictional (`*@moment.test`).
+
+| Email | Who | Use it to test |
+|---|---|---|
+| `dev@moment.test` | Ali Raza, the dev user | Everything: bookings, groups (Ahmed family, Islamabad Weekend Squad, Uni Friends...), plans, the Hunza trip group, wallet, membership, quiz type |
+| `hamza@moment.test` | Hamza Khan | A second phone for groups: shares Islamabad Weekend Squad, Uni Friends and Lahore Food Squad with Ali (group chat "2 online"; Uni Friends has the plans, so use it for live checklist ticks and votes) |
+| `sana@moment.test` | Sana Iqbal | Shares Ahmed family and Margalla Explorers with Ali; member of Women Who Travel PK |
+| `zainab@moment.test`, `fatima@moment.test`, `bilal@moment.test`, `usman@moment.test` | Other consumers | More group members, each with 20+ bookings |
+| `portal@moment.test` | Nadia Qureshi, owner of the portal demo business | The business side of chats and bookings in the web portal |
+
+A brand-new account: tap **Sign up** with any email (confirmation is off on staging,
+see below). Don't use the integration-test or admin accounts on the APK.
+
+Phone sign-in (only in builds with `EXPO_PUBLIC_PHONE_AUTH=1`): no SMS provider yet,
+so only these test numbers work (fixed codes, no SMS is sent):
 
 | Phone | Code | Account |
 |---|---|---|
-| +92 300 1234567 | 123456 | Ali Raza, the dev user (bookings, groups, wallet, membership) |
+| +92 300 1234567 | 123456 | Ali Raza, the dev user |
 | +92 308 4282001 | 051518 | new account (goes through "Finish signing up" the first time) |
-
-Email + password: every seeded account uses `password123`, e.g. `dev@moment.test`
-(the same dev user). Seed accounts are fictional (`*@moment.test`).
 
 Email sign up (v2, email + password) works without SMTP: email confirmation is
 off on staging (`mailer_autoconfirm`), so sign up returns a session straight away.

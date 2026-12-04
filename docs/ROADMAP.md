@@ -41,7 +41,7 @@ Keep this file current: tick items as they land and update **Next up** so any se
 
 ## Staging builds
 Everything about the staging backend and app is in `docs/STAGING.md`.
-- **Sign in on the staging APK:** +92 300 1234567 / code 123456 (dev user Ali Raza with data), +92 308 4282001 / 051518 (new account), or `dev@moment.test` / `password123`
+- **Sign in on the staging APK:** email + password only (no dev auth bypass, phone sign-in is off): `dev@moment.test` / `password123` (Ali Raza with data), `hamza@moment.test` for a second phone in the same groups. Full list in `docs/STAGING.md`
 - **Rebuild the APK:** `cd apps/mobile && pnpm dlx eas-cli build -p android --profile preview` (bump `android.versionCode`; bump `version` for a new native release)
 - **Publish a JS update:** `cd apps/mobile && pnpm dlx eas-cli update --channel staging --environment preview --message "..."`
 - **New migrations:** `npx supabase db push --linked` (never `db reset --linked`)
