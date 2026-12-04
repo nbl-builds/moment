@@ -532,13 +532,13 @@ describe.skipIf(!url || !key)('API client against local Supabase', () => {
       await me.profile.updateDetails({ firstName: 'Ayesha', lastName: 'Khan', pronouns: 'she/her' });
       await me.profile.updateEmergencyContact({ name: 'Imran Khan', relation: 'Father', phone: '+923001112233' });
       await me.profile.updateHomeCity('Lahore');
-      await me.profile.updatePrivacy({ profile_public: false, likes_visible_to_groups: true, bookings_visible_to_hosts: false });
+      await me.profile.updatePrivacy({ profile_visible_to_groups: false, hide_phone: true, findable_by_contact: false });
       const { profile, private: details } = await me.profile.getMe();
       expect(profile.display_name).toBe('Ayesha Khan');
       expect(profile.home_city).toBe('Lahore');
       expect(details?.pronouns).toBe('she/her');
       expect(details?.emergency_contact_phone).toBe('+923001112233');
-      expect(details?.privacy_prefs).toMatchObject({ profile_public: false });
+      expect(details?.privacy_prefs).toMatchObject({ profile_visible_to_groups: false });
 
       const card = await me.account.paymentMethods.add({ method: 'card', last4: '4242', brand: 'Visa', expMonth: 8, expYear: 2030, provider: 'mock', providerToken: 'tok_1' });
       const wallet = await me.account.paymentMethods.add({ method: 'jazzcash', last4: '4567', provider: 'mock', providerToken: 'tok_2' });

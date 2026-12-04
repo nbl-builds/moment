@@ -89,6 +89,10 @@ select lives_ok($$ update public.groups set hide_phone = false where id = '00000
 select pg_temp.logout();
 update public.profile_private set phone = '+923001112233' where user_id = '00000000-0000-4000-a000-000000000021';
 select pg_temp.login('00000000-0000-4000-a000-000000000099');
+select is((select count(*)::int from public.group_member_phones('00000000-0000-4000-7100-000000000011') where user_id = '00000000-0000-4000-a000-000000000021'), 0, 'a member who hides their number stays hidden (privacy default)');
+select pg_temp.logout();
+update public.profile_private set privacy_prefs = privacy_prefs || '{"hide_phone": false}' where user_id = '00000000-0000-4000-a000-000000000021';
+select pg_temp.login('00000000-0000-4000-a000-000000000099');
 select is((select phone from public.group_member_phones('00000000-0000-4000-7100-000000000011') where user_id = '00000000-0000-4000-a000-000000000021'), '+923001112233', 'members see phone numbers when shown');
 
 -- Roles.

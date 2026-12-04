@@ -35,12 +35,6 @@ export async function requestAccountDeletion(_args: { reason?: string }) {
   return { reference: `DEL-${Date.now().toString(36).toUpperCase()}`, deleteAfterDays: 30 };
 }
 
-/** Privacy > Deactivate account. MOCK: nothing changes. Real: hide the profile and pause notifications until next sign in. */
-export async function deactivateAccount() {
-  await wait(600);
-  return { deactivated: true };
-}
-
 /** Privacy > Download my data. MOCK: nothing is generated. Real: an edge function emails a ZIP link within 48 hours. */
 export async function requestDataExport() {
   await wait(600);

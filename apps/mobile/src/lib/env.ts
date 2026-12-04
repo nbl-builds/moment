@@ -12,3 +12,17 @@ export const GOOGLE_MAPS_CONFIGURED: boolean = Boolean(Constants.expoConfig?.ext
 
 /** react-native-maps can render: always on iOS (Apple Maps); on Android only with a Google Maps key. */
 export const MAPS_AVAILABLE: boolean = process.env.EXPO_OS !== 'android' || GOOGLE_MAPS_CONFIGURED;
+
+/** Business portal on staging (docs/STAGING.md). */
+const STAGING_WEB_URL = 'https://moment-web-staging.work-nabeelahmed.workers.dev';
+
+/**
+ * "List your business" > Get started opens the business portal sign-up.
+ * EXPO_PUBLIC_BUSINESS_PORTAL_URL overrides it; development and staging use the
+ * staging portal, production has none until the live portal exists.
+ */
+export const BUSINESS_SIGNUP_URL: string | null = process.env.EXPO_PUBLIC_BUSINESS_PORTAL_URL
+  ? `${process.env.EXPO_PUBLIC_BUSINESS_PORTAL_URL.replace(/\/$/, '')}/business/signup`
+  : APP_ENV === 'production'
+    ? null
+    : `${STAGING_WEB_URL}/business/signup`;

@@ -1,116 +1,133 @@
-import { colors } from '@moment/shared';
+import { v2Account as A, v2Colors, v2MenuExtras as X, v2Opacity, v2Radii, v2Space } from '@moment/shared';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Icon, Text } from '@/components/ui';
-import { PageHeader } from '@/features/profile/components/page-header';
-import { TitledSheet } from '@/features/support/components/titled-sheet';
-import { FAQ, type FaqItem } from '@/features/support/faq';
+import { Icon } from '@/components/ui';
+import { BackButton, Chip, EmptyState, PageTitle, SearchField, V2Text } from '@/components/v2';
+import { FAQ, FAQ_TOPICS, type FaqTopic } from '@/features/support/faq';
 
-const INSET = 20;
-
-/** Receive help: FAQ list (48:5465); a question opens its answer sheet (48:5505). */
+/**
+ * Get help (2016:2560): search, topic chips, questions that open in place (one
+ * at a time), then "Chat with Moment support" (the support chat).
+ */
 export default function HelpScreen() {
   const insets = useSafeAreaInsets();
-  const [open, setOpen] = useState<FaqItem | null>(null);
-  // Keep the last item while the sheet slides out.
-  const [shown, setShown] = useState<FaqItem | null>(null);
+  const [query, setQuery] = useState('');
+  const [topic, setTopic] = useState<FaqTopic>('bookings');
+  const [openId, setOpenId] = useState<string | null>(FAQ[0]?.id ?? null);
 
-  const show = (item: FaqItem) => {
-    setShown(item);
-    setOpen(item);
-  };
+  const q = query.trim().toLowerCase();
+  // Searching looks through every topic.
+  const items = q ? FAQ.filter((f) => `${f.question} ${f.answer}`.toLowerCase().includes(q)) : FAQ.filter((f) => f.topic === topic);
 
   return (
     <View style={styles.screen}>
-      <PageHeader title="FAQ" />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]} showsVerticalScrollIndicator={false}>
-        {FAQ.map((section) => (
-          <View key={section.title} style={styles.section}>
-            <Text variant="body15" weight="bold" color="black" accessibilityRole="header" style={styles.sectionTitle}>
-              {section.title}
-            </Text>
-            {section.items.map((item) => (
-              <Pressable
-                key={item.id}
-                onPress={() => show(item)}
-                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-                accessibilityRole="button"
-                accessibilityLabel={item.question}
-                accessibilityHint="Shows the answer"
-              >
-                <Text variant="subText16" weight="semibold" color="black" style={styles.question}>
-                  {item.question}
-                </Text>
-                <Icon name="chevron-right" size={18} color="black" />
-              </Pressable>
-            ))}
-          </View>
-        ))}
-
-        <View style={styles.contact}>
-          <Text variant="h4" color="black" align="center">
-            Still need help?
-          </Text>
-          <Text variant="body14" color="blackTint2" align="center">
-            Our team replies every day in the app or by email.
-          </Text>
-          <Button label="Contact Moment Support" onPress={() => router.push('/support')} style={styles.contactButton} />
+      <ScrollView
+        contentContainerStyle={{ paddingTop: insets.top + v2Space.headerTop, paddingHorizontal: v2Space.screenX, paddingBottom: insets.bottom + v2Space.screenBottom }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <BackButton />
+        <PageTitle title="How can we help?" />
+        <View style={styles.content}>
+          <SearchField
+            variant="card"
+            value={query}
+            onChangeText={setQuery}
+            onClear={() => setQuery('')}
+            placeholder="Search help articles"
+            returnKeyType="search"
+            accessibilityLabel="Search help articles"
+          />
+          {q ? null : (
+            <View style={styles.chips} accessibilityRole="tablist">
+              {FAQ_TOPICS.map((t) => (
+                <Chip
+                  key={t.value}
+                  label={t.label}
+                  size="sm"
+                  selected={t.value === topic}
+                  onPress={() => {
+                    setTopic(t.value);
+                    setOpenId(FAQ.find((f) => f.topic === t.value)?.id ?? null);
+                  }}
+                />
+              ))}
+            </View>
+          )}
+          {items.length === 0 ? (
+            <EmptyState title="No answers found" body="Try other words, or chat with us below." />
+          ) : (
+            <View style={styles.faq}>
+              {items.map((f, i) => {
+                const open = f.id === openId;
+                return (
+                  <Fragment key={f.id}>
+                    {i > 0 ? <View style={styles.divider} /> : null}
+                    <Pressable
+                      onPress={() => setOpenId(open ? null : f.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: open }}
+                      style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+                    >
+                      <View style={styles.question}>
+                        <V2Text variant="body15Bold" color="dark" style={styles.flex}>
+                          {f.question}
+                        </V2Text>
+                        <V2Text variant="h3" color={open ? 'dark' : 'muted'}>
+                          {open ? '–' : '+'}
+                        </V2Text>
+                      </View>
+                      {open ? (
+                        <V2Text variant="body14Medium" color="muted">
+                          {f.answer}
+                        </V2Text>
+                      ) : null}
+                    </Pressable>
+                  </Fragment>
+                );
+              })}
+            </View>
+          )}
+          <Pressable
+            onPress={() => router.push('/support')}
+            accessibilityRole="button"
+            accessibilityLabel="Chat with Moment support"
+            style={({ pressed }) => [styles.contact, pressed && styles.pressed]}
+          >
+            <View style={styles.contactTile}>
+              <Icon name="v2-chat" size={X.contactIcon} v2Color="dark" />
+            </View>
+            <View style={styles.text}>
+              <V2Text variant="body15Bold" color="textOnDark">
+                Chat with Moment support
+              </V2Text>
+              <V2Text variant="body12Medium" color="mutedOnDark">
+                We’ll get back to you as soon as we can
+              </V2Text>
+            </View>
+            <V2Text variant="h3" color="mutedOnDark">
+              ›
+            </V2Text>
+          </Pressable>
         </View>
       </ScrollView>
-
-      <TitledSheet visible={open !== null} title={shown?.question ?? ''} onClose={() => setOpen(null)} minHeightRatio={0.5}>
-        <Text variant="body15" color="blackTint2" style={styles.answer}>
-          {shown?.answer}
-        </Text>
-      </TitledSheet>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.backgroundMuted,
-  },
-  content: {
-    paddingHorizontal: INSET,
-    paddingTop: 26,
-    gap: 28,
-  },
-  section: {
-    gap: 16,
-  },
-  sectionTitle: {
-    letterSpacing: 0.15,
-  },
-  row: {
-    minHeight: 60,
-    borderRadius: 15,
-    backgroundColor: colors.surface,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 12,
-  },
-  pressed: {
-    backgroundColor: colors.track,
-  },
-  question: {
-    flex: 1,
-  },
-  answer: {
-    marginTop: 26,
-    lineHeight: 21,
-    letterSpacing: 0.15,
-  },
-  contact: {
-    marginTop: 8,
-    gap: 8,
-  },
-  contactButton: {
-    marginTop: 12,
-  },
+  screen: { flex: 1, backgroundColor: v2Colors.bg },
+  pressed: { opacity: v2Opacity.pressed },
+  flex: { flex: 1 },
+  content: { gap: v2Space.stack },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: X.chipGap },
+  faq: { paddingHorizontal: X.faqX, paddingVertical: X.faqY, borderRadius: A.cardRadius, backgroundColor: v2Colors.card },
+  divider: { height: X.divider, backgroundColor: v2Colors.bg },
+  item: { gap: X.faqAnswerGap, paddingVertical: X.faqItemY },
+  question: { flexDirection: 'row', alignItems: 'center', gap: X.linkGap },
+  contact: { flexDirection: 'row', alignItems: 'center', gap: A.cardGap, padding: A.cardPadding, borderRadius: A.cardRadius, backgroundColor: v2Colors.dark },
+  contactTile: { width: X.contactTile, height: X.contactTile, borderRadius: v2Radii.round, alignItems: 'center', justifyContent: 'center', backgroundColor: v2Colors.lime },
+  text: { flex: 1, gap: v2Space.lineGap },
 });

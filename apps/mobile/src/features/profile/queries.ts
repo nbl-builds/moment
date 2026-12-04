@@ -40,7 +40,7 @@ export interface AppSettings {
   firstBookingDiscountPct: number | null;
   /** Recommend a place reward, minor units; null hides the amount. */
   recommendReward: number | null;
-  socialLinks: Partial<Record<'instagram' | 'facebook' | 'tiktok' | 'linkedin' | 'x', string>>;
+  socialLinks: Partial<Record<'instagram' | 'facebook' | 'tiktok' | 'youtube' | 'linkedin' | 'x', string>>;
   support: { email?: string; phone?: string; hours?: string };
   storeUrls: { ios?: string; android?: string };
 }

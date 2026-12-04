@@ -1,22 +1,22 @@
-import { colors, formatDate } from '@moment/shared';
+import { v2Colors, v2Space } from '@moment/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Text } from '@/components/ui';
+import { BackButton, EmptyState, PageTitle } from '@/components/v2';
 import { Markdown } from '@/features/profile/components/markdown';
-import { PageHeader } from '@/features/profile/components/page-header';
 import { api } from '@/lib/api';
 
-const TYPES = {
-  privacy: 'Privacy Policy',
-  terms: 'Terms & Conditions',
+const TITLES = {
+  privacy: 'Privacy policy',
+  terms: 'Terms and conditions',
 } as const;
-type LegalType = keyof typeof TYPES;
+type LegalType = keyof typeof TITLES;
 
 const isLegalType = (t: string | undefined): t is LegalType => t === 'privacy' || t === 'terms';
+const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Karachi' });
 
-/** Terms & Conditions and Privacy Policy, from the latest published `legal_documents` row. */
+/** Privacy policy (2016:2875) and Terms (2016:2919): the latest published `legal_documents` row in one card. */
 export default function LegalScreen() {
   const { type } = useLocalSearchParams<{ type: string }>();
   const insets = useSafeAreaInsets();
@@ -28,64 +28,31 @@ export default function LegalScreen() {
     staleTime: 60 * 60 * 1000,
   });
 
-  const title = doc.data?.title ?? (valid ? TYPES[type] : 'Legal');
+  const title = valid ? TITLES[type] : 'Legal';
+  const updated = doc.data?.published_at ? `Last updated ${DATE.format(new Date(doc.data.published_at))}` : undefined;
+
+  let body;
+  if (!valid) body = <EmptyState title="This page doesn’t exist" />;
+  else if (doc.isPending) body = <ActivityIndicator color={v2Colors.dark} />;
+  else if (doc.isError)
+    body = <EmptyState title="Couldn’t load this page" body="Check your connection and try again." action={{ label: 'Try again', onPress: () => void doc.refetch() }} />;
+  else if (!doc.data) body = <EmptyState title="Not published yet" body="Check back soon." />;
+  else body = <Markdown source={doc.data.body} />;
 
   return (
     <View style={styles.screen}>
-      <PageHeader title={title} />
-      {!valid ? (
-        <View style={styles.state}>
-          <Text variant="body15" color="blackTint2" align="center">
-            This page doesn’t exist.
-          </Text>
-        </View>
-      ) : doc.isPending ? (
-        <View style={styles.state}>
-          <ActivityIndicator color={colors.secondary} />
-        </View>
-      ) : doc.isError ? (
-        <View style={styles.state}>
-          <Text variant="h4" color="black" align="center">
-            Couldn’t load this page
-          </Text>
-          <Text variant="body14" color="blackTint2" align="center">
-            Check your connection and try again.
-          </Text>
-          <Button label="Try again" size="small" variant="dark" onPress={() => void doc.refetch()} style={styles.retry} />
-        </View>
-      ) : (
-        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}>
-          <Text variant="subText13" color="blackTint3" style={styles.meta}>
-            {doc.data.published_at ? `Last updated ${formatDate(doc.data.published_at, { style: 'medium' })}` : 'Draft'}
-            {` · Version ${doc.data.version}`}
-          </Text>
-          <Markdown source={doc.data.body} skipTitle />
-        </ScrollView>
-      )}
+      <ScrollView
+        contentContainerStyle={{ paddingTop: insets.top + v2Space.headerTop, paddingHorizontal: v2Space.screenX, paddingBottom: insets.bottom + v2Space.screenBottom }}
+        showsVerticalScrollIndicator={false}
+      >
+        <BackButton />
+        <PageTitle title={title} subtitle={updated} />
+        {body}
+      </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.backgroundMuted,
-  },
-  content: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-  },
-  meta: {
-    marginBottom: 8,
-  },
-  state: {
-    flex: 1,
-    paddingHorizontal: 40,
-    paddingTop: 120,
-    gap: 8,
-  },
-  retry: {
-    marginTop: 12,
-    alignSelf: 'center',
-  },
+  screen: { flex: 1, backgroundColor: v2Colors.bg },
 });

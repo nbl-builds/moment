@@ -8,8 +8,9 @@ export interface SearchFieldProps extends Omit<TextInputProps, 'style' | 'placeh
   /**
    * `header`: white, 48 tall, radius 24, dark border while typing (Search 2003:2947).
    * `sheet`: grey, 52 tall, radius 26 (Where sheet 2003:3554).
+   * `card`: white, 52 tall, radius 26 (Get help 2016:2590).
    */
-  variant?: 'header' | 'sheet';
+  variant?: 'header' | 'sheet' | 'card';
   /** Shows the round clear key while there is text. */
   onClear?: () => void;
   /** Read-only: the field is a button showing `value` (Results 2003:3033). */
@@ -24,7 +25,7 @@ export function SearchField({ variant = 'header', onClear, onPressField, value, 
   const header = variant === 'header';
   const shape = [
     styles.field,
-    header ? styles.header : styles.sheet,
+    header ? styles.header : variant === 'card' ? styles.card : styles.sheet,
     header && focused && styles.focused,
     style,
   ];
@@ -90,6 +91,7 @@ const styles = StyleSheet.create({
   },
   header: { height: v2Search.fieldHeight, borderRadius: v2Search.fieldRadius, backgroundColor: v2Colors.card },
   sheet: { height: v2Search.sheetFieldHeight, borderRadius: v2Search.sheetFieldRadius, backgroundColor: v2Colors.bg },
+  card: { height: v2Search.sheetFieldHeight, borderRadius: v2Search.sheetFieldRadius, backgroundColor: v2Colors.card },
   focused: { borderColor: v2Colors.dark },
   input: {
     ...v2TextStyle('body14Medium'),

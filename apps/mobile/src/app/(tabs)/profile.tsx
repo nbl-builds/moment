@@ -17,7 +17,6 @@ import { useMyProfile, useSession } from '@/features/auth/use-session';
 import { ConfirmSheet } from '@/features/groups/components/confirm-sheet';
 import { useHideTabBarWhile } from '@/features/navigation/tab-bar-visibility';
 import { useNewOffersCount } from '@/features/offers/seen';
-import { FollowUsSheet } from '@/features/profile/components/follow-us-sheet';
 import { useAppSettings, useUnreadCount } from '@/features/profile/queries';
 import { useWalletBalance } from '@/features/wallet/queries';
 import { api } from '@/lib/api';
@@ -45,7 +44,7 @@ export default function MenuTab() {
   const settings = useAppSettings();
   const balance = useWalletBalance();
   const { openLoginSheet } = useLoginSheet();
-  const [sheet, setSheet] = useState<'signOut' | 'follow' | null>(null);
+  const [sheet, setSheet] = useState<'signOut' | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   useHideTabBarWhile(sheet !== null);
 
@@ -197,13 +196,13 @@ export default function MenuTab() {
 
           <Group title="Moment for business">
             {/* List your business (2016:2811) is built in Phase 11b. */}
-            <MenuRow icon="v2-home" title="List your business" pill="New" onPress={() => go({ pathname: '/coming-soon', params: { title: 'List your business', note: 'Bring your shop or your services to Moment. This opens here in the next update.' } }, false)} />
+            <MenuRow icon="v2-home" title="List your business" pill="New" onPress={() => go('/list-your-business', false)} />
           </Group>
 
           <Group title="Support">
             <MenuRow icon="v2-chat" title="Get help" onPress={() => go('/help', false)} />
             <MenuRow icon="v2-star" title="Give us feedback" onPress={() => go('/feedback')} />
-            <MenuRow icon="v2-share" title="Follow us" onPress={() => setSheet('follow')} />
+            <MenuRow icon="v2-share" title="Follow us" onPress={() => go('/follow-us', false)} />
             <MenuRow icon="v2-star-solid" title="Rate Moment" onPress={() => void rateUs()} />
           </Group>
 
@@ -228,7 +227,6 @@ export default function MenuTab() {
         onConfirm={() => void signOut()}
         onClose={() => setSheet(null)}
       />
-      <FollowUsSheet visible={sheet === 'follow'} onClose={() => setSheet(null)} />
     </View>
   );
 }
