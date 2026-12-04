@@ -14,11 +14,13 @@ export interface ListRowProps {
   /** Shows a › at the end (navigation rows). */
   chevron?: boolean;
   onPress?: () => void;
+  /** Spoken label when it should say more than the title ("Notifications, 3 unread"). */
+  accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 }
 
 /** v2 list row: 8 / 10 padding, 12pt gap, Bold 15 title and Medium 12 muted subtitle (Figma 2015:2592). */
-export function ListRow({ title, subtitle, leading, trailing, chevron, onPress, style }: ListRowProps) {
+export function ListRow({ title, subtitle, leading, trailing, chevron, onPress, accessibilityLabel, style }: ListRowProps) {
   const content = (
     <>
       {leading}
@@ -42,7 +44,7 @@ export function ListRow({ title, subtitle, leading, trailing, chevron, onPress, 
   );
   if (!onPress) return <View style={[styles.row, style]}>{content}</View>;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={title} style={({ pressed }) => [styles.row, pressed && styles.pressed, style]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? title} style={({ pressed }) => [styles.row, pressed && styles.pressed, style]}>
       {content}
     </Pressable>
   );

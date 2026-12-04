@@ -1,195 +1,252 @@
-import { colors, formatPrice } from '@moment/shared';
+import { formatPrice, v2Colors, v2Opacity, v2Radii, v2Space, v2Wallet as W } from '@moment/shared';
+import { useQuery } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Icon, Text } from '@/components/ui';
+import { BackButton, BottomSheet, EmptyState, ListCard, PageTitle, RadioRow, V2Text } from '@/components/v2';
 import { useSession } from '@/features/auth/use-session';
-import { Skeleton } from '@/features/home/components/skeleton';
-import { PageHeader } from '@/features/profile/components/page-header';
-import { DepositSheet } from '@/features/wallet/components/deposit-sheet';
-import { PendingRow, ROW, TransactionRow } from '@/features/wallet/components/transaction-row';
-import { TransactionsSheet } from '@/features/wallet/components/transactions-sheet';
-import { usePendingDeposits, useWalletBalance, useWalletTransactions, type WalletTransaction } from '@/features/wallet/queries';
+import { AddMoneySheet, WithdrawSheet } from '@/features/wallet/components/money-sheets';
+import { PERIODS, usePendingDeposits, useWalletBalance, useWalletTransactions, type Period, type WalletTransaction } from '@/features/wallet/queries';
+import { api } from '@/lib/api';
 
-const LATEST = 5;
+const DATE = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'Asia/Karachi' });
+const day = (iso: string) => DATE.format(new Date(iso));
 
-/** My Wallet (48:5297): balance, Deposit, the latest transactions; the arrow opens All Transactions (48:3728). */
+const KIND: Record<WalletTransaction['type'], string> = {
+  credit: 'Top-up',
+  debit: 'Booking',
+  refund_credit: 'Cancelled booking',
+  promo: 'Credit',
+  adjustment: 'Adjustment',
+};
+
+/**
+ * Wallet (2014:2779): balance with Add money and Withdraw (both mocked), then
+ * the transactions for a period ("Last 30 days ▾"). Booking rows show the
+ * business and open the booking.
+ */
 export default function WalletScreen() {
   const insets = useSafeAreaInsets();
   const session = useSession();
   const balance = useWalletBalance();
-  const latest = useWalletTransactions(undefined, LATEST);
+  const [period, setPeriod] = useState<Period>('30d');
+  const txs = useWalletTransactions(period, 50);
   const pending = usePendingDeposits();
-  const [sheet, setSheet] = useState<'deposit' | 'all' | null>(null);
+  const [sheet, setSheet] = useState<'add' | 'withdraw' | 'period' | null>(null);
 
-  const openTransaction = (tx: WalletTransaction) => {
-    if (!tx.booking_id) return;
-    setSheet(null);
-    router.push({ pathname: '/reservation/[id]', params: { id: tx.booking_id } });
-  };
+  const bookingIds = [...new Set((txs.data ?? []).map((t) => t.booking_id).filter((id): id is string => Boolean(id)))];
+  const businesses = useQuery({
+    queryKey: ['wallet-businesses', bookingIds.join(',')],
+    queryFn: () => api.account.notifications.bookingBusinesses(bookingIds),
+    enabled: bookingIds.length > 0,
+    staleTime: 10 * 60 * 1000,
+  });
 
-  const refresh = () => {
-    void balance.refetch();
-    void latest.refetch();
-  };
+  const periodLabel = PERIODS.find((p) => p.key === period)?.label ?? 'Last 30 days';
 
   if (session === null) {
     return (
-      <View style={styles.screen}>
-        <PageHeader title="My Wallet" />
-        <View style={styles.state}>
-          <Text variant="body16" weight="bold" color="black" align="center">
-            Sign in to see your wallet
-          </Text>
-        </View>
+      <View style={[styles.screen, { paddingTop: insets.top + v2Space.headerTop, paddingHorizontal: v2Space.screenX }]}>
+        <BackButton />
+        <PageTitle title="Wallet" />
+        <EmptyState title="Sign in to see your wallet" body="Refunds and top-ups land here." />
       </View>
     );
   }
 
+  let list;
+  if (txs.isPending) list = <ActivityIndicator color={v2Colors.dark} />;
+  else if (txs.isError)
+    list = <EmptyState title="Couldn’t load your transactions" body="Check your connection and try again." action={{ label: 'Try again', onPress: () => void txs.refetch() }} />;
+  else if (txs.data.length === 0 && pending.length === 0)
+    list = <EmptyState title="No transactions yet" body={`Nothing in ${periodLabel.toLowerCase()}. Payments, refunds and top-ups show here.`} />;
+  else
+    list = (
+      <ListCard>
+        {pending.map((d) => (
+          <TxRow key={d.id} tile="+" title={d.description} subtitle={`${day(d.created_at)} · Pending`} amount={`+ ${formatPrice(d.amount)}`} muted />
+        ))}
+        {txs.data.map((tx) => {
+          const business = tx.booking_id ? businesses.data?.[tx.booking_id] : undefined;
+          return <TransactionRow key={tx.id} tx={tx} business={business} />;
+        })}
+      </ListCard>
+    );
+
   return (
     <View style={styles.screen}>
-      <PageHeader title="My Wallet" />
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
-        refreshControl={<RefreshControl refreshing={balance.isRefetching || latest.isRefetching} onRefresh={refresh} />}
+        contentContainerStyle={{ paddingTop: insets.top + v2Space.headerTop, paddingHorizontal: v2Space.screenX, paddingBottom: insets.bottom + v2Space.screenBottom }}
+        refreshControl={<RefreshControl refreshing={balance.isRefetching || txs.isRefetching} onRefresh={() => void Promise.all([balance.refetch(), txs.refetch()])} tintColor={v2Colors.dark} />}
+        showsVerticalScrollIndicator={false}
       >
-        <View style={styles.card}>
-          {balance.isPending ? (
-            <Skeleton width={200} height={56} radius={12} />
-          ) : balance.isError ? (
-            <Pressable onPress={() => void balance.refetch()} accessibilityRole="button" accessibilityLabel="Couldn’t load your balance. Try again">
-              <Text variant="body16" weight="bold" color="black" align="center">
-                Couldn’t load your balance
-              </Text>
-              <Text variant="subText14" color="blackTint3" align="center" style={styles.retry}>
-                Tap to try again
-              </Text>
+        <BackButton />
+        <PageTitle title="Wallet" />
+        <View style={styles.content}>
+          <View style={styles.card}>
+            <V2Text variant="body12Medium" color="mutedOnDark">
+              Available balance
+            </V2Text>
+            {balance.isError ? (
+              <Pressable onPress={() => void balance.refetch()} accessibilityRole="button">
+                <V2Text variant="body15Bold" color="textOnDark">
+                  Couldn’t load your balance. Tap to try again
+                </V2Text>
+              </Pressable>
+            ) : (
+              <V2Text variant="h1" color="lime" numberOfLines={1} adjustsFontSizeToFit>
+                {balance.data == null ? '…' : formatPrice(balance.data)}
+              </V2Text>
+            )}
+            <View style={styles.actions}>
+              <Pressable onPress={() => setSheet('add')} accessibilityRole="button" style={({ pressed }) => [styles.action, styles.actionLime, pressed && styles.pressed]}>
+                <V2Text variant="body14Bold" color="dark">
+                  Add money
+                </V2Text>
+              </Pressable>
+              <Pressable onPress={() => setSheet('withdraw')} accessibilityRole="button" style={({ pressed }) => [styles.action, styles.actionRaised, pressed && styles.pressed]}>
+                <V2Text variant="body14Bold" color="textOnDark">
+                  Withdraw
+                </V2Text>
+              </Pressable>
+            </View>
+          </View>
+
+          <View style={styles.titleRow}>
+            <V2Text variant="body16Bold" color="dark" accessibilityRole="header">
+              Transactions
+            </V2Text>
+            <Pressable
+              onPress={() => setSheet('period')}
+              accessibilityRole="button"
+              accessibilityLabel={`Showing ${periodLabel}. Change period`}
+              style={({ pressed }) => [styles.period, pressed && styles.pressed]}
+            >
+              <V2Text variant="body12Bold" color="dark">
+                {`${periodLabel} ▾`}
+              </V2Text>
             </Pressable>
-          ) : (
-            <Text variant="display40" weight="extrabold" color="black" numberOfLines={1} adjustsFontSizeToFit>
-              {formatPrice(balance.data)}
-            </Text>
-          )}
-          <Text variant="subText16" color="blackTint3" align="center" style={styles.available}>
-            Available on your wallet
-          </Text>
-          <Pressable
-            onPress={() => setSheet('deposit')}
-            style={({ pressed }) => [styles.deposit, pressed && styles.pressed]}
-            accessibilityRole="button"
-            accessibilityLabel="Deposit"
-          >
-            <Icon name="add" size={24} color="black" />
-            <Text variant="subText14" weight="medium" color="black">
-              Deposit
-            </Text>
-          </Pressable>
-        </View>
-
-        <Pressable
-          onPress={() => setSheet('all')}
-          style={styles.historyHeader}
-          accessibilityRole="button"
-          accessibilityLabel="Transaction History"
-          accessibilityHint="Shows all transactions"
-        >
-          <Text variant="h4" color="black" style={styles.historyTitle}>
-            Transaction History
-          </Text>
-          <Icon name="arrow-forward" size={28} color="blackTint3" />
-        </Pressable>
-
-        <View style={styles.rows}>
-          {pending.map((d) => (
-            <PendingRow key={d.id} deposit={d} />
-          ))}
-          {latest.isPending ? (
-            [0, 1, 2].map((i) => <Skeleton key={i} width="100%" height={ROW.height} radius={ROW.radius} />)
-          ) : latest.isError ? (
-            <View style={styles.state}>
-              <Text variant="body16" weight="bold" color="black" align="center">
-                Couldn’t load your transactions
-              </Text>
-              <Button label="Try again" size="small" variant="dark" onPress={() => void latest.refetch()} />
-            </View>
-          ) : latest.data.length === 0 && pending.length === 0 ? (
-            <View style={styles.state}>
-              <Text variant="body16" weight="bold" color="black" align="center">
-                No transactions yet
-              </Text>
-              <Text variant="subText14" color="blackTint3" align="center">
-                Deposits, payments and refunds will show here.
-              </Text>
-            </View>
-          ) : (
-            latest.data.map((tx) => <TransactionRow key={tx.id} tx={tx} onPress={tx.booking_id ? () => openTransaction(tx) : undefined} />)
-          )}
+          </View>
+          {list}
         </View>
       </ScrollView>
 
-      <DepositSheet visible={sheet === 'deposit'} onClose={() => setSheet(null)} />
-      <TransactionsSheet visible={sheet === 'all'} onClose={() => setSheet(null)} onOpenTransaction={openTransaction} />
+      <AddMoneySheet visible={sheet === 'add'} onClose={() => setSheet(null)} />
+      <WithdrawSheet visible={sheet === 'withdraw'} balance={balance.data ?? 0} onClose={() => setSheet(null)} />
+      <BottomSheet visible={sheet === 'period'} onRequestClose={() => setSheet(null)} title="Show transactions from">
+        <View style={styles.periods}>
+          {PERIODS.map((p) => (
+            <RadioRow
+              key={p.key}
+              title={p.label}
+              selected={p.key === period}
+              onPress={() => {
+                setPeriod(p.key);
+                setSheet(null);
+              }}
+            />
+          ))}
+        </View>
+      </BottomSheet>
     </View>
   );
 }
 
+function TransactionRow({ tx, business }: { tx: WalletTransaction; business?: { name: string; logo_url: string | null } }) {
+  const credit = tx.amount > 0;
+  const amount = `${credit ? '+' : '-'} ${formatPrice(Math.abs(tx.amount), { currency: tx.currency })}`;
+  const description = tx.description?.replace(/^Refund:\s*/, '') ?? '';
+  let title = tx.description || KIND[tx.type];
+  let subtitle = `${day(tx.created_at)} · ${KIND[tx.type]}`;
+  if (business && tx.type === 'debit') {
+    title = business.name;
+    subtitle = `${day(tx.created_at)} · ${description || KIND.debit}`;
+  } else if (business && tx.type === 'refund_credit') {
+    title = `Refund · ${business.name}`;
+  } else if (tx.type === 'credit') {
+    title = tx.description?.replace(/^Deposit from/, 'Added from') || 'Top-up';
+    subtitle = day(tx.created_at);
+  }
+  const logo = api.media.url(business?.logo_url ?? null);
+  return (
+    <TxRow
+      tile={credit ? '+' : 'Rs'}
+      logo={tx.type === 'debit' ? logo : null}
+      title={title}
+      subtitle={subtitle}
+      amount={amount}
+      credit={credit}
+      onPress={tx.booking_id ? () => router.push({ pathname: '/reservation/[id]', params: { id: tx.booking_id! } }) : undefined}
+    />
+  );
+}
+
+function TxRow({
+  tile,
+  logo,
+  title,
+  subtitle,
+  amount,
+  credit,
+  muted,
+  onPress,
+}: {
+  tile: string;
+  logo?: string | null;
+  title: string;
+  subtitle: string;
+  amount: string;
+  credit?: boolean;
+  muted?: boolean;
+  onPress?: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={`${title}, ${subtitle}, ${amount}`}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      {logo ? (
+        <Image source={logo} style={styles.tile} contentFit="cover" />
+      ) : (
+        <View style={[styles.tile, { backgroundColor: tile === '+' ? v2Colors.limeSoft : v2Colors.bg }]}>
+          <V2Text variant={tile === '+' ? 'h3' : 'body14Bold'} color="dark">
+            {tile}
+          </V2Text>
+        </View>
+      )}
+      <View style={styles.flex}>
+        <V2Text variant="body14Bold" color="dark" numberOfLines={1}>
+          {title}
+        </V2Text>
+        <V2Text variant="body12Medium" color="muted" numberOfLines={1}>
+          {subtitle}
+        </V2Text>
+      </View>
+      <V2Text variant="body14Bold" color={muted ? 'muted' : credit ? 'credit' : 'dark'}>
+        {amount}
+      </V2Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.backgroundMuted,
-  },
-  content: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-  },
-  // Figma: 232pt white card, amount 35 from the top, Deposit 37 from the bottom.
-  card: {
-    minHeight: 232,
-    borderRadius: 15,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    paddingTop: 35,
-    paddingBottom: 37,
-    paddingHorizontal: 20,
-  },
-  available: {
-    marginTop: 6,
-  },
-  retry: {
-    marginTop: 4,
-  },
-  deposit: {
-    marginTop: 32,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingVertical: 10,
-    paddingHorizontal: 20,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.black,
-  },
-  pressed: {
-    backgroundColor: colors.pressedOverlay,
-  },
-  historyHeader: {
-    marginTop: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  historyTitle: {
-    flex: 1,
-    letterSpacing: 0.2,
-  },
-  rows: {
-    marginTop: 20,
-    gap: ROW.gap,
-  },
-  state: {
-    alignItems: 'center',
-    gap: 10,
-    paddingTop: 24,
-    paddingHorizontal: 20,
-  },
+  screen: { flex: 1, backgroundColor: v2Colors.bg },
+  pressed: { opacity: v2Opacity.pressed },
+  flex: { flex: 1, gap: v2Space.lineGap },
+  content: { gap: v2Space.stack },
+  card: { gap: W.cardGap, padding: W.cardPadding, borderRadius: W.cardRadius, backgroundColor: v2Colors.dark },
+  actions: { flexDirection: 'row', gap: W.actionsGap },
+  action: { flex: 1, height: W.action, borderRadius: v2Radii.pill, alignItems: 'center', justifyContent: 'center' },
+  actionLime: { backgroundColor: v2Colors.lime },
+  actionRaised: { backgroundColor: v2Colors.darkRaised },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  period: { paddingHorizontal: W.periodX, paddingVertical: W.periodY, borderRadius: v2Radii.pill, backgroundColor: v2Colors.card },
+  row: { flexDirection: 'row', alignItems: 'center', gap: v2Space.rowGap, paddingHorizontal: v2Space.rowX, paddingVertical: v2Space.rowY },
+  tile: { width: W.tile, height: W.tile, borderRadius: W.tileRadius, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  periods: { gap: v2Space.stack },
 });

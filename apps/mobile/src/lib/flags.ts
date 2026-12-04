@@ -8,3 +8,9 @@
  * 2008:3293). Off until an SMS provider is chosen; sign-in is email first.
  */
 export const PHONE_AUTH_ENABLED: boolean = process.env.EXPO_PUBLIC_PHONE_AUTH === '1';
+
+/**
+ * Apple Pay in Payment methods > Choose one (iOS only). Off: Apple Pay isn't
+ * available in Pakistan, and there is no payment provider yet (the row shows a toast).
+ */
+export const APPLE_PAY_ENABLED: boolean = process.env.EXPO_PUBLIC_APPLE_PAY === '1';

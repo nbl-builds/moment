@@ -1,3 +1,4 @@
+import { LIMITS } from '../constants';
 import type { EmergencyContact, NotificationPrefs, PersonalDetails, PersonalInfo, PrivacyPrefs } from '../validation/profile';
 import { toDisplayName } from '../validation/profile';
 import { ApiError, fromPostgrestError, requireUserId, unwrap, unwrapRequired, type MomentSupabaseClient } from './errors';
@@ -108,6 +109,19 @@ export function createProfileApi(db: MomentSupabaseClient) {
     updateNotificationPrefs: async (prefs: NotificationPrefs) => {
       const userId = await requireUserId(db);
       return unwrap(db.from('profile_private').update({ notification_prefs: prefs }).eq('user_id', userId));
+    },
+
+    /** Personal information > Date of birth (YYYY-MM-DD; private). */
+    updateDateOfBirth: async (date: string | null) => {
+      const userId = await requireUserId(db);
+      return unwrap(db.from('profile_private').update({ date_of_birth: date }).eq('user_id', userId));
+    },
+
+    /** Personal information > Bio (public, on Profile). Empty clears it. */
+    updateBio: async (bio: string) => {
+      const userId = await requireUserId(db);
+      const text = bio.trim().slice(0, LIMITS.bio);
+      return unwrap(db.from('profiles').update({ bio: text || null }).eq('id', userId));
     },
 
     updateLocale: async (locale: string) => {
