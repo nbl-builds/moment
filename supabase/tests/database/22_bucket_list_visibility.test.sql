@@ -12,8 +12,8 @@ $$;
 
 select has_column('public', 'bucket_lists', 'visibility', 'bucket lists have a visibility');
 select is(
-  (select count(*)::int from public.bucket_lists where visibility <> 'private'),
-  0, 'existing lists stay private');
+  (select count(*)::int from public.bucket_lists where visibility <> 'private' and id::text not like '00000000-0000-4000-b200-%'),
+  0, 'existing lists stay private (the Groups seed adds two shared ones)');
 
 select pg_temp.login('00000000-0000-4000-a000-000000000099');
 
@@ -38,8 +38,8 @@ select throws_ok(
 
 -- Someone else's list stays out of reach.
 select is(
-  (select count(*)::int from public.bucket_lists where user_id <> '00000000-0000-4000-a000-000000000099'),
-  0, 'other people''s lists are not visible');
+  (select count(*)::int from public.bucket_lists where user_id <> '00000000-0000-4000-a000-000000000099' and id::text not like '00000000-0000-4000-b200-%'),
+  0, 'other people''s lists are not visible (unless shared with my group or I can edit them, seeds/v2_social_groups.sql)');
 
 select * from finish();
 rollback;

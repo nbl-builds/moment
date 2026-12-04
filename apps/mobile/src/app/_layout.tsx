@@ -12,6 +12,7 @@ import { DevComponentsButton } from '@/components/dev-components-button';
 import { ToastHost } from '@/components/toast';
 import { LoginSheetProvider } from '@/features/auth/login-sheet-provider';
 import { BucketSheetsProvider } from '@/features/bucket-list/bucket-sheets';
+import { SuggestSheetProvider } from '@/features/groups/suggest-sheet';
 import { useLiveBookings } from '@/features/bookings/queries';
 import { queryClient } from '@/lib/query-client';
 
@@ -50,9 +51,11 @@ export default function RootLayout() {
         <StatusBar style={showSplash ? 'dark' : 'light'} />
         {appReady && (
           <LoginSheetProvider>
-            <BucketSheetsProvider>
-              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.secondary } }} />
-            </BucketSheetsProvider>
+            <SuggestSheetProvider>
+              <BucketSheetsProvider>
+                <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.secondary } }} />
+              </BucketSheetsProvider>
+            </SuggestSheetProvider>
           </LoginSheetProvider>
         )}
         {showSplash && <BrandSplash onLayout={onSplashLayout} />}

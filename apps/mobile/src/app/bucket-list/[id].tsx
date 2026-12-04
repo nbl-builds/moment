@@ -1,5 +1,4 @@
 import { v2BucketList, v2Colors, v2Opacity, v2Radii, v2Sizes, v2Space, withAlpha } from '@moment/shared';
-import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -11,28 +10,33 @@ import { Icon, type IconName } from '@/components/ui';
 import { BackButton, BottomSheet, Button, EmptyState, HeartCircle, V2Text } from '@/components/v2';
 import { ListNameSheet } from '@/features/bucket-list/components/list-name-sheet';
 import { OptionRow } from '@/features/bucket-list/components/option-row';
-import { itemView, KIND_FILTERS, listMeta, placesText, shareLink, type ItemView, type KindFilter } from '@/features/bucket-list/labels';
-import { inviteToEdit, listCollaborators, shareToGroup } from '@/features/bucket-list/mock';
+import { itemView, KIND_FILTERS, listLine, placesText, shareLink, type ItemView, type KindFilter } from '@/features/bucket-list/labels';
+import { GroupShareSheet, InviteEditorsSheet } from '@/features/bucket-list/components/collab-sheets';
+import { toAvatar } from '@/features/groups/components/people';
 import { useBucketListDetail, useBucketMutations } from '@/features/bucket-list/queries';
 import { Skeleton } from '@/features/home/components/skeleton';
+import { useSession } from '@/features/auth/use-session';
+import { api } from '@/lib/api';
 
 const B = v2BucketList;
 const SCRIM = B.coverScrim.alphas.map((a) => withAlpha(v2Colors.dark, a)) as [string, string, ...string[]];
 
-type Sheet = 'options' | 'rename' | 'delete' | null;
+type Sheet = 'options' | 'rename' | 'delete' | 'invite' | 'group' | 'leave' | null;
 
 /**
  * List detail (1999:3281): the first item's photo as a cover with the name and
  * "6 places · Shared", type pills (All, Trips, Shops, Solo pros), saved items
- * with a lime heart to take them out, and "Start a plan" (Groups v2, Phase 8).
+ * with a lime heart to take them out, and "Start a plan" (shares it with a
+ * group; plans come in Phase 8c). Friends invited to edit add and remove
+ * places and can leave; group members only view.
  * Share and ⋮ open List options (2000:4171) with Rename (2000:4320) and Delete (2000:4438).
  */
 export default function BucketListDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const list = useBucketListDetail(id);
+  const me = useSession()?.user.id;
   const { addToList, removeFromList, renameList, deleteList, setVisibility } = useBucketMutations();
-  const people = useQuery({ queryKey: ['bucket-collaborators', id], queryFn: () => listCollaborators(id) });
   const [kind, setKind] = useState<KindFilter>('all');
   const [sheet, setSheet] = useState<Sheet>(null);
   const close = () => setSheet(null);
@@ -43,7 +47,9 @@ export default function BucketListDetailScreen() {
   const count = (k: KindFilter) => (k === 'all' ? items.length : items.filter((i) => i.kind === k).length);
   const pills = KIND_FILTERS.filter((f) => f.value === 'all' || count(f.value) > 0);
   const cover = items[0]?.image ?? null;
-  const meta = data ? listMeta(items.length, data.visibility) : '';
+  const meta = data ? listLine(data, items.length) : '';
+  const role = data?.role ?? 'viewer';
+  const isOwner = role === 'owner';
 
   const unsave = (item: ItemView) => {
     if (!data) return;
@@ -63,17 +69,28 @@ export default function BucketListDetailScreen() {
     }
   };
 
-  const invite = () => {
-    close();
-    void inviteToEdit(id).then((ok) => {
-      if (!ok) showToast('Inviting friends to edit is coming soon');
-    });
+  const invite = () => setSheet('invite');
+
+  /** "Start a plan": share the list with a group so members vote on it (plans themselves come in Phase 8c). */
+  const startPlan = () => {
+    if (data?.group) {
+      router.push({ pathname: '/group/[id]', params: { id: data.group.id } });
+      return;
+    }
+    if (isOwner) setSheet('group');
+    else showToast('Ask the list owner to share it with a group');
   };
 
-  const startPlan = () => {
-    void shareToGroup({ listId: id }).then((ok) => {
-      if (!ok) showToast('Planning with a group is coming soon');
-    });
+  const leaveList = async () => {
+    if (!me) return;
+    close();
+    try {
+      await api.bucketList.removeEditor(id, me);
+      showToast(`You left ${data?.name ?? 'the list'}`);
+      router.back();
+    } catch {
+      showToast('Couldn’t leave the list. Please try again.');
+    }
   };
 
   const remove = () => {
@@ -124,7 +141,7 @@ export default function BucketListDetailScreen() {
         </ScrollView>
         <View style={styles.items}>
           {shown.map((item) => (
-            <ItemRow key={item.id} item={item} onUnsave={() => unsave(item)} />
+            <ItemRow key={item.id} item={item} onUnsave={role === 'viewer' ? undefined : () => unsave(item)} />
           ))}
         </View>
       </>
@@ -136,7 +153,11 @@ export default function BucketListDetailScreen() {
       <Icon name={icon} size={B.topIcon} v2Color="dark" />
     </Pressable>
   );
-  const faces = people.data ?? [];
+  // Faces on the cover: people invited to edit, then the group it is shared with.
+  const faceMap = new Map<string, { id: string; display_name: string; avatar_url: string | null }>();
+  for (const e of data?.editors ?? []) if (e.profile) faceMap.set(e.user_id, e.profile);
+  for (const m of data?.group?.members ?? []) if (m.status === 'active' && m.profile) faceMap.set(m.user_id, m.profile);
+  const faces = [...faceMap.values()].map(toAvatar);
   const hasBar = items.length > 0;
 
   return (
@@ -175,8 +196,8 @@ export default function BucketListDetailScreen() {
       <View style={[styles.topButtons, { top: insets.top + v2Space.headerTop }]} pointerEvents="box-none">
         <BackButton />
         <View style={styles.topRight}>
-          {topIcon('v2-share', 'Share list', () => void share())}
-          {topIcon('v2-more-vertical', 'List options', () => setSheet('options'))}
+          {isOwner ? topIcon('v2-share', 'Share list', () => void share()) : null}
+          {role !== 'viewer' ? topIcon('v2-more-vertical', 'List options', () => setSheet('options')) : null}
         </View>
       </View>
 
@@ -208,11 +229,26 @@ export default function BucketListDetailScreen() {
 
       {/* List options (2000:4278) */}
       <BottomSheet visible={sheet === 'options'} onRequestClose={close} title={data?.name} subtitle={meta}>
-        <OptionRow icon="v2-share" title="Share a link" subtitle="Anyone with the link can view" onPress={() => void share()} />
-        <OptionRow icon="v2-users" title="Invite to edit" subtitle="Friends can add and remove places" onPress={invite} />
-        <OptionRow icon="v2-pencil" title="Rename list" onPress={() => setSheet('rename')} />
-        <OptionRow icon="v2-trash" title="Delete list" onPress={() => setSheet('delete')} destructive />
+        {isOwner ? (
+          <>
+            <OptionRow icon="v2-share" title="Share a link" subtitle="Anyone with the link can view" onPress={() => void share()} />
+            <OptionRow icon="v2-users" title="Invite to edit" subtitle="Friends can add and remove places" onPress={invite} />
+            <OptionRow
+              icon="v2-users"
+              title={data?.group ? `Shared with ${data.group.name}` : 'Share with a group'}
+              subtitle={data?.group ? 'Change or stop sharing' : 'Members see it and suggest from it'}
+              onPress={() => setSheet('group')}
+            />
+            <OptionRow icon="v2-pencil" title="Rename list" onPress={() => setSheet('rename')} />
+            <OptionRow icon="v2-trash" title="Delete list" onPress={() => setSheet('delete')} destructive />
+          </>
+        ) : (
+          <OptionRow icon="v2-trash" title="Leave list" subtitle={`You stop editing ${data?.ownerName ? `${data.ownerName.split(' ')[0]}’s` : 'this'} list`} onPress={() => void leaveList()} destructive />
+        )}
       </BottomSheet>
+
+      <InviteEditorsSheet visible={sheet === 'invite'} listId={id} editors={data?.editors ?? []} onClose={close} />
+      <GroupShareSheet visible={sheet === 'group'} listId={id} onClose={close} />
 
       {/* Rename (2000:4427) */}
       <ListNameSheet
@@ -247,7 +283,7 @@ export default function BucketListDetailScreen() {
 }
 
 /** Saved item (1999:3345): 84pt photo, title, "Shop · F-6, Islamabad", price and rating, lime heart. */
-function ItemRow({ item, onUnsave }: { item: ItemView; onUnsave: () => void }) {
+function ItemRow({ item, onUnsave }: { item: ItemView; onUnsave?: () => void }) {
   return (
     <Pressable
       onPress={item.open}
@@ -281,9 +317,11 @@ function ItemRow({ item, onUnsave }: { item: ItemView; onUnsave: () => void }) {
           </View>
         ) : null}
       </View>
-      <Pressable onPress={onUnsave} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Remove ${item.title} from this list`} style={({ pressed }) => pressed && styles.pressed}>
-        <HeartCircle saved />
-      </Pressable>
+      {onUnsave ? (
+        <Pressable onPress={onUnsave} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Remove ${item.title} from this list`} style={({ pressed }) => pressed && styles.pressed}>
+          <HeartCircle saved />
+        </Pressable>
+      ) : null}
     </Pressable>
   );
 }

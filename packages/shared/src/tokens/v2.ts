@@ -51,6 +51,8 @@ export const v2Colors = {
   dashedBorder: palette.v2DashedBorder,
   /** Outlined white buttons ("Join with invite code" 1979:4316, Decline 1979:4407). */
   outlineBorder: palette.v2OutlineBorder,
+  /** Lines between rows in a white list card (Members 1976:4114). */
+  rowDivider: palette.v2RowDivider,
 } as const;
 
 export type V2ColorToken = keyof typeof v2Colors;
@@ -1106,4 +1108,126 @@ export const v2Groups = {
   requestButtonsGap: 10,
   /** Group placeholder (until 8b): 260pt cover. */
   placeholderCover: 260,
+} as const;
+
+/** Inside a group (Phase 8b): For you 1972:3873, Suggestions 1973:3910, Chat 1974:4248, Members 1976:4114, Suggest to a group 1977:4265. */
+export const v2GroupInside = {
+  /** For you cover: 300 tall (from the top of the screen); scrim 55% to 10% at 40% to 90%. */
+  cover: 300,
+  coverScrim: { alphas: [0.55, 0.1, 0.9] as const, locations: [0, 0.4, 1] as const },
+  /** Cover text block: 8 gap, pills 6 apart; 24 above the sheet. */
+  coverGap: 8,
+  coverPillGap: 6,
+  coverToSheet: 24,
+  /** Faces to "4 members": 8. */
+  coverFacesGap: 8,
+  /** "+ Invite" and "Vote" keys: 14 / 8, radius 18 (16 for Vote). */
+  keyX: 14,
+  keyY: 8,
+  inviteRadius: 18,
+  voteRadius: 16,
+  /** Grey sheet over the cover: radius 28, 20 / 24, 20 between blocks. */
+  sheetOverlap: 24,
+  sheetRadius: 28,
+  sheetX: 20,
+  sheetY: 24,
+  sheetGap: 20,
+  /** Active vote card: dark, radius 20, 16 / 14, 12 gap; 10pt orange dot. */
+  voteCardRadius: 20,
+  voteCardX: 16,
+  voteCardY: 14,
+  voteCardGap: 12,
+  voteDot: 10,
+  /** Section title to content 10 (vibe) or 12 (picks). */
+  vibeGap: 10,
+  sectionGap: 12,
+  /** Vibe chips: white, 14 / 8, radius 18, 8 apart. */
+  chipX: 14,
+  chipY: 8,
+  chipRadius: 18,
+  chipGap: 8,
+  /** Pick cards: 260 wide, radius 20, 12 apart; 150pt photo; "Fits" pill 12 in; body 14 padding, 4 gap, price row 6 above. */
+  pickWidth: 260,
+  pickRadius: 20,
+  pickGap: 12,
+  pickPhoto: 150,
+  pickPillInset: 12,
+  pickPadding: 14,
+  pickLineGap: 4,
+  pickPriceTop: 6,
+  /** "Suggest" key on a pick: 12 / 8, radius 14. */
+  suggestX: 12,
+  suggestY: 8,
+  suggestRadius: 14,
+  /** Shared lists rows: 48pt photo, radius 12. */
+  listPhoto: 48,
+  listPhotoRadius: 12,
+  /** Suggestions page: content 14 apart; filter chips 16 / 9, radius 18. */
+  pageGap: 14,
+  filterX: 16,
+  filterY: 9,
+  filterRadius: 18,
+  /** Leading card: radius 20, photo 140, body 16 padding and 10 gap; note avatar 28; progress 8; buttons 48 tall, radius 16, 10 apart. */
+  leadRadius: 20,
+  leadPhoto: 140,
+  leadPadding: 16,
+  leadGap: 10,
+  noteAvatar: 28,
+  progress: 8,
+  voteButton: 48,
+  voteButtonRadius: 16,
+  /** Compact suggestion rows: 12 padding, radius 20, 12 gap; 72pt photo radius 14; lines 3 apart. */
+  rowPadding: 12,
+  rowRadius: 20,
+  rowGap: 12,
+  rowPhoto: 72,
+  rowPhotoRadius: 14,
+  rowLineGap: 3,
+  /** Chat: day chip 12 / 6, radius 12; sender avatar 30; cards radius 18, 14 padding, 8 gap; option keys 14 / 8, radius 14. */
+  dayX: 12,
+  dayY: 6,
+  dayRadius: 12,
+  senderAvatar: 30,
+  senderGap: 8,
+  chatCardRadius: 18,
+  chatCardPadding: 14,
+  chatCardGap: 8,
+  chatCardPhoto: 56,
+  chatCardPhotoRadius: 12,
+  optionX: 14,
+  optionY: 8,
+  optionRadius: 14,
+  /** Members: invite card lime radius 20, 16 padding, 12 gap; Share key 14 / 10, radius 14. */
+  inviteCardRadius: 20,
+  inviteCardPadding: 16,
+  inviteCardGap: 12,
+  shareX: 14,
+  shareY: 10,
+  shareRadius: 14,
+  /** Member list: white radius 20, 4 vertical; rows 16 / 9, 12 gap, 1pt divider; 40pt avatar; name to badge 2. */
+  listRadius: 20,
+  listY: 4,
+  memberX: 16,
+  memberY: 9,
+  memberGap: 12,
+  memberAvatar: 40,
+  memberLineGap: 2,
+  divider: 1,
+  /** Settings rows: 16 / 12. Members page blocks 10 apart. */
+  settingY: 12,
+  membersGap: 10,
+  /** Suggest to a group sheet: 56pt photo radius 14; group rows 14 / 12, radius 18, 12 gap; note field 16 padding, radius 14, 88 tall. */
+  sheetPhoto: 56,
+  sheetPhotoRadius: 14,
+  groupRowX: 14,
+  groupRowY: 12,
+  groupRowRadius: 18,
+  groupRowGap: 12,
+  noteField: 88,
+  notePadding: 16,
+  noteRadius: 14,
+  /** Start a vote sheet: up to 4 options. */
+  pollMaxOptions: 4,
+  /** Invite / Remove key on Invite to edit rows keeps one width while it switches. */
+  inviteKeyMin: 72,
 } as const;

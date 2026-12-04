@@ -87,3 +87,150 @@ export function activeMembers(members: GroupDetail['members'] | MyGroupRow['grou
 export function parseFaces(faces: unknown): Face[] {
   return Array.isArray(faces) ? (faces as Face[]).filter((f) => f && typeof f.id === 'string') : [];
 }
+
+// ---------------------------------------------------------------------------
+// Inside a group (Phase 8b): For you, Suggestions, Chat, Members.
+// ---------------------------------------------------------------------------
+
+export type GroupPick = Awaited<ReturnType<typeof api.groups.picks>>[number];
+export type Suggestion = Awaited<ReturnType<typeof api.groups.suggestions>>[number];
+export type Poll = Awaited<ReturnType<typeof api.groups.polls>>[number];
+export type GroupMember = GroupDetail['members'][number];
+export type OpenVote = Awaited<ReturnType<typeof api.groups.openVotes>>[number];
+
+export const insideKeys = {
+  picks: (id: string) => ['groups', 'picks', id] as const,
+  suggestions: (id: string) => ['groups', 'suggestions', id] as const,
+  conversation: (id: string) => ['groups', 'conversation', id] as const,
+  polls: (id: string) => ['groups', 'polls', id] as const,
+  phones: (id: string) => ['groups', 'phones', id] as const,
+  lists: (id: string) => ['groups', 'lists', id] as const,
+  people: ['groups', 'people'] as const,
+};
+
+/** "Picked for <group>": listings that fit the group, best first. */
+export function useGroupPicks(groupId: string | undefined, enabled = true) {
+  return useQuery({ queryKey: insideKeys.picks(groupId ?? ''), queryFn: () => api.groups.picks(groupId as string, 10), enabled: Boolean(groupId) && enabled });
+}
+
+export function useSuggestions(groupId: string | undefined, enabled = true) {
+  return useQuery({ queryKey: insideKeys.suggestions(groupId ?? ''), queryFn: () => api.groups.suggestions(groupId as string), enabled: Boolean(groupId) && enabled });
+}
+
+/** "I'm in" / "Not for me" / take back, shown at once. */
+export function useVote(groupId: string) {
+  const queryClient = useQueryClient();
+  const me = useSession()?.user.id;
+  const key = insideKeys.suggestions(groupId);
+  return useMutation({
+    mutationFn: ({ suggestionId, vote }: { suggestionId: string; vote: 'yes' | 'no' | null }) => api.groups.vote(suggestionId, vote),
+    onMutate: async ({ suggestionId, vote }) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const before = queryClient.getQueryData<Suggestion[]>(key);
+      if (me) {
+        queryClient.setQueryData<Suggestion[]>(key, (old) =>
+          old?.map((s) =>
+            s.id !== suggestionId
+              ? s
+              : { ...s, votes: [...s.votes.filter((v) => v.user_id !== me), ...(vote ? [{ user_id: me, vote, created_at: new Date().toISOString() }] : [])] },
+          ),
+        );
+      }
+      return { before };
+    },
+    onError: (_e, _v, ctx) => queryClient.setQueryData(key, ctx?.before),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+  });
+}
+
+/** Decide (going ahead) or drop a suggestion. */
+export function useDecideSuggestion(groupId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ suggestionId, status }: { suggestionId: string; status: 'decided' | 'dropped' }) => api.groups.decideSuggestion(suggestionId, status),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: insideKeys.suggestions(groupId) });
+      void queryClient.invalidateQueries({ queryKey: insideKeys.picks(groupId) });
+    },
+  });
+}
+
+/** "Suggest to a group": refreshes that group's suggestions, picks and chat. */
+export function useSuggest() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: api.groups.suggest,
+    onSettled: (_d, _e, form) => {
+      void queryClient.invalidateQueries({ queryKey: insideKeys.suggestions(form.groupId) });
+      void queryClient.invalidateQueries({ queryKey: insideKeys.picks(form.groupId) });
+      void queryClient.invalidateQueries({ queryKey: ['chat', 'messages'] });
+    },
+  });
+}
+
+export function useGroupConversation(groupId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: insideKeys.conversation(groupId ?? ''),
+    queryFn: () => api.groups.conversationId(groupId as string),
+    enabled: Boolean(groupId) && enabled,
+    staleTime: Infinity,
+  });
+}
+
+/** Chat votes in this conversation, by id. */
+export function usePolls(groupId: string, pollIds: string[]) {
+  const sorted = [...pollIds].sort();
+  return useQuery({
+    queryKey: [...insideKeys.polls(groupId), sorted.join(',')],
+    queryFn: () => api.groups.polls(sorted),
+    enabled: sorted.length > 0,
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useVotePoll(groupId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ pollId, optionIndex }: { pollId: string; optionIndex: number | null }) => api.groups.votePoll(pollId, optionIndex),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: insideKeys.polls(groupId) }),
+  });
+}
+
+/** Phone numbers, only when the group shows them. */
+export function useMemberPhones(groupId: string | undefined, enabled: boolean) {
+  return useQuery({ queryKey: insideKeys.phones(groupId ?? ''), queryFn: () => api.groups.memberPhones(groupId as string), enabled: Boolean(groupId) && enabled });
+}
+
+/** Bucket lists shared with the group. */
+export function useSharedLists(groupId: string | undefined, enabled = true) {
+  return useQuery({ queryKey: insideKeys.lists(groupId ?? ''), queryFn: () => api.groups.sharedLists(groupId as string), enabled: Boolean(groupId) && enabled });
+}
+
+/** People I share a group with ("Invite to edit"). */
+export function useMyGroupPeople(enabled = true) {
+  return useQuery({ queryKey: insideKeys.people, queryFn: () => api.groups.myPeople(), enabled });
+}
+
+/** My membership, whether I can manage the group, and the active members (owner, admins, then by join date). */
+export function useMembership(group: GroupDetail | undefined) {
+  const me = useSession()?.user.id;
+  const mine = group?.members.find((m) => m.user_id === me);
+  const order = { owner: 0, admin: 1, member: 2 } as const;
+  const active = (group?.members ?? [])
+    .filter((m) => m.status === 'active' && m.profile)
+    .sort((a, b) => order[a.role] - order[b.role] || (a.joined_at ?? '').localeCompare(b.joined_at ?? ''));
+  return {
+    me,
+    mine,
+    isMember: mine?.status === 'active',
+    isAdmin: mine?.status === 'active' && (mine.role === 'owner' || mine.role === 'admin'),
+    isOwner: mine?.status === 'active' && mine.role === 'owner',
+    active,
+  };
+}
+
+/** Open suggestions across my groups (Groups home "Voting now"). */
+export function useOpenVotes(groupIds: string[]) {
+  const ids = [...groupIds].sort();
+  return useQuery({ queryKey: ['groups', 'open-votes', ids.join(',')], queryFn: () => api.groups.openVotes(ids), enabled: ids.length > 0, placeholderData: (prev) => prev });
+}

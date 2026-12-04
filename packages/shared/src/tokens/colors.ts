@@ -106,6 +106,7 @@ export const palette = {
   v2DisabledBorder: '#D9D9D9', // disabled stepper button border (Guests sheet 1994:3987)
   v2DashedBorder: '#BFC4C7', // dashed "New list" tile (Bucket List 1999:3162)
   v2OutlineBorder: '#D1D1D1', // outlined white buttons ("Join with invite code" 1979:4316, Decline 1979:4407)
+  v2RowDivider: '#EDF0F0', // 1pt line between member rows (Members 1976:4114)
   // Adventure Quiz thermometer illustration (20:2453)
   thermometerBlue: '#2979C1',
   thermometerGrey: '#EAEAEA',

@@ -82,3 +82,40 @@ export function parseInviteCode(input: string): string | null {
 
 /** Link the Invite button shares, with the short code; opens Join from invite. */
 export const inviteLink = (code: string) => `moment://group/join/${code}`;
+
+/** "Trip crew · 4 members" (Suggest to a group rows). */
+export const typeAndCount = (type: GroupType | null | undefined, members: number) => `${typeLabel(type)} · ${memberCount(members)}`;
+
+/** Members > "Who can join". */
+export function whoCanJoin(g: { visibility: string; requires_approval: boolean; women_only: boolean }) {
+  if (g.visibility === 'private') return 'Private, invite only';
+  if (g.women_only) return 'Public, women only';
+  return g.requires_approval ? 'Public, admins approve' : 'Public, anyone can join';
+}
+
+/** "Hamza", "Hamza and Fatima", "Hamza, Fatima and 2 more". */
+export function namesLine(names: string[]) {
+  const first = names.map((n) => n.split(' ')[0] ?? n);
+  if (first.length <= 1) return first[0] ?? '';
+  if (first.length === 2) return `${first[0]} and ${first[1]}`;
+  return `${first[0]}, ${first[1]} and ${first.length - 2} more`;
+}
+
+/** Suggestion counts: yes, no, and members who haven't voted. */
+export function tally(votes: { user_id: string; vote: string }[], memberIds: string[]) {
+  const members = new Set(memberIds);
+  const counted = votes.filter((v) => members.has(v.user_id));
+  const yes = counted.filter((v) => v.vote === 'yes').length;
+  const no = counted.filter((v) => v.vote === 'no').length;
+  return { yes, no, waiting: Math.max(memberIds.length - yes - no, 0), total: memberIds.length };
+}
+
+/** "1 yes · 2 no · 1 waiting". */
+export const tallyLine = (t: { yes: number; no: number; waiting: number }) =>
+  [`${t.yes} yes`, `${t.no} no`, t.waiting ? `${t.waiting} waiting` : null].filter(Boolean).join(' · ');
+
+/** First name for chat and notes ("Hamza Malik" -> "Hamza"). */
+export const firstName = (name: string | null | undefined) => (name ?? '').trim().split(/\s+/)[0] || 'Someone';
+
+/** A suggestion's title: the listing, or the provider. */
+export const suggestionTitle = (s: { listing: { title: string } | null; business: { name: string } | null }) => s.listing?.title ?? s.business?.name ?? 'Suggestion';

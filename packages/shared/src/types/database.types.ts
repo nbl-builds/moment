@@ -538,6 +538,7 @@ export type Database = {
       };
       bucket_list_items: {
         Row: {
+          added_by: string | null;
           bucket_list_id: string;
           business_id: string | null;
           created_at: string;
@@ -548,6 +549,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          added_by?: string | null;
           bucket_list_id: string;
           business_id?: string | null;
           created_at?: string;
@@ -557,6 +559,7 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          added_by?: string | null;
           bucket_list_id?: string;
           business_id?: string | null;
           created_at?: string;
@@ -566,6 +569,13 @@ export type Database = {
           user_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "bucket_list_items_added_by_fkey";
+            columns: ["added_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "bucket_list_items_business_id_fkey";
             columns: ["business_id"];
@@ -589,9 +599,57 @@ export type Database = {
           },
         ];
       };
+      bucket_list_members: {
+        Row: {
+          bucket_list_id: string;
+          created_at: string;
+          invited_by: string | null;
+          role: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          bucket_list_id: string;
+          created_at?: string;
+          invited_by?: string | null;
+          role?: string;
+          user_id: string;
+        };
+        Update: {
+          bucket_list_id?: string;
+          created_at?: string;
+          invited_by?: string | null;
+          role?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "bucket_list_members_bucket_list_id_fkey";
+            columns: ["bucket_list_id"];
+            isOneToOne: false;
+            referencedRelation: "bucket_lists";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bucket_list_members_invited_by_fkey";
+            columns: ["invited_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "bucket_list_members_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       bucket_lists: {
         Row: {
           created_at: string;
+          group_id: string | null;
           id: string;
           name: string;
           share_token: string;
@@ -602,6 +660,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           created_at?: string;
+          group_id?: string | null;
           id?: string;
           name: string;
           share_token?: string;
@@ -611,6 +670,7 @@ export type Database = {
         };
         Update: {
           created_at?: string;
+          group_id?: string | null;
           id?: string;
           name?: string;
           share_token?: string;
@@ -618,7 +678,15 @@ export type Database = {
           user_id?: string;
           visibility?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "bucket_lists_group_id_fkey";
+            columns: ["group_id"];
+            isOneToOne: false;
+            referencedRelation: "groups";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       business_api_keys: {
         Row: {
@@ -1439,6 +1507,216 @@ export type Database = {
           },
         ];
       };
+      group_poll_votes: {
+        Row: {
+          created_at: string;
+          option_index: number;
+          poll_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          option_index: number;
+          poll_id: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          option_index?: number;
+          poll_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "group_poll_votes_poll_id_fkey";
+            columns: ["poll_id"];
+            isOneToOne: false;
+            referencedRelation: "group_polls";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_poll_votes_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      group_polls: {
+        Row: {
+          closed_at: string | null;
+          created_at: string;
+          created_by: string | null;
+          group_id: string;
+          id: string;
+          options: string[];
+          question: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          closed_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          group_id: string;
+          id?: string;
+          options: string[];
+          question: string;
+        };
+        Update: {
+          closed_at?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          group_id?: string;
+          id?: string;
+          options?: string[];
+          question?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "group_polls_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_polls_group_id_fkey";
+            columns: ["group_id"];
+            isOneToOne: false;
+            referencedRelation: "groups";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      group_suggestion_votes: {
+        Row: {
+          created_at: string;
+          suggestion_id: string;
+          user_id: string;
+          vote: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          suggestion_id: string;
+          user_id: string;
+          vote: string;
+        };
+        Update: {
+          created_at?: string;
+          suggestion_id?: string;
+          user_id?: string;
+          vote?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "group_suggestion_votes_suggestion_id_fkey";
+            columns: ["suggestion_id"];
+            isOneToOne: false;
+            referencedRelation: "group_suggestions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_suggestion_votes_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      group_suggestions: {
+        Row: {
+          business_id: string | null;
+          created_at: string;
+          decided_at: string | null;
+          group_id: string;
+          id: string;
+          listing_id: string | null;
+          note: string | null;
+          status: Database["public"]["Enums"]["group_suggestion_status"];
+          suggested_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          business_id?: string | null;
+          created_at?: string;
+          decided_at?: string | null;
+          group_id: string;
+          id?: string;
+          listing_id?: string | null;
+          note?: string | null;
+          status?: Database["public"]["Enums"]["group_suggestion_status"];
+          suggested_by?: string | null;
+        };
+        Update: {
+          business_id?: string | null;
+          created_at?: string;
+          decided_at?: string | null;
+          group_id?: string;
+          id?: string;
+          listing_id?: string | null;
+          note?: string | null;
+          status?: Database["public"]["Enums"]["group_suggestion_status"];
+          suggested_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "group_suggestions_business_id_fkey";
+            columns: ["business_id"];
+            isOneToOne: false;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_suggestions_group_id_fkey";
+            columns: ["group_id"];
+            isOneToOne: false;
+            referencedRelation: "groups";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_suggestions_listing_id_fkey";
+            columns: ["listing_id"];
+            isOneToOne: false;
+            referencedRelation: "listings";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "group_suggestions_suggested_by_fkey";
+            columns: ["suggested_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      group_type_categories: {
+        Row: {
+          category_id: string;
+          type: Database["public"]["Enums"]["group_type"];
+        };
+        ComputedFields: never;
+        Insert: {
+          category_id: string;
+          type: Database["public"]["Enums"]["group_type"];
+        };
+        Update: {
+          category_id?: string;
+          type?: Database["public"]["Enums"]["group_type"];
+        };
+        Relationships: [
+          {
+            foreignKeyName: "group_type_categories_category_id_fkey";
+            columns: ["category_id"];
+            isOneToOne: false;
+            referencedRelation: "categories";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       groups: {
         Row: {
           cover_url: string | null;
@@ -1525,6 +1803,37 @@ export type Database = {
             columns: ["owner_id"];
             isOneToOne: false;
             referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      interest_tag_links: {
+        Row: {
+          interest_tag_id: string;
+          tag_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          interest_tag_id: string;
+          tag_id: string;
+        };
+        Update: {
+          interest_tag_id?: string;
+          tag_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "interest_tag_links_interest_tag_id_fkey";
+            columns: ["interest_tag_id"];
+            isOneToOne: false;
+            referencedRelation: "tags";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "interest_tag_links_tag_id_fkey";
+            columns: ["tag_id"];
+            isOneToOne: false;
+            referencedRelation: "tags";
             referencedColumns: ["id"];
           },
         ];
@@ -3789,6 +4098,13 @@ export type Database = {
         };
         Returns: string;
       };
+      decide_group_suggestion: {
+        Args: {
+          p_status: Database["public"]["Enums"]["group_suggestion_status"];
+          p_suggestion_id: string;
+        };
+        Returns: undefined;
+      };
       discover_groups: {
         Args: {
           p_city?: string;
@@ -4004,6 +4320,22 @@ export type Database = {
           shared_badges: number;
         }[];
       };
+      group_member_phones: {
+        Args: { p_group_id: string };
+        Returns: {
+          phone: string;
+          user_id: string;
+        }[];
+      };
+      group_picks: {
+        Args: { p_group_id: string; p_limit?: number };
+        Returns: {
+          fits: number;
+          listing_id: string;
+          members: number;
+          score: number;
+        }[];
+      };
       group_recommendations: {
         Args: { p_group_id: string; p_limit?: number };
         Returns: {
@@ -4095,6 +4427,15 @@ export type Database = {
           conversation_id: string;
           last_message_at: string;
           unread: number;
+        }[];
+      };
+      my_group_people: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          avatar_url: string;
+          display_name: string;
+          group_names: string[];
+          id: string;
         }[];
       };
       quote_booking: {
@@ -4288,6 +4629,10 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      start_group_poll: {
+        Args: { p_group_id: string; p_options: string[]; p_question: string };
+        Returns: string;
+      };
       start_guest_conversation: {
         Args: { p_booking_id: string };
         Returns: {
@@ -4480,6 +4825,7 @@ export type Database = {
       exception_scope: "business" | "listing" | "staff";
       group_member_status: "invited" | "requested" | "active" | "left";
       group_role: "owner" | "admin" | "member";
+      group_suggestion_status: "open" | "decided" | "dropped";
       group_type:
         "trip_crew" | "family" | "friends" | "wedding" | "fitness" | "study";
       group_visibility: "private" | "public";
@@ -4662,6 +5008,7 @@ export const Constants = {
       exception_scope: ["business", "listing", "staff"],
       group_member_status: ["invited", "requested", "active", "left"],
       group_role: ["owner", "admin", "member"],
+      group_suggestion_status: ["open", "decided", "dropped"],
       group_type: [
         "trip_crew",
         "family",

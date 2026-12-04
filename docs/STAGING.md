@@ -275,3 +275,20 @@ pnpm exec supabase seed buckets --linked
 ```
 Try "Join with invite code" with `CUZ7SWAT` (Cousins Eid trip). The seed is not
 idempotent (fixed ids): run it once per project.
+
+## Groups inside data on staging (Phase 8b)
+
+Not applied yet: waits for approval of `feat/mobile-v2-groups-b`. Then run
+migration `20261205000042_groups_inside.sql` (suggestions and votes, chat
+votes, For you picks, member phones, bucket list sharing and editors), then the
+seed `supabase/seeds/v2_social_groups.sql` on its own in one transaction (quiz
+badges for three people, Uni Friends interests, suggestions, a chat vote, chat
+messages, two shared bucket lists). It needs the 8a groups seed and the v2
+providers seed first:
+```bash
+pnpm exec supabase db push --linked --dry-run
+pnpm exec supabase db push --linked
+{ echo "begin;"; cat supabase/seeds/v2_social_groups.sql; echo "commit;"; } > /tmp/v2_social_groups_tx.sql
+pnpm exec supabase db query --linked -f /tmp/v2_social_groups_tx.sql
+```
+The seed is not idempotent (fixed ids): run it once per project.

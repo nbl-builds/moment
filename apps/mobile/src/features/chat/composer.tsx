@@ -16,13 +16,15 @@ interface ComposerProps {
   disabled?: boolean;
   /** "Message Vertex Med Spa". */
   placeholder?: string;
+  /** Group chat: "Start a vote" in the "+" menu. */
+  onStartPoll?: () => void;
 }
 
 /**
  * Chat composer (1996:3693): a round white "+", the white field and the lime
  * send key, 48pt each, 10 apart. "+" opens photo and voice note above it.
  */
-export function Composer({ onSend, onPickPhoto, onVoiceNote, onTyping, disabled, placeholder = 'Type a message' }: ComposerProps) {
+export function Composer({ onSend, onPickPhoto, onVoiceNote, onTyping, disabled, placeholder = 'Type a message', onStartPoll }: ComposerProps) {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -88,6 +90,7 @@ export function Composer({ onSend, onPickPhoto, onVoiceNote, onTyping, disabled,
         <View style={styles.options}>
           <Option icon="add-file" label="Send a photo" onPress={() => (setOpen(false), onPickPhoto())} />
           <Option icon="mic" label="Record a voice note" onPress={() => void startRecording()} />
+          {onStartPoll ? <Option icon="v2-idea" label="Start a vote" onPress={() => (setOpen(false), onStartPoll())} /> : null}
         </View>
       )}
       <View style={styles.row}>
@@ -160,7 +163,7 @@ async function microphonePermission() {
   return Promise.race([ask().catch(() => null), new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000))]);
 }
 
-function Option({ icon, label, onPress }: { icon: 'add-file' | 'mic'; label: string; onPress: () => void }) {
+function Option({ icon, label, onPress }: { icon: 'add-file' | 'mic' | 'v2-idea'; label: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.round, pressed && styles.pressed]} accessibilityRole="button" accessibilityLabel={label}>
       <Icon name={icon} size={v2Sizes.fieldIcon} v2Color="dark" />

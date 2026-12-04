@@ -1,8 +1,8 @@
 import { v2BucketList, v2Colors, v2Opacity, v2Radii, v2Sizes, v2Space } from '@moment/shared';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { showToast } from '@/components/toast';
 import { Icon } from '@/components/ui';
 import { BackButton, EmptyState, PageTitle, V2Text } from '@/components/v2';
 import { useLoginSheet } from '@/features/auth/login-sheet-provider';
@@ -10,8 +10,8 @@ import { useSession } from '@/features/auth/use-session';
 import { useBucketSheets } from '@/features/bucket-list/bucket-sheets';
 import { BucketEmptyArt } from '@/features/bucket-list/components/empty-art';
 import { BucketListCard, NewListTile } from '@/features/bucket-list/components/list-card';
-import { listMeta, listsSummary } from '@/features/bucket-list/labels';
-import { shareToGroup } from '@/features/bucket-list/mock';
+import { listLine, listsSummary } from '@/features/bucket-list/labels';
+import { GroupShareSheet } from '@/features/bucket-list/components/collab-sheets';
 import { useBucketLists, type BucketListRow } from '@/features/bucket-list/queries';
 import { Skeleton } from '@/features/home/components/skeleton';
 
@@ -27,7 +27,8 @@ function pairs<T>(items: T[]): T[][] {
 /**
  * Bucket List (Lists 1999:3162, Empty 1999:3240): a grid of lists as photo
  * collages with "6 places · Shared", a dashed New list tile and "Plan it with
- * your crew" (Groups v2, Phase 8). Opened from Home's Saved button and Menu.
+ * your crew" (share a list with a group). Lists friends invited me to edit
+ * show too. Opened from Home's Saved button and Menu.
  */
 export default function BucketListScreen() {
   const insets = useSafeAreaInsets();
@@ -39,11 +40,8 @@ export default function BucketListScreen() {
   const rows = lists.data ?? [];
   const saved = rows.reduce((n, r) => n + r.itemCount, 0);
   const open = (l: BucketListRow) => router.push({ pathname: '/bucket-list/[id]', params: { id: l.id } });
-  const planWithGroup = () => {
-    void shareToGroup({}).then((ok) => {
-      if (!ok) showToast('Sharing a list to a group is coming soon');
-    });
-  };
+  const [shareOpen, setShareOpen] = useState(false);
+  const planWithGroup = () => setShareOpen(true);
 
   let body;
   if (session === null) {
@@ -94,7 +92,7 @@ export default function BucketListScreen() {
               cell === 'new' ? (
                 <NewListTile key="new" onPress={openNewList} />
               ) : (
-                <BucketListCard key={cell.id} name={cell.name} meta={listMeta(cell.itemCount, cell.visibility)} photos={cell.photos} onPress={() => open(cell)} />
+                <BucketListCard key={cell.id} name={cell.name} meta={listLine(cell, cell.itemCount)} photos={cell.photos} onPress={() => open(cell)} />
               ),
             )}
             {pair.length === 1 ? <View style={styles.flex} /> : null}
@@ -142,6 +140,7 @@ export default function BucketListScreen() {
         />
         {body}
       </ScrollView>
+      <GroupShareSheet visible={shareOpen} onClose={() => setShareOpen(false)} />
     </View>
   );
 }

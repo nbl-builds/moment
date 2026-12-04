@@ -52,7 +52,7 @@ export interface ItemView {
 const where = (area: string | null | undefined, city: string | null | undefined) => [area, city].filter(Boolean).join(', ');
 
 /** One saved item as a List detail row: a listing (service or trip) or a whole provider. */
-export function itemView(item: Item): ItemView | null {
+export function itemView(item: Pick<Item, 'id' | 'listing' | 'business'>): ItemView | null {
   const { listing, business } = item;
   if (listing) {
     const type = listing.business.provider_type;
@@ -96,3 +96,10 @@ export function itemView(item: Item): ItemView | null {
 }
 
 export const shareLink = (token: string) => `moment://bucket-list/${token}`;
+
+/** Card and cover line: "6 places · Shared with Uni Friends", "3 places · Fatima's list", else "6 places · Private". */
+export function listLine(l: { visibility: BucketListVisibility; group?: { name: string } | null; role?: string; ownerName?: string | null }, count: number) {
+  if (l.role && l.role !== 'owner' && l.ownerName) return `${placesText(count)} · ${l.ownerName.split(' ')[0]}’s list`;
+  if (l.group) return `${placesText(count)} · Shared with ${l.group.name}`;
+  return listMeta(count, l.visibility);
+}
