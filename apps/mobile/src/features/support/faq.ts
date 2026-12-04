@@ -113,13 +113,13 @@ export const FAQ: FaqSection[] = [
         id: 'maq',
         question: 'What is the Moment Adventure Quiz?',
         answer:
-          'The Moment Adventure Quiz (MAQ) is a short personality quiz about how you like to travel and spend your free time. Your answers give you a personality badge, which shows on your profile and shapes the Just For You picks on Home.',
+          'The Moment Adventure Quiz (MAQ) is about 40 quick questions, around 6 minutes, on how you like to explore: Thrill or Chill, Nature or City, Small circle or Big crowd, Planner or Spontaneous. Together they give you one of 16 adventure types. Your type shows as a badge on your profile and shapes the Just for you picks on Home and the For you picks in your groups. If it does not feel right, you can adjust it.',
       },
       {
         id: 'retake-quiz',
         question: 'Can I retake the quiz?',
         answer:
-          'Yes. After you’ve completed 3 bookings, Retake Quiz unlocks on your badge in Profile. Your tastes change as you explore, and your badge and recommendations update with them.',
+          'Yes, any time. Open Adventure stats from your badge and tap Retake quiz. We keep your earlier results, so you can see how your type changes as you explore.',
       },
     ],
   },

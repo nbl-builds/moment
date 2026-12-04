@@ -1,4 +1,4 @@
-import { colors, toLocalDate } from '@moment/shared';
+import { colors, toLocalDate, typeByCode, v2Quiz } from '@moment/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { File } from 'expo-file-system';
 import { Image } from 'expo-image';
@@ -14,6 +14,7 @@ import { badgeIcon, withArticle } from '@/features/profile/badge';
 import { InfoCard } from '@/features/profile/components/info-card';
 import { cityLabel, LocationSheet } from '@/features/profile/components/location-sheet';
 import { PageHeader } from '@/features/profile/components/page-header';
+import { TypeBadge } from '@/features/quiz/components/type-badge';
 import { getVerificationStatus } from '@/features/profile/mock';
 import { api } from '@/lib/api';
 
@@ -52,6 +53,8 @@ export default function ShowProfileScreen() {
   const photo = api.media.url(profile.avatar_url);
   const verified = Boolean(profile.identity_verified_at);
   const badge = profile.badge;
+  // v2 types show their initials badge; old v1 badges keep their glyph until the quiz is retaken.
+  const adventureType = typeByCode(badge?.code);
   const joined = toLocalDate(profile.created_at).slice(0, 4);
   const inReview = verification.data === 'in_review';
   const aboutLine = [details?.pronouns, details?.email].filter(Boolean).join(' · ') || 'Click edit to add your details.';
@@ -161,7 +164,11 @@ export default function ShowProfileScreen() {
                 {badge ? `You are ${withArticle(badge.name.toLowerCase())}!` : 'Take the Adventure Quiz to get one.'}
               </Text>
             </View>
-            <Icon name={badgeIcon(badge?.code)} size={44} color="black" />
+            {adventureType ? (
+              <TypeBadge initials={adventureType.initials} size={v2Quiz.badgeGrid} />
+            ) : (
+              <Icon name={badgeIcon(badge?.code)} size={44} color="black" />
+            )}
           </Pressable>
         </View>
 

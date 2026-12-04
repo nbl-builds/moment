@@ -138,7 +138,6 @@ describe.skipIf(!url || !key)('API client against local Supabase', () => {
       expect(Array.isArray(await anon.catalog.listReviews({ businessId: SEED.margallaBusiness }))).toBe(true);
       expect((await anon.catalog.listCategories('experience')).length).toBeGreaterThan(0);
       expect((await anon.catalog.getLegalDocument('terms')).body).toBeTruthy();
-      expect((await anon.quiz.getQuestions())[0]?.answers.length).toBeGreaterThan(0);
     });
 
 
@@ -452,12 +451,14 @@ describe.skipIf(!url || !key)('API client against local Supabase', () => {
       expect(rec.status).toBe('new');
     });
 
-    it('takes the quiz', async () => {
-      const questions = await me.quiz.getQuestions();
-      const answers = questions.map((q) => q.answers[0]?.id).filter((id): id is string => Boolean(id));
-      const result = await me.quiz.submit(answers);
-      expect(result.badge_id).toBeTruthy();
-      expect((await me.quiz.latestResult())?.badge?.name).toBeTruthy();
+    it('takes the quiz, adjusts it and keeps the history', async () => {
+      const saved = await me.quiz.save({ pace: 78, setting: 70, company: 64, style: 42 }, { 'pace-01': 1 });
+      expect(saved.type_code).toBe('TNSF');
+      const adjusted = await me.quiz.adjust(saved.id, { pace: 78, setting: 70, company: 64, style: 52 });
+      expect([adjusted.type_code, adjusted.adjusted]).toEqual(['TNSP', true]);
+      const [latest] = await me.quiz.history();
+      expect(latest?.badge?.name).toBe('Trail Planner');
+      expect((await me.quiz.stats()).bookings).toBeGreaterThanOrEqual(0);
       expect((await me.catalog.servicesNearYou({ city: 'Islamabad', limit: 5 })).length).toBeGreaterThan(0);
     });
 
@@ -553,7 +554,6 @@ describe.skipIf(!url || !key)('API client against local Supabase', () => {
       expect((await me.account.savedCoupons.list()).map((c) => c.coupon_id)).toEqual([offer!.id]);
       await me.account.savedCoupons.remove(offer!.id);
       expect(await me.account.savedCoupons.list()).toEqual([]);
-      expect(await me.profile.completedBookingCount()).toBeGreaterThanOrEqual(0);
     });
 
     it('links booking notifications to their business', async () => {

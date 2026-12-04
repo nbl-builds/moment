@@ -14,7 +14,7 @@ import { usePlansLive } from '@/features/plans/queries';
 
 /** Route behind each Nav/Group Bar tab (1958:3886). */
 const ROUTE_OF: Record<GroupTab, string> = { forYou: 'index', suggestions: 'suggestions', plans: 'plans', chat: 'chat', members: 'members' };
-const TAB_OF: Record<string, GroupTab> = { index: 'forYou', suggestions: 'suggestions', plans: 'plans', chat: 'chat', members: 'members' };
+const TAB_OF: Record<string, GroupTab> = { index: 'forYou', suggestions: 'suggestions', plans: 'plans', chat: 'chat', members: 'members', personality: 'forYou' };
 
 /** True while the keyboard is up, so the chat composer sits right on it. */
 function useKeyboardShown() {
@@ -95,6 +95,8 @@ export default function GroupTabsLayout() {
         <Tabs.Screen name="plans" options={{ title: 'Plans' }} />
         <Tabs.Screen name="chat" options={{ title: 'Chat' }} />
         <Tabs.Screen name="members" options={{ title: 'Members' }} />
+        {/* Group personality (1983:3881): opened from For you, not a tab of its own. */}
+        <Tabs.Screen name="personality" options={{ title: 'Group personality', href: null }} />
       </Tabs>
     </TabBarVisibilityProvider>
   );

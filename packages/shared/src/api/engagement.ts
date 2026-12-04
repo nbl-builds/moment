@@ -1,5 +1,6 @@
 import { toGeoPoint } from '../types';
 import type { BucketListItemForm, BucketListNameForm, BucketListVisibility, RecommendPlace } from '../validation/discovery';
+import type { QuizAnswers, QuizScores } from '../quiz';
 import type { ReviewForm } from '../validation/social';
 import { LISTING_CARD_SELECT } from './catalog';
 import { ApiError, requireUserId, unwrap, unwrapRequired, type MomentSupabaseClient } from './errors';
@@ -268,44 +269,66 @@ export function createEngagementApi(db: MomentSupabaseClient) {
       },
     },
 
+    /**
+     * Adventure Quiz v2. The questions and types live in the data file
+     * (`quiz/adventure-quiz.json`); the app scores the answers and the server
+     * works out the type and badge. Earlier results are kept (stats, drift).
+     */
     quiz: {
-      /** Adventure Quiz questions with answers, in order. */
-      getQuestions: () =>
-        unwrap(
-          db
-            .from('quiz_questions')
-            .select('id, prompt, kind, config, image_url, sort_order, answers:quiz_answers(id, label, icon, image_url, sort_order)')
-            .eq('is_active', true)
-            .order('sort_order')
-            .order('sort_order', { referencedTable: 'quiz_answers' }),
+      /** Saves a finished quiz: four 0 to 100 scores and the answers. */
+      save: async (scores: QuizScores, answers: QuizAnswers) =>
+        unwrapRequired(
+          db.rpc('save_quiz_result', {
+            p_pace: scores.pace,
+            p_setting: scores.setting,
+            p_company: scores.company,
+            p_style: scores.style,
+            p_answers: answers,
+          }),
+          'Your type was not saved',
         ),
 
-      /**
-       * Scores on the server, sets the personality badge (replacing any earlier
-       * quiz result) and returns the result with its badge.
-       */
-      submit: async (answerIds: string[]) => {
-        const result = await unwrap(db.rpc('submit_quiz', { p_answer_ids: answerIds }));
-        const badge = result.badge_id
-          ? await unwrap(
-              db.from('badges').select('id, code, name, description, icon, primary_trait').eq('id', result.badge_id).single(),
-            )
-          : null;
-        return { ...result, badge };
-      },
+      /** "Does this feel like you?": new bars (or a picked type) on the latest result. */
+      adjust: async (resultId: string, scores: QuizScores) =>
+        unwrapRequired(
+          db.rpc('adjust_quiz_result', {
+            p_result_id: resultId,
+            p_pace: scores.pace,
+            p_setting: scores.setting,
+            p_company: scores.company,
+            p_style: scores.style,
+          }),
+          'Your type was not saved',
+        ),
 
-      latestResult: async () => {
+      /** My results, newest first: v2 (scores and type) and older v1 results (badge only). */
+      history: async (limit = 12) => {
         const userId = await requireUserId(db);
         return unwrap(
           db
             .from('quiz_results')
-            .select('id, trait_scores, completed_at, badge:badges(id, code, name, description, icon, primary_trait)')
+            .select('id, quiz_version, pace, setting, company, style, type_code, adjusted, taken_at, badge:badges(code, name, description)')
             .eq('user_id', userId)
-            .order('completed_at', { ascending: false })
-            .limit(1)
-            .maybeSingle(),
+            .order('taken_at', { ascending: false })
+            .order('id', { ascending: false })
+            .limit(limit),
         );
       },
+
+      /** Adventure stats counters: completed bookings and Group Trips, reviews written and their average. */
+      stats: async () => {
+        const raw = (await unwrap(db.rpc('adventure_stats'))) as Record<string, unknown> | null;
+        const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : 0);
+        return {
+          bookings: num(raw?.bookings),
+          trips: num(raw?.trips),
+          reviews: num(raw?.reviews),
+          rating: raw?.rating == null ? null : num(raw.rating),
+        };
+      },
+
+      /** Group personality: each active member's latest v2 scores (nulls without a type). */
+      groupMembers: (groupId: string) => unwrap(db.rpc('group_personality', { p_group_id: groupId })),
     },
   };
 }

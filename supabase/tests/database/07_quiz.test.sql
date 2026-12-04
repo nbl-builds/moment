@@ -1,5 +1,7 @@
--- Adventure Quiz: question kinds and config, every personality reachable,
--- retaking replaces the previous result.
+-- Adventure Quiz v2 (migration 047): four spectrum scores and a type code,
+-- history kept on retake, adjusting the latest result, the 16 type badges
+-- driving Just for you, Adventure stats and Group personality. v1 results
+-- stay readable.
 begin;
 create extension if not exists pgtap with schema extensions;
 select no_plan();
@@ -21,93 +23,100 @@ begin
   perform set_config('request.jwt.claims', '', true);
 end;
 $$;
--- Answer ids by position: element i = answer sort_order for question i.
-create function pg_temp.picks(p_positions int[]) returns uuid[] language sql as $$
-  select array_agg(a.id order by q.sort_order)
-  from public.quiz_questions q
-  join public.quiz_answers a on a.question_id = q.id and a.sort_order = p_positions[q.sort_order]
-  where q.is_active;
-$$;
--- Submit as a user and return the badge code awarded.
-create function pg_temp.badge_for(p_user uuid, p_positions int[]) returns text language plpgsql as $$
-declare v_code text;
-begin
-  perform pg_temp.login(p_user);
-  select b.code into v_code from public.submit_quiz(pg_temp.picks(p_positions)) r join public.badges b on b.id = r.badge_id;
-  perform pg_temp.logout();
-  return v_code;
-end;
-$$;
 
 -- Structure
-select has_column('public', 'quiz_questions', 'kind', 'quiz_questions has kind');
-select has_column('public', 'quiz_questions', 'config', 'quiz_questions has config');
-select has_column('public', 'quiz_answers', 'image_url', 'quiz_answers has image_url');
-select enum_has_labels('public', 'quiz_question_kind', array['photo_list', 'emoji_list', 'glass', 'seat', 'slider'],
-  'quiz_question_kind lists the Figma interactions');
+select has_column('public', 'quiz_results', 'pace', 'quiz_results has pace');
+select has_column('public', 'quiz_results', 'type_code', 'quiz_results has type_code');
+select has_column('public', 'quiz_results', 'adjusted', 'quiz_results has adjusted');
+select has_column('public', 'quiz_results', 'taken_at', 'quiz_results has taken_at');
+select hasnt_function('public', 'submit_quiz', array['uuid[]'], 'the v1 submit_quiz is gone');
+select is((select count(*)::int from public.badges where code::text ~ '^[TC][NU][SB][PF]$' and is_active and kind = 'personality'),
+  16, 'the 16 types are active personality badges');
+select is((select count(*)::int from public.badges b where b.code::text ~ '^[TC][NU][SB][PF]$'
+  and not exists (select 1 from public.badge_tags bt where bt.badge_id = b.id)),
+  0, 'every type has listing tags (drives Just for you and group picks)');
+select is((select count(*)::int from public.badges where kind = 'personality' and is_active and code::text !~ '^[TC][NU][SB][PF]$'),
+  0, 'v1 personality badges are retired');
+select is((select count(*)::int from public.quiz_questions where is_active), 0, 'v1 questions are no longer asked');
 select throws_ok(
-  $$ insert into public.quiz_questions (prompt, config) values ('Bad config', '[]') $$,
-  '23514', null, 'config must be a JSON object');
+  $$ insert into public.quiz_results (user_id, quiz_version, trait_scores, pace) values ('00000000-0000-4000-a000-000000000099', 2, '{}', 50) $$,
+  '23514', null, 'a v2 result needs all four scores and a type');
 
--- Seeded quiz matches Figma: 6 questions, one per kind and two photo lists
-select results_eq(
-  $$ select kind::text from public.quiz_questions where is_active order by sort_order $$,
-  $$ values ('photo_list'), ('photo_list'), ('glass'), ('emoji_list'), ('seat'), ('slider') $$,
-  'six questions in Figma order');
-select is(
-  (select count(*)::int from public.quiz_answers a join public.quiz_questions q on q.id = a.question_id
-   where q.kind in ('photo_list', 'emoji_list') and a.image_url is null),
-  0, 'photo and emoji answers all have an image');
-
--- Config points at real answers
-select is(
-  (select count(*)::int from public.quiz_questions q
-   cross join lateral (
-     select (q.config ->> 'top')::int as pos where q.kind = 'glass'
-     union all select (q.config ->> 'bottom')::int where q.kind = 'glass'
-     union all select value::int from jsonb_array_elements_text(q.config -> 'columns') where q.kind = 'seat'
-     union all select (b ->> 'answer')::int from jsonb_array_elements(q.config -> 'buckets') b where q.kind = 'slider'
-   ) refs
-   where not exists (select 1 from public.quiz_answers a where a.question_id = q.id and a.sort_order = refs.pos)),
-  0, 'glass halves, seat columns and temperature buckets all map to answers');
-
--- Every personality badge can be earned
 select pg_temp.mk_user('77777777-0000-4000-a000-000000000001', '923990000071');
-select is(pg_temp.badge_for('77777777-0000-4000-a000-000000000001', '{1,1,1,2,1,1}'), 'nature-soul', 'Nature Lover is reachable');
-select is(pg_temp.badge_for('77777777-0000-4000-a000-000000000001', '{3,3,2,1,2,1}'), 'trailblazer', 'Adventure Lover is reachable');
-select is(pg_temp.badge_for('77777777-0000-4000-a000-000000000001', '{5,5,1,3,1,2}'), 'culture-seeker', 'Culture Lover is reachable');
-select is(pg_temp.badge_for('77777777-0000-4000-a000-000000000001', '{5,5,2,3,2,3}'), 'foodie-explorer', 'Food Lover is reachable');
-select is(pg_temp.badge_for('77777777-0000-4000-a000-000000000001', '{2,2,1,2,1,4}'), 'zen-wanderer', 'Wellness Lover is reachable');
-select is(pg_temp.badge_for('77777777-0000-4000-a000-000000000001', '{4,4,2,1,2,3}'), 'social-butterfly', 'Party Lover is reachable');
+select pg_temp.mk_user('77777777-0000-4000-a000-000000000002', '923990000072');
 
--- Retaking replaces the previous result (the last retake above was Party Lover)
-select is(
-  (select count(*)::int from public.quiz_results where user_id = '77777777-0000-4000-a000-000000000001'),
-  1, 'only the latest quiz result is kept');
-select results_eq(
-  $$ select b.code::text from public.user_badges ub join public.badges b on b.id = ub.badge_id
-     where ub.user_id = '77777777-0000-4000-a000-000000000001' and b.kind = 'personality' $$,
-  $$ values ('social-butterfly') $$,
-  'only the latest personality badge is kept');
-select is(
-  (select b.code::text from public.profiles p join public.badges b on b.id = p.personality_badge_id
-   where p.id = '77777777-0000-4000-a000-000000000001'),
-  'social-butterfly', 'the profile shows the latest personality');
-
--- Still one answer per question, and guests cannot submit
-select pg_temp.login('77777777-0000-4000-a000-000000000001');
-select throws_ok(
-  $$ select public.submit_quiz((select array_agg(a.id) from public.quiz_answers a
-       join public.quiz_questions q on q.id = a.question_id where q.sort_order = 1)) $$,
-  '22023', 'Answer each question once', 'two answers to one question are rejected');
+-- Guests cannot save
+select pg_temp.logout();
+set local role anon;
+select throws_ok($$ select public.save_quiz_result(80, 70, 60, 40) $$, '42501', null, 'guests cannot save a result');
 select pg_temp.logout();
 
-set local role anon;
-set local request.jwt.claims = '{"role": "anon"}';
+-- Saving sets the type and the badge
+select pg_temp.login('77777777-0000-4000-a000-000000000001');
+select is((select type_code from public.save_quiz_result(80, 70, 60, 40, '{"pace-01": 1}')), 'TNSF', 'scores give TNSF');
+select is((select b.code::text from public.profiles p join public.badges b on b.id = p.personality_badge_id where p.id = '77777777-0000-4000-a000-000000000001'),
+  'TNSF', 'the profile badge is the type');
+select is((select b.name from public.profiles p join public.badges b on b.id = p.personality_badge_id where p.id = '77777777-0000-4000-a000-000000000001'),
+  'Wild Wanderer', 'the badge is named after the type');
+select throws_ok($$ select public.save_quiz_result(101, 70, 60, 40) $$, '22023', null, 'scores stay between 0 and 100');
+select is((select type_code from public.save_quiz_result(50, 49, 50, 49)), 'TUSF', '50 counts as the left side');
+
+-- Retaking keeps the history
+select is((select count(*)::int from public.quiz_results where user_id = '77777777-0000-4000-a000-000000000001'), 2, 'retaking keeps earlier results');
+select is((select count(*)::int from public.user_badges ub join public.badges b on b.id = ub.badge_id
+  where ub.user_id = '77777777-0000-4000-a000-000000000001' and b.kind = 'personality'), 1, 'only the latest type is held as a badge');
+
+-- Adjusting the latest result
+select is(
+  (select type_code || ':' || adjusted::text from public.adjust_quiz_result(
+    (select id from public.quiz_results where user_id = '77777777-0000-4000-a000-000000000001' order by taken_at desc, id desc limit 1),
+    20, 80, 60, 70)),
+  'CNSP:true', 'adjusting changes the type and marks it adjusted');
+select is((select trait_scores ->> 'pace' from public.quiz_results where user_id = '77777777-0000-4000-a000-000000000001' and adjusted),
+  '50', 'trait_scores keeps what the answers gave');
+select is((select b.code::text from public.profiles p join public.badges b on b.id = p.personality_badge_id where p.id = '77777777-0000-4000-a000-000000000001'),
+  'CNSP', 'the badge follows the adjusted type');
 select throws_ok(
-  $$ select public.submit_quiz(array[]::uuid[]) $$,
-  '42501', null, 'guests cannot submit the quiz');
-select isnt_empty($$ select 1 from public.quiz_questions $$, 'guests can read the quiz');
+  format($$ select public.adjust_quiz_result(%L, 20, 80, 60, 70) $$,
+    (select id from public.quiz_results where user_id = '77777777-0000-4000-a000-000000000001' order by taken_at asc, id asc limit 1)),
+  '42501', null, 'only the latest result can be adjusted');
+
+-- Results are private
+select pg_temp.logout();
+create temp table first_user_result on commit drop as
+  select id from public.quiz_results where user_id = '77777777-0000-4000-a000-000000000001' order by taken_at desc limit 1;
+grant select on first_user_result to authenticated;
+select pg_temp.login('77777777-0000-4000-a000-000000000002');
+select is((select count(*)::int from public.quiz_results where user_id = '77777777-0000-4000-a000-000000000001'), 0, 'others cannot read my results');
+select throws_ok(
+  format($$ select public.adjust_quiz_result(%L, 20, 80, 60, 70) $$, (select id from first_user_result)),
+  '42501', null, 'others cannot adjust my result');
+select throws_ok($$ select public.adjust_quiz_result(null, 20, 80, 60, 70) $$, '42501', null, 'a missing result cannot be adjusted');
+select pg_temp.logout();
+
+-- v1 results stay readable (seed: Bilal kept his Adventure Lover result)
+select pg_temp.login('00000000-0000-4000-a000-000000000023');
+select is((select b.name from public.quiz_results r join public.badges b on b.id = r.badge_id where r.user_id = '00000000-0000-4000-a000-000000000023' and r.quiz_version = 1),
+  'Adventure Lover', 'a v1 result still reads with its badge');
+select pg_temp.logout();
+
+-- Adventure stats and Group personality (seed: Ali and Uni Friends)
+select pg_temp.login('00000000-0000-4000-a000-000000000099');
+select ok((public.adventure_stats() ->> 'bookings')::int >= 0, 'adventure_stats counts completed bookings');
+select ok(public.adventure_stats() ? 'trips' and public.adventure_stats() ? 'rating', 'adventure_stats has trips and rating');
+select is((select count(*)::int from public.group_personality('00000000-0000-4000-7100-000000000011') where type_code is not null),
+  4, 'Uni Friends: four members with a type');
+select is((select count(*)::int from public.quiz_results where user_id = '00000000-0000-4000-a000-000000000099'), 2, 'Ali has two results (drift)');
+select pg_temp.logout();
+select pg_temp.login('77777777-0000-4000-a000-000000000002');
+select is((select count(*)::int from public.group_personality('00000000-0000-4000-7100-000000000011')), 0, 'non-members see nothing');
+select pg_temp.logout();
+
+-- Just for you ranks by the type's tags
+select pg_temp.login('00000000-0000-4000-a000-000000000099');
+select ok((select count(*) from public.badge_tags bt join public.profiles p on p.personality_badge_id = bt.badge_id
+  where p.id = '00000000-0000-4000-a000-000000000099') > 0, 'Ali''s type has tags for Just for you');
+select pg_temp.logout();
 
 select * from finish();
 rollback;

@@ -5,7 +5,6 @@ import { api } from '@/lib/api';
 export const profileKeys = {
   notifications: (userId?: string) => ['notifications', userId] as const,
   unread: (userId?: string) => ['notifications', userId, 'unread'] as const,
-  completedBookings: (userId?: string) => ['completed-bookings', userId] as const,
   settings: ['public-settings'] as const,
   offers: (userId?: string) => ['offers', userId] as const,
   savedCoupons: (userId?: string) => ['saved-coupons', userId] as const,
@@ -30,18 +29,6 @@ export function useNotifications() {
   return useQuery({
     queryKey: profileKeys.notifications(userId),
     queryFn: () => api.account.notifications.list({ limit: 50 }),
-    enabled: Boolean(userId),
-  });
-}
-
-/** Adventure Quiz: "Retake Quiz?" unlocks after this many completed bookings. */
-export const RETAKE_AFTER_BOOKINGS = 3;
-
-export function useCompletedBookingCount() {
-  const userId = useSession()?.user.id;
-  return useQuery({
-    queryKey: profileKeys.completedBookings(userId),
-    queryFn: () => api.profile.completedBookingCount(),
     enabled: Boolean(userId),
   });
 }

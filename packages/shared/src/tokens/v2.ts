@@ -53,6 +53,8 @@ export const v2Colors = {
   outlineBorder: palette.v2OutlineBorder,
   /** Lines between rows in a white list card (Members 1976:4114). */
   rowDivider: palette.v2RowDivider,
+  /** Disagree circles on the quiz's statement scale (1981:3663). */
+  orangeRing: palette.v2DisagreeRing,
 } as const;
 
 export type V2ColorToken = keyof typeof v2Colors;
@@ -1450,4 +1452,169 @@ export const v2Trips = {
   composer: 48,
   composerGap: 10,
   composerIcon: 22,
+} as const;
+
+/**
+ * Adventure Quiz v2 (1981:3551): Intro 1981:3552, Statement 1981:3613, Picture
+ * 1981:3674, Halfway 1982:3556, Building 1982:3605, Result 1982:3660, Does this
+ * feel like you 1983:3559, All 16 types 1983:3637, Adventure stats 1983:3762,
+ * Group personality 1983:3881.
+ */
+export const v2Quiz = {
+  /** Type badge: a 135deg lime to green ring, the dark centre at 68% of the size. Grey ring in the 16 types grid. */
+  badgeGradient: [palette.lime, palette.v2BadgeGlow] as const,
+  badgeGradientStop: 0.5,
+  badgeInner: 0.68,
+  badgeIntro: 64,
+  badgeIntroOverlap: 18,
+  badgeResult: 132,
+  badgeStats: 72,
+  badgeOption: 48,
+  badgeGrid: 44,
+  badgeMember: 24,
+  /** Intro: 520pt photo, scrim 35% to 35% at half to solid; "Later" white 18%, 14 / 10, radius 18. */
+  introPhoto: 520,
+  introScrim: { alphas: [0.35, 0.35, 1] as const, locations: [0, 0.5, 1] as const, color: palette.v2HeroScrim },
+  laterFill: 'rgba(255,255,255,0.18)',
+  laterX: 14,
+  laterY: 10,
+  laterRadius: 18,
+  laterTop: 12,
+  /** Badges at y300 (256 under the status bar), copy 24 below them (y388), 16 apart; stat tiles radius 18, 14 padding, 10 apart; 8pt lime dot. */
+  introBadgesTop: 256,
+  introBadgesToCopy: 24,
+  introGap: 16,
+  introTileRadius: 18,
+  introTilePadding: 14,
+  introTileGap: 10,
+  introDot: 8,
+  introDotGap: 10,
+  /** Question header: progress 16 right of the back button, 6 down, 48 from the right edge. */
+  progressLeft: 16,
+  progressTop: 6,
+  progressRight: 48,
+  /** Back button bottom (y96) to the question (y140). */
+  headerToQuestion: 44,
+  /** Section pill: 12 / 6, radius 20. */
+  pillX: 12,
+  pillY: 6,
+  /** Statement card: white, radius 28, 24 / 28, 16 gap. */
+  cardRadius: 28,
+  cardX: 24,
+  cardY: 28,
+  cardGap: 16,
+  /** Agree scale: 40 below the card; circles 52 / 44 / 36 / 28, 2pt rings; labels 14 below. */
+  scaleTop: 40,
+  scaleSizes: [52, 44, 36, 28, 36, 44, 52] as const,
+  scaleRing: 2,
+  scaleLabelsGap: 14,
+  /** "Up next": 48 below the scale, half opacity, radius 22, 20 / 18, 6 gap. */
+  nextTop: 48,
+  nextOpacity: 0.5,
+  nextRadius: 22,
+  nextX: 20,
+  nextY: 18,
+  nextGap: 6,
+  /** Picture question: title block 8 gap, choices 20 below, 2 columns 12 apart; photo 200 on a 188 card, radius 22, label 14 in; 32pt check 12 in. */
+  pictureTitleGap: 8,
+  choicesTop: 20,
+  choiceGap: 12,
+  choicePhotoRatio: 200 / 188,
+  choiceRadius: 22,
+  choicePadding: 14,
+  choiceCheck: 32,
+  choiceCheckInset: 12,
+  /** Halfway: 160pt ring at y150, 18 gap; hint radius 22, 18 padding, 12 gap; buttons 10 apart. */
+  halfwayTop: 106,
+  halfwayRing: 160,
+  halfwayRingTextTop: 52,
+  halfwayGap: 18,
+  hintRadius: 22,
+  hintPadding: 18,
+  hintGap: 12,
+  peekGap: 10,
+  buttonsGap: 10,
+  /** Building: 180pt ring at y170 with a 112 centre; 22 gap; steps card radius 22, 18 / 16, 10 gap; 26pt ticks, 12 gap. */
+  buildingTop: 126,
+  buildingRing: 180,
+  buildingCentre: 112,
+  buildingGap: 22,
+  stepsX: 18,
+  stepsY: 16,
+  stepsGap: 10,
+  stepTick: 26,
+  stepTickRing: 2,
+  stepGap: 12,
+  /** Result hero: dark, bottom radius 32, 96 / 44 padding, 10 gap; white spectrums card 24 over it, radius 24, 20 padding, 16 gap. */
+  heroRadius: 32,
+  heroTop: 52,
+  heroBottom: 44,
+  heroGap: 10,
+  heroPillGap: 6,
+  spectrumsOverlap: 24,
+  spectrumsRadius: 24,
+  spectrumsPadding: 20,
+  spectrumsGap: 16,
+  /** Spectrum bar: labels 8 above, 10 tall track radius 5, 18pt white knob with a 3pt ring. */
+  barGap: 8,
+  bar: 10,
+  barRadius: 5,
+  knob: 18,
+  knobRing: 3,
+  /** Best for you: radius 24, 18 padding, 10 gap; chips 12 / 7, radius 16, 8 apart. */
+  bestRadius: 24,
+  bestPadding: 18,
+  bestGap: 10,
+  bestChipX: 12,
+  bestChipY: 7,
+  bestChipRadius: 16,
+  bestChipGap: 8,
+  shareX: 18,
+  /** Does this feel like you: option radius 20, 16 / 14, 14 gap; adjust card 16 / 18, 16 gap; tip radius 14, 12 / 10; See all radius 20, 16 padding. */
+  optionRadius: 20,
+  optionX: 16,
+  optionY: 14,
+  optionGap: 14,
+  adjustY: 18,
+  tipRadius: 14,
+  tipX: 12,
+  tipY: 10,
+  /** 16 types: chips 14 / 8 radius 18, 8 apart; grid 4 across, 10 apart, tiles 110 tall radius 18, 6 / 12, 6 gap. */
+  filterX: 14,
+  filterY: 8,
+  filterRadius: 18,
+  filterGap: 8,
+  gridTop: 19,
+  gridGap: 10,
+  gridColumns: 4,
+  tileHeight: 110,
+  tileRadius: 18,
+  tileX: 6,
+  tileY: 12,
+  tileGap: 6,
+  /** Adventure stats: badge card radius 24, 18 padding, 16 gap; badge row 14 gap; level row 4 / 6; counters radius 18, 16 / 14. */
+  statsRadius: 24,
+  statsPadding: 18,
+  statsGap: 16,
+  statsBadgeGap: 14,
+  statsLevelGap: 4,
+  counterRadius: 18,
+  counterX: 16,
+  counterY: 14,
+  /** Group personality: dark card 18 / 20, 14 gap; 52pt faces with the badge at 34, 14 apart; mix card 18, 12 gap, rows 6; note radius 18, 16 / 14. */
+  groupX: 18,
+  groupY: 20,
+  groupGap: 14,
+  face: 52,
+  faceFrame: 56,
+  faceBadgeAt: 34,
+  facesGap: 14,
+  mixPadding: 18,
+  mixGap: 12,
+  mixRowGap: 6,
+  mixBar: 8,
+  mixBarRadius: 4,
+  noteRadius: 18,
+  noteX: 16,
+  noteY: 14,
 } as const;
