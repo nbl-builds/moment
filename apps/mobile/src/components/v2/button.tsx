@@ -2,7 +2,7 @@ import { v2Colors, v2Opacity, v2Radii, v2Sizes, v2Space, type V2ColorToken, type
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { V2Text } from './text';
 
-export type V2ButtonVariant = 'dark' | 'lime' | 'ghost' | 'white' | 'outline' | 'grey' | 'danger';
+export type V2ButtonVariant = 'dark' | 'lime' | 'ghost' | 'white' | 'outline' | 'grey' | 'danger' | 'orange';
 export type V2ButtonShape = 'rounded' | 'pill';
 export type V2ButtonSize = 'large' | 'compact' | 'small';
 
@@ -12,7 +12,8 @@ export interface V2ButtonProps {
   /**
    * dark (lime label, primary), lime, ghost (no fill), white, outline (white
    * with a light grey ring: "Continue with phone" 2008:3065), grey (sheet
-   * secondary: "Not now" 2009:3722), danger (white with orange label).
+   * secondary: "Not now" 2009:3722), danger (white with orange label), orange
+   * (orange with a white label: "Delete list" 2000:4554).
    */
   variant?: V2ButtonVariant;
   /**
@@ -30,7 +31,7 @@ export interface V2ButtonProps {
   style?: StyleProp<ViewStyle>;
 }
 
-const FILL: Record<V2ButtonVariant, V2ColorToken | null> = { dark: 'dark', lime: 'lime', ghost: null, white: 'card', outline: 'card', grey: 'bg', danger: 'card' };
+const FILL: Record<V2ButtonVariant, V2ColorToken | null> = { dark: 'dark', lime: 'lime', ghost: null, white: 'card', outline: 'card', grey: 'bg', danger: 'card', orange: 'orange' };
 const LABEL: Record<V2ButtonVariant, V2ColorToken> = {
   dark: 'lime',
   lime: 'dark',
@@ -39,6 +40,7 @@ const LABEL: Record<V2ButtonVariant, V2ColorToken> = {
   outline: 'dark',
   grey: 'dark',
   danger: 'orangeText',
+  orange: 'textOnDark',
 };
 
 /** v2 button. Labels are Manrope Bold 16 (14 for small). */

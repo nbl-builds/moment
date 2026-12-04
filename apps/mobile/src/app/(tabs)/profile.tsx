@@ -145,6 +145,7 @@ export default function ProfileTab() {
           General
         </Text>
         <MenuCard>
+          <MenuRow icon="heart-outline" label="Bucket List" onPress={() => go('/bucket-list')} />
           <MenuRow icon="award" label="Membership" onPress={() => go('/memberships')} />
           <MenuRow icon="wallet" label="Wallet" onPress={() => go('/wallet')} />
           <MenuRow icon="credit-card" label="Payment method" onPress={() => go('/payment-methods')} />

@@ -1,288 +1,365 @@
-import { colors } from '@moment/shared';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { v2BucketList, v2Colors, v2Opacity, v2Radii, v2Sizes, v2Space, withAlpha } from '@moment/shared';
+import { useQuery } from '@tanstack/react-query';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import { openListing } from '@/features/business/navigation';
 import { useState } from 'react';
-import { FlatList, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BottomSheet } from '@/components/bottom-sheet';
 import { showToast } from '@/components/toast';
-import { Button, Icon, Text } from '@/components/ui';
-import { NameSheet } from '@/features/bucket-list/components/name-sheet';
-import { SheetOption } from '@/features/bucket-list/components/sheet-option';
-import { BUCKET } from '@/features/bucket-list/layout';
-import { useBucketListDetail, useBucketMutations, type BucketListDetail } from '@/features/bucket-list/queries';
-import { ListingCard } from '@/features/home/components/listing-card';
+import { Icon, type IconName } from '@/components/ui';
+import { BackButton, BottomSheet, Button, EmptyState, HeartCircle, V2Text } from '@/components/v2';
+import { ListNameSheet } from '@/features/bucket-list/components/list-name-sheet';
+import { OptionRow } from '@/features/bucket-list/components/option-row';
+import { itemView, KIND_FILTERS, listMeta, placesText, shareLink, type ItemView, type KindFilter } from '@/features/bucket-list/labels';
+import { inviteToEdit, listCollaborators, shareToGroup } from '@/features/bucket-list/mock';
+import { useBucketListDetail, useBucketMutations } from '@/features/bucket-list/queries';
 import { Skeleton } from '@/features/home/components/skeleton';
-import { HOME } from '@/features/home/layout';
-import { useBucketList } from '@/features/home/use-bucket-list';
-import { useUserPlace } from '@/features/home/use-user-place';
-import { api } from '@/lib/api';
 
-type Item = BucketListDetail['items'][number];
-type Sheet = 'share' | 'menu' | 'rename' | 'delete' | null;
+const B = v2BucketList;
+const SCRIM = B.coverScrim.alphas.map((a) => withAlpha(v2Colors.dark, a)) as [string, string, ...string[]];
 
-const GAP = { top: 16, closeToTitle: 30, titleToRule: 5, ruleToList: 20, cards: 20 } as const;
-
-/** Link to a list; opening it in the app comes later (see docs/ROADMAP.md). */
-const shareLink = (token: string) => `moment://bucket-list/${token}`;
+type Sheet = 'options' | 'rename' | 'delete' | null;
 
 /**
- * One bucket list (Figma 24:2120): its experiences as cards, share (24:2226)
- * and ••• (24:2474) with Rename (25:1517) and Delete (25:1723).
+ * List detail (1999:3281): the first item's photo as a cover with the name and
+ * "6 places · Shared", type pills (All, Trips, Shops, Solo pros), saved items
+ * with a lime heart to take them out, and "Start a plan" (Groups v2, Phase 8).
+ * Share and ⋮ open List options (2000:4171) with Rename (2000:4320) and Delete (2000:4438).
  */
 export default function BucketListDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const list = useBucketListDetail(id);
-  const { renameList, deleteList } = useBucketMutations();
-  const bucket = useBucketList();
-  const { place } = useUserPlace();
-  const queryClient = useQueryClient();
-
-  /** "Invite others": the list becomes a group (same name and cover), then Invite opens. Items are not copied: group likes were removed in v2. */
-  const inviteOthers = async () => {
-    const data = list.data;
-    if (!data) return;
-    try {
-      const group = await api.groups.create({
-        name: data.name.length >= 2 ? data.name : `${data.name} group`,
-        visibility: 'private',
-        isOpenToMatch: false,
-        maxMembers: 12,
-        interestTagIds: [],
-        destinationCity: place.city ?? undefined,
-        coverUrl: data.items.find((i) => i.listing)?.listing?.media[0]?.url ?? data.items.find((i) => i.business)?.business?.cover_url ?? undefined,
-      });
-      await queryClient.invalidateQueries({ queryKey: ['groups'] });
-      router.push({ pathname: '/group/[id]', params: { id: group.id, invite: '1' } });
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Couldn’t create the group');
-    }
-  };
+  const { addToList, removeFromList, renameList, deleteList, setVisibility } = useBucketMutations();
+  const people = useQuery({ queryKey: ['bucket-collaborators', id], queryFn: () => listCollaborators(id) });
+  const [kind, setKind] = useState<KindFilter>('all');
   const [sheet, setSheet] = useState<Sheet>(null);
   const close = () => setSheet(null);
 
-  const items = (list.data?.items ?? []).filter((i): i is Item & { listing: NonNullable<Item['listing']> } => Boolean(i.listing));
-  const ids = items.map((i) => i.listing.id);
-  const distances = useQuery({
-    queryKey: ['bucket-distances', place.coords?.lat, place.coords?.lng, ids],
-    queryFn: () => api.catalog.listingDistances(place.coords as { lat: number; lng: number }, ids),
-    enabled: Boolean(place.coords) && ids.length > 0,
-  });
+  const data = list.data;
+  const items = (data?.items ?? []).map(itemView).filter((v): v is ItemView => v !== null);
+  const shown = kind === 'all' ? items : items.filter((i) => i.kind === kind);
+  const count = (k: KindFilter) => (k === 'all' ? items.length : items.filter((i) => i.kind === k).length);
+  const pills = KIND_FILTERS.filter((f) => f.value === 'all' || count(f.value) > 0);
+  const cover = items[0]?.image ?? null;
+  const meta = data ? listMeta(items.length, data.visibility) : '';
 
-  const name = list.data?.name ?? '';
+  const unsave = (item: ItemView) => {
+    if (!data) return;
+    removeFromList.mutate({ listId: data.id, target: item.target });
+    showToast(`Removed from ${data.name}`, { label: 'Undo', onPress: () => addToList.mutate({ listId: data.id, target: item.target }) });
+  };
 
+  /** Share a link (2000:4284): anyone with it can view, so a private list becomes shared. */
   const share = async () => {
+    if (!data) return;
     close();
-    if (!list.data) return;
+    if (data.visibility !== 'shared') setVisibility.mutate({ listId: data.id, visibility: 'shared' });
     try {
-      await Share.share({ message: `${name} on Moment: ${shareLink(list.data.share_token)}` });
+      await Share.share({ message: `${data.name} on Moment: ${shareLink(data.share_token)}` });
     } catch {
-      showToast('Could not open sharing');
+      showToast('Couldn’t open sharing');
     }
   };
 
-  const remove = () => {
+  const invite = () => {
     close();
-    deleteList.mutate(id);
-    router.back();
-    showToast(`Deleted ${name}`);
+    void inviteToEdit(id).then((ok) => {
+      if (!ok) showToast('Inviting friends to edit is coming soon');
+    });
   };
 
-  const header = (
-    <View>
-      <Pressable onPress={() => router.back()} hitSlop={10} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
-        <Icon name="close" size={28} color="secondary" />
-      </Pressable>
-      <View style={styles.titleRow}>
-        <Text variant="h3" color="secondary" numberOfLines={1} style={styles.title} accessibilityRole="header">
-          {name}
-        </Text>
-        <Pressable onPress={() => setSheet('share')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Share list" disabled={!list.data}>
-          <Icon name="share" size={28} color="black" />
-        </Pressable>
-        <Pressable onPress={() => setSheet('menu')} hitSlop={8} accessibilityRole="button" accessibilityLabel="More options" disabled={!list.data}>
-          <Icon name="more" size={28} color="black" />
-        </Pressable>
+  const startPlan = () => {
+    void shareToGroup({ listId: id }).then((ok) => {
+      if (!ok) showToast('Planning with a group is coming soon');
+    });
+  };
+
+  const remove = () => {
+    if (!data) return;
+    deleteList.mutate(data.id);
+    close();
+    showToast(`Deleted ${data.name}`);
+    router.back();
+  };
+
+  let body;
+  if (list.isPending) {
+    body = (
+      <View style={styles.items}>
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} width="100%" height={B.itemPhoto + B.itemPadding * 2} radius={B.itemRadius} />
+        ))}
       </View>
-      <View style={styles.rule} />
-    </View>
+    );
+  } else if (list.isError) {
+    body = <EmptyState title="Couldn’t load this list" body="Check your connection and try again." action={{ label: 'Try again', onPress: () => void list.refetch() }} />;
+  } else if (items.length === 0) {
+    body = (
+      <EmptyState
+        title="Nothing saved here yet"
+        body="Tap the heart on any shop, pro or trip and pick this list."
+        action={{ label: 'Explore Moment', onPress: () => router.navigate('/home') }}
+      />
+    );
+  } else {
+    body = (
+      <>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pills} style={styles.pillsRow}>
+          {pills.map((p) => {
+            const on = p.value === kind;
+            return (
+              <Pressable
+                key={p.value}
+                onPress={() => setKind(p.value)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                style={({ pressed }) => [styles.pill, on && styles.pillOn, pressed && styles.pressed]}
+              >
+                <V2Text variant="body12Bold" color={on ? 'lime' : 'dark'}>{`${p.label} ${count(p.value)}`}</V2Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+        <View style={styles.items}>
+          {shown.map((item) => (
+            <ItemRow key={item.id} item={item} onUnsave={() => unsave(item)} />
+          ))}
+        </View>
+      </>
+    );
+  }
+
+  const topIcon = (icon: IconName, label: string, onPress: () => void) => (
+    <Pressable onPress={onPress} disabled={!data} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.circle, pressed && styles.pressed]}>
+      <Icon name={icon} size={B.topIcon} v2Color="dark" />
+    </Pressable>
   );
+  const faces = people.data ?? [];
+  const hasBar = items.length > 0;
 
   return (
     <View style={styles.screen}>
-      <FlatList
-        data={items}
-        keyExtractor={(i) => i.id}
-        renderItem={({ item }) => (
-          <ListingCard
-            listing={item.listing}
-            size="wide"
-            distanceKm={distances.data?.get(item.listing.id)}
-            saved={bucket.isSaved(item.listing.id)}
-            onPress={() => openListing(item.listing!)}
-            onToggleSaved={() => bucket.toggle(item.listing.id)}
-          />
-        )}
-        ListHeaderComponent={header}
-        ListHeaderComponentStyle={styles.headerGap}
-        ItemSeparatorComponent={Separator}
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + GAP.top, paddingBottom: insets.bottom + 24 }]}
-        refreshing={list.isRefetching}
-        onRefresh={() => void list.refetch()}
-        ListEmptyComponent={
-          list.isPending ? (
-            <Skeleton width="100%" height={HOME.card.wide.height} radius={HOME.card.radius} />
-          ) : list.isError ? (
-            <View style={styles.state}>
-              <Text variant="h4" color="secondary" align="center">
-                Couldn’t load this list
-              </Text>
-              <Button label="Try again" size="small" variant="dark" onPress={() => void list.refetch()} style={styles.stateButton} />
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: insets.bottom + (hasBar ? v2Sizes.stickyBarSpace : v2Space.screenBottom) }}
+        refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />}
+      >
+        <View style={[styles.cover, { height: B.coverHeight + insets.top }]}>
+          {cover ? <Image source={cover} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
+          <LinearGradient colors={SCRIM} locations={B.coverScrim.locations} style={StyleSheet.absoluteFill} pointerEvents="none" />
+          <V2Text variant="h2" color="textOnDark" numberOfLines={2} accessibilityRole="header">
+            {data?.name ?? ''}
+          </V2Text>
+          {data ? (
+            <View style={styles.sharedRow}>
+              {faces.length > 0 ? (
+                <View style={styles.faces}>
+                  {faces.slice(0, 3).map((p, i) => (
+                    <View key={p.id} style={[styles.face, i > 0 && styles.faceOverlap]}>
+                      {p.photo ? <Image source={p.photo} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+              <V2Text variant="body12Medium" color="textOnDark">
+                {meta}
+              </V2Text>
             </View>
-          ) : (
-            <View style={styles.state}>
-              <Text variant="h4" color="secondary" align="center">
-                Nothing saved here yet
-              </Text>
-              <Text variant="body14" color="secondaryTint2" align="center">
-                Tap the heart on any experience to add it to this list.
-              </Text>
-              <Button
-                label="Browse experiences"
-                size="small"
-                variant="dark"
-                onPress={() => router.push({ pathname: '/see-all/[section]', params: { section: 'popular' } })}
-                style={styles.stateButton}
-              />
-            </View>
-          )
-        }
-      />
-
-      {/* Share sheet (24:2226) */}
-      <BottomSheet visible={sheet === 'share'} onRequestClose={close} accessibilityLabel="Share" backgroundColor={colors.backgroundMuted}>
-        <View style={[styles.options, { paddingBottom: insets.bottom + BUCKET.sheetBottom }]}>
-          <SheetOption icon="share-link" title="Share a link" subtitle="Anyone with the link will be able to view" onPress={() => void share()} />
-          <SheetOption
-            icon="user-add"
-            title="Invite others"
-            subtitle="Inviting others will automatically convert to groups"
-            onPress={() => {
-              close();
-              void inviteOthers();
-            }}
-          />
+          ) : null}
         </View>
+        <View style={styles.content}>{body}</View>
+      </ScrollView>
+
+      <View style={[styles.topButtons, { top: insets.top + v2Space.headerTop }]} pointerEvents="box-none">
+        <BackButton />
+        <View style={styles.topRight}>
+          {topIcon('v2-share', 'Share list', () => void share())}
+          {topIcon('v2-more-vertical', 'List options', () => setSheet('options'))}
+        </View>
+      </View>
+
+      {hasBar ? (
+        <View style={styles.barWrap} pointerEvents="box-none">
+          <LinearGradient
+            pointerEvents="none"
+            colors={[withAlpha(v2Colors.bg, 0), v2Colors.bg, v2Colors.bg]}
+            locations={[0, 0.4, 1]}
+            style={[styles.fade, { height: v2Sizes.fade + Math.max(insets.bottom, v2Space.stack) }]}
+          />
+          <View style={[styles.bar, { marginBottom: Math.max(insets.bottom, v2Space.stack) }]}>
+            <View style={styles.flex}>
+              <V2Text variant="body14Bold" color="textOnDark">
+                Plan a trip from this list
+              </V2Text>
+              <V2Text variant="body12Medium" color="mutedOnDark">
+                Your group votes on the favourites
+              </V2Text>
+            </View>
+            <Pressable onPress={startPlan} accessibilityRole="button" accessibilityLabel="Start a plan" style={({ pressed }) => [styles.barKey, pressed && styles.pressed]}>
+              <V2Text variant="body14Bold" color="dark">
+                Start a plan
+              </V2Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
+      {/* List options (2000:4278) */}
+      <BottomSheet visible={sheet === 'options'} onRequestClose={close} title={data?.name} subtitle={meta}>
+        <OptionRow icon="v2-share" title="Share a link" subtitle="Anyone with the link can view" onPress={() => void share()} />
+        <OptionRow icon="v2-users" title="Invite to edit" subtitle="Friends can add and remove places" onPress={invite} />
+        <OptionRow icon="v2-pencil" title="Rename list" onPress={() => setSheet('rename')} />
+        <OptionRow icon="v2-trash" title="Delete list" onPress={() => setSheet('delete')} destructive />
       </BottomSheet>
 
-      {/* ••• menu (24:2474) */}
-      <BottomSheet visible={sheet === 'menu'} onRequestClose={close} accessibilityLabel="List options" backgroundColor={colors.backgroundMuted}>
-        <View style={[styles.options, { paddingBottom: insets.bottom + BUCKET.sheetBottom }]}>
-          <SheetOption icon="file-edit" title="Edit" onPress={() => setSheet('rename')} />
-          <SheetOption icon="trash" title="Delete" onPress={() => setSheet('delete')} />
-        </View>
-      </BottomSheet>
-
-      {/* Rename (25:1517) */}
-      <NameSheet
+      {/* Rename (2000:4427) */}
+      <ListNameSheet
         visible={sheet === 'rename'}
-        title="Rename"
-        placeholder="Enter your new name"
-        submitLabel="Save"
-        initialName={name}
-        onSubmit={(next) => {
+        mode="rename"
+        initialName={data?.name ?? ''}
+        onSubmit={(name) => {
+          if (data && name !== data.name) renameList.mutate({ listId: data.id, name });
           close();
-          if (next !== name) renameList.mutate({ listId: id, name: next });
         }}
-        onClose={close}
+        onClose={() => setSheet('options')}
       />
 
-      {/* Delete confirm (25:1723) */}
-      <BottomSheet visible={sheet === 'delete'} onRequestClose={close} accessibilityLabel="Delete this bucketlist?" backgroundColor={colors.backgroundMuted}>
-        <View style={[styles.confirm, { paddingBottom: insets.bottom + 18 }]}>
-          <Text variant="h3" color="secondary" align="center" style={styles.confirmTitle} accessibilityRole="header">
-            Are you sure you want to delete this bucketlist?
-          </Text>
-          <Text variant="body15" weight="medium" color="secondaryTint2" align="center" style={styles.confirmBody}>
-            You won’t be able to get back the list view again once you delete.
-          </Text>
-          <Button label="Yes, Delete" variant="danger" onPress={remove} style={styles.deleteButton} />
-          <Button label="No, Wait" variant="muted" onPress={close} style={styles.waitButton} />
+      {/* Delete (2000:4545) */}
+      <BottomSheet visible={sheet === 'delete'} onRequestClose={() => setSheet('options')} accessibilityLabel="Delete this list?">
+        <View style={styles.center}>
+          <View style={styles.trash}>
+            <Icon name="v2-trash" size={B.deleteIcon} v2Color="orangeText" />
+          </View>
+          <V2Text variant="h3" color="dark" align="center" accessibilityRole="header">
+            Delete this list?
+          </V2Text>
+          <V2Text variant="body14Medium" color="muted" align="center">
+            {`The ${placesText(items.length)} in it stay on Moment.${data?.visibility === 'shared' ? ' People you shared it with lose access too.' : ''}`}
+          </V2Text>
         </View>
+        <Button label="Delete list" variant="orange" onPress={remove} loading={deleteList.isPending} />
+        <Button label="Keep it" variant="grey" onPress={() => setSheet('options')} />
       </BottomSheet>
     </View>
   );
 }
 
-function Separator() {
-  return <View style={{ height: GAP.cards }} />;
+/** Saved item (1999:3345): 84pt photo, title, "Shop · F-6, Islamabad", price and rating, lime heart. */
+function ItemRow({ item, onUnsave }: { item: ItemView; onUnsave: () => void }) {
+  return (
+    <Pressable
+      onPress={item.open}
+      accessibilityRole="button"
+      accessibilityLabel={[item.title, item.subtitle, item.price, item.rating ? `rated ${item.rating}` : null].filter(Boolean).join(', ')}
+      style={({ pressed }) => [styles.item, pressed && styles.pressed]}
+    >
+      <View style={styles.itemPhoto}>{item.image ? <Image source={item.image} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}</View>
+      <View style={styles.itemText}>
+        <V2Text variant="body15Bold" color="dark" numberOfLines={1}>
+          {item.title}
+        </V2Text>
+        <V2Text variant="body12Medium" color="muted" numberOfLines={1}>
+          {item.subtitle}
+        </V2Text>
+        {item.price || item.rating ? (
+          <View style={styles.priceRow}>
+            {item.price ? (
+              <V2Text variant="body14Bold" color="dark">
+                {item.price}
+              </V2Text>
+            ) : null}
+            {item.rating ? (
+              <View style={styles.rating}>
+                <Icon name="v2-star-solid" size={B.star} v2Color="orange" />
+                <V2Text variant="body12Bold" color="dark">
+                  {item.rating}
+                </V2Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+      <Pressable onPress={onUnsave} hitSlop={6} accessibilityRole="button" accessibilityLabel={`Remove ${item.title} from this list`} style={({ pressed }) => pressed && styles.pressed}>
+        <HeartCircle saved />
+      </Pressable>
+    </Pressable>
+  );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.backgroundMuted,
+  screen: { flex: 1, backgroundColor: v2Colors.bg },
+  flex: { flex: 1 },
+  pressed: { opacity: v2Opacity.pressed },
+  cover: {
+    justifyContent: 'flex-end',
+    gap: B.coverTitleGap,
+    paddingHorizontal: v2Space.screenX,
+    paddingBottom: B.coverPadding,
+    backgroundColor: v2Colors.dark,
+    overflow: 'hidden',
   },
-  content: {
-    flexGrow: 1,
-    paddingHorizontal: BUCKET.inset,
+  sharedRow: { flexDirection: 'row', alignItems: 'center', gap: B.faceGap },
+  faces: { flexDirection: 'row' },
+  face: {
+    width: B.face,
+    height: B.face,
+    borderRadius: v2Radii.round,
+    borderWidth: v2Sizes.avatarBorder,
+    borderColor: v2Colors.card,
+    overflow: 'hidden',
+    backgroundColor: v2Colors.bg,
   },
-  close: {
-    alignSelf: 'flex-start',
+  faceOverlap: { marginLeft: -v2Sizes.avatarOverlap },
+  topButtons: { position: 'absolute', left: v2Space.screenX, right: v2Space.screenX, flexDirection: 'row', justifyContent: 'space-between' },
+  topRight: { flexDirection: 'row', gap: B.topGap },
+  circle: {
+    width: v2Sizes.backButton,
+    height: v2Sizes.backButton,
+    borderRadius: v2Radii.round,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: v2Colors.card,
   },
-  // Figma: share at x 333 and ••• at x 381 (28pt each, 20pt apart), level with the title.
-  titleRow: {
-    marginTop: GAP.closeToTitle,
+  content: { paddingHorizontal: v2Space.screenX, paddingTop: B.coverToPills },
+  pillsRow: { marginHorizontal: -v2Space.screenX, marginBottom: B.itemGap },
+  pills: { gap: B.pillGap, paddingHorizontal: v2Space.screenX },
+  pill: { paddingHorizontal: B.pillX, paddingVertical: B.pillY, borderRadius: v2Radii.pill, backgroundColor: v2Colors.card },
+  pillOn: { backgroundColor: v2Colors.dark },
+  items: { gap: B.itemGap },
+  item: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 20,
+    gap: B.itemGap,
+    padding: B.itemPadding,
+    borderRadius: B.itemRadius,
+    backgroundColor: v2Colors.card,
   },
-  title: {
-    flex: 1,
-  },
-  rule: {
-    marginTop: GAP.titleToRule,
-    height: 1,
-    backgroundColor: colors.divider,
-  },
-  headerGap: {
-    marginBottom: GAP.ruleToList,
-  },
-  state: {
+  itemPhoto: { width: B.itemPhoto, height: B.itemPhoto, borderRadius: B.itemPhotoRadius, overflow: 'hidden', backgroundColor: v2Colors.bg },
+  itemText: { flex: 1, gap: B.itemTextGap },
+  priceRow: { flexDirection: 'row', alignItems: 'center', gap: B.priceGap },
+  rating: { flexDirection: 'row', alignItems: 'center', gap: B.starGap },
+  barWrap: { position: 'absolute', left: 0, right: 0, bottom: 0, justifyContent: 'flex-end' },
+  fade: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  bar: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingTop: 60,
-    paddingHorizontal: 20,
+    gap: B.itemGap,
+    marginHorizontal: v2Space.screenX,
+    paddingHorizontal: B.barX,
+    paddingVertical: B.barY,
+    borderRadius: B.barRadius,
+    backgroundColor: v2Colors.dark,
   },
-  stateButton: {
-    marginTop: 14,
-    alignSelf: 'center',
-  },
-  options: {
-    paddingTop: BUCKET.sheetTop,
-    paddingHorizontal: BUCKET.inset,
-    gap: BUCKET.option.gap,
-  },
-  // Figma 25:1723: title 28pt below the top, body 11pt below, buttons 33pt and 32pt apart.
-  confirm: {
-    paddingTop: 28,
-    paddingHorizontal: BUCKET.inset,
-  },
-  confirmTitle: {
-    alignSelf: 'center',
-    maxWidth: 306,
-  },
-  confirmBody: {
-    marginTop: 11,
-    alignSelf: 'center',
-    maxWidth: 267,
-  },
-  deleteButton: {
-    marginTop: 33,
-  },
-  waitButton: {
-    marginTop: 32,
+  barKey: { paddingHorizontal: B.barKeyX, paddingVertical: B.barKeyY, borderRadius: v2Radii.tile, backgroundColor: v2Colors.lime },
+  center: { alignItems: 'center', gap: B.centerGap },
+  trash: {
+    width: B.deleteCircle,
+    height: B.deleteCircle,
+    borderRadius: v2Radii.round,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: v2Colors.orangeSoft,
   },
 });

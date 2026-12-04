@@ -597,6 +597,7 @@ export type Database = {
           share_token: string;
           updated_at: string;
           user_id: string;
+          visibility: string;
         };
         ComputedFields: never;
         Insert: {
@@ -606,6 +607,7 @@ export type Database = {
           share_token?: string;
           updated_at?: string;
           user_id: string;
+          visibility?: string;
         };
         Update: {
           created_at?: string;
@@ -614,6 +616,7 @@ export type Database = {
           share_token?: string;
           updated_at?: string;
           user_id?: string;
+          visibility?: string;
         };
         Relationships: [];
       };

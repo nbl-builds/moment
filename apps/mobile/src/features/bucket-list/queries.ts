@@ -1,3 +1,4 @@
+import type { BucketListVisibility } from '@moment/shared';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { showToast } from '@/components/toast';
 import { useSession } from '@/features/auth/use-session';
@@ -126,7 +127,6 @@ export function useBucketMutations() {
       target.kind === 'listing' ? api.bucketList.removeListing(listId, target.id) : api.bucketList.removeBusiness(listId, target.id),
     onMutate: async ({ listId, target }) => {
       const prev = await snapshot(qc, userId);
-      const listingId = target.id;
       editSaved(
         qc,
         userId,
@@ -139,7 +139,7 @@ export function useBucketMutations() {
       );
       editLists(qc, userId, (rows) => rows.map((r) => (r.id === listId ? { ...r, itemCount: Math.max(0, r.itemCount - 1) } : r)));
       qc.setQueryData<BucketListDetail>(bucketKeys.list(userId, listId), (d) =>
-        d ? { ...d, items: d.items.filter((i) => i.listing?.id !== listingId) } : d,
+        d ? { ...d, items: d.items.filter((i) => (target.kind === 'listing' ? i.listing?.id : i.business?.id) !== target.id) } : d,
       );
       return prev;
     },
@@ -150,10 +150,10 @@ export function useBucketMutations() {
     onSettled: settle,
   });
 
-  /** "Give it a name" -> Create Now: makes the list and saves the listing in it. */
+  /** New list sheet (2000:3690) from a heart: makes the list and saves the item in it. */
   const createAndAdd = useMutation({
-    mutationFn: async ({ name, target }: { name: string; target: SaveTarget }) => {
-      const list = await api.bucketList.createList({ name });
+    mutationFn: async ({ name, visibility, target }: { name: string; visibility: BucketListVisibility; target: SaveTarget }) => {
+      const list = await api.bucketList.createList({ name, visibility });
       await api.bucketList.addItem({ bucketListId: list.id, ...itemFor(target) });
       return list;
     },
@@ -165,6 +165,29 @@ export function useBucketMutations() {
     onError: (_e, _v, prev) => {
       restore(qc, prev);
       failed('Could not create the list')();
+    },
+    onSettled: settle,
+  });
+
+  /** New list from the Lists screen, with nothing in it yet. */
+  const createList = useMutation({
+    mutationFn: ({ name, visibility }: { name: string; visibility: BucketListVisibility }) => api.bucketList.createList({ name, visibility }),
+    onError: failed('Could not create the list'),
+    onSettled: settle,
+  });
+
+  /** Only me or Shared (sharing a link makes a list shared). */
+  const setVisibility = useMutation({
+    mutationFn: ({ listId, visibility }: { listId: string; visibility: BucketListVisibility }) => api.bucketList.setVisibility(listId, visibility),
+    onMutate: async ({ listId, visibility }) => {
+      const prev = await snapshot(qc, userId);
+      editLists(qc, userId, (rows) => rows.map((r) => (r.id === listId ? { ...r, visibility } : r)));
+      qc.setQueryData<BucketListDetail>(bucketKeys.list(userId, listId), (d) => (d ? { ...d, visibility } : d));
+      return prev;
+    },
+    onError: (_e, _v, prev) => {
+      restore(qc, prev);
+      failed('Could not share the list')();
     },
     onSettled: settle,
   });
@@ -207,5 +230,5 @@ export function useBucketMutations() {
     onSettled: settle,
   });
 
-  return { addToList, removeFromList, createAndAdd, renameList, deleteList };
+  return { addToList, removeFromList, createAndAdd, createList, setVisibility, renameList, deleteList };
 }

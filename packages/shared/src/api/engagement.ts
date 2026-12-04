@@ -1,5 +1,5 @@
 import { toGeoPoint } from '../types';
-import type { BucketListItemForm, BucketListNameForm, RecommendPlace } from '../validation/discovery';
+import type { BucketListItemForm, BucketListNameForm, BucketListVisibility, RecommendPlace } from '../validation/discovery';
 import type { ReviewForm } from '../validation/social';
 import { LISTING_CARD_SELECT } from './catalog';
 import { ApiError, requireUserId, unwrap, unwrapRequired, type MomentSupabaseClient } from './errors';
@@ -14,52 +14,71 @@ export function createEngagementApi(db: MomentSupabaseClient) {
      * is in any of them.
      */
     bucketList: {
-      /** All my lists, newest first, with item count and the first item's photo for the thumbnail. */
+      /** All my lists, newest first, with item count and the first three items' photos for the collage. */
       lists: async () => {
         const userId = await requireUserId(db);
         const rows = await unwrap(
           db
             .from('bucket_lists')
             .select(
-              `id, name, share_token, created_at, updated_at,
+              `id, name, visibility, share_token, created_at, updated_at,
               count:bucket_list_items(count),
               first:bucket_list_items(created_at, listing:listings(media:listing_media(url, sort_order)), business:businesses(cover_url, logo_url))`,
             )
             .eq('user_id', userId)
             .order('created_at', { ascending: false })
             .order('created_at', { referencedTable: 'first', ascending: true })
-            .limit(1, { referencedTable: 'first' }),
+            .limit(3, { referencedTable: 'first' }),
         );
         return rows.map(({ count, first, ...list }) => {
-          const item = first[0];
-          const media = [...(item?.listing?.media ?? [])].sort((a, b) => a.sort_order - b.sort_order);
+          const photos = first
+            .map((item) => {
+              const media = [...(item.listing?.media ?? [])].sort((a, b) => a.sort_order - b.sort_order);
+              return media[0]?.url ?? item.business?.cover_url ?? item.business?.logo_url ?? null;
+            })
+            .filter((url): url is string => url !== null);
           return {
             ...list,
+            visibility: list.visibility as BucketListVisibility,
             itemCount: count[0]?.count ?? 0,
-            thumbnailUrl: media[0]?.url ?? item?.business?.cover_url ?? item?.business?.logo_url ?? null,
+            photos,
+            thumbnailUrl: photos[0] ?? null,
           };
         });
       },
 
-      /** One list with its items (listing cards), oldest first. */
-      getList: (listId: string) =>
-        unwrapRequired(
+      /** One list with its items (listing cards or businesses), oldest first. */
+      getList: async (listId: string) => {
+        const list = await unwrapRequired(
           db
             .from('bucket_lists')
             .select(
-              `id, name, share_token, created_at, updated_at,
-              items:bucket_list_items(id, note, created_at, listing:listings(${LISTING_CARD_SELECT}), business:businesses(id, slug, name, logo_url, cover_url, rating_avg, rating_count))`,
+              `id, name, visibility, share_token, created_at, updated_at,
+              items:bucket_list_items(id, note, created_at, listing:listings(${LISTING_CARD_SELECT}),
+                business:businesses(id, slug, name, logo_url, cover_url, rating_avg, rating_count, provider_type, locations:business_locations(area, city, is_primary)))`,
             )
             .eq('id', listId)
             .order('created_at', { referencedTable: 'bucket_list_items', ascending: true })
             .maybeSingle(),
           'Bucket list',
-        ),
-
-      createList: async (form: BucketListNameForm) => {
-        const userId = await requireUserId(db);
-        return unwrap(db.from('bucket_lists').insert({ user_id: userId, name: form.name }).select('id, name, share_token, created_at, updated_at').single());
+        );
+        return { ...list, visibility: list.visibility as BucketListVisibility };
       },
+
+      createList: async (form: BucketListNameForm & { visibility?: BucketListVisibility }) => {
+        const userId = await requireUserId(db);
+        return unwrap(
+          db
+            .from('bucket_lists')
+            .insert({ user_id: userId, name: form.name, visibility: form.visibility ?? 'private' })
+            .select('id, name, visibility, share_token, created_at, updated_at')
+            .single(),
+        );
+      },
+
+      /** "Only me" or "Shared". Sharing a link makes a list shared. */
+      setVisibility: (listId: string, visibility: BucketListVisibility) =>
+        unwrap(db.from('bucket_lists').update({ visibility }).eq('id', listId).select('id, visibility').single()),
 
       renameList: (listId: string, form: BucketListNameForm) =>
         unwrap(db.from('bucket_lists').update({ name: form.name }).eq('id', listId).select('id, name').single()),

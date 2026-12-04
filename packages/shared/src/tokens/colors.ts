@@ -104,6 +104,7 @@ export const palette = {
   v2ErrorBorder: '#F27333', // OTP cell error border (2008:3238)
   v2SocialBorder: '#E0E3E5', // Apple / Google / Email buttons (Login to book 2009:3958)
   v2DisabledBorder: '#D9D9D9', // disabled stepper button border (Guests sheet 1994:3987)
+  v2DashedBorder: '#BFC4C7', // dashed "New list" tile (Bucket List 1999:3162)
   // Adventure Quiz thermometer illustration (20:2453)
   thermometerBlue: '#2979C1',
   thermometerGrey: '#EAEAEA',
