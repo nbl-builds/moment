@@ -464,7 +464,7 @@ export default function BusinessScreen() {
         <BackButton />
         <View style={styles.topRight}>
           <Pressable
-            onPress={() => bucket.openForBusiness(biz.id)}
+            onPress={() => bucket.openForBusiness(biz.id, { name: biz.name, subtitle, image: biz.logo_url ?? biz.cover_url })}
             accessibilityRole="button"
             accessibilityLabel={savedHere ? 'Saved to your bucket list' : 'Save to bucket list'}
             style={({ pressed }) => pressed && styles.pressed}

@@ -118,7 +118,7 @@ export default function SearchResultsScreen() {
         {...card}
         saved={bucket.isSaved(item.id)}
         onPress={() => openResult(item)}
-        onToggleSaved={() => bucket.toggle(item.id)}
+        onToggleSaved={() => bucket.toggle(item.id, { name: card.title, subtitle: card.subtitle, image: card.image })}
       />
     );
   };

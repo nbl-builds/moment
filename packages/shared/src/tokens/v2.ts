@@ -47,6 +47,8 @@ export const v2Colors = {
   disabledBorder: palette.v2DisabledBorder,
   /** Outlined social buttons (Login to book 2009:3958). */
   socialBorder: palette.v2SocialBorder,
+  /** Dashed outline of the "New list" tile (Bucket List 1999:3162). */
+  dashedBorder: palette.v2DashedBorder,
 } as const;
 
 export type V2ColorToken = keyof typeof v2Colors;
@@ -862,4 +864,97 @@ export const v2Bookings = {
   composer: 48,
   composerGap: 10,
   composerMaxHeight: 120,
+} as const;
+
+/**
+ * v2 Bucket List (Lists 1999:3162, Empty 1999:3240, List detail 1999:3281 and
+ * the save, options, rename and delete sheets 2000:3180 ... 2000:4438).
+ * Positions are measured in the 428 x 926 frame (44pt status bar).
+ */
+export const v2BucketList = {
+  /** Lists: subtitle (y150) to the grid (y196); title to the empty card (y176). */
+  titleToGrid: 25,
+  titleToEmpty: 30,
+  /** Empty card: 24 / 32 padding. */
+  emptyX: 24,
+  emptyY: 32,
+  /** Grid: two cards 12 apart, rows 16 apart; photos 8 above the name. */
+  colGap: 12,
+  rowGap: 16,
+  cardGap: 8,
+  /** Collage: 188 tall, 4 between photos; the side column is 64 wide (two 92pt photos). */
+  collageHeight: 188,
+  collageGap: 4,
+  collageSide: 64,
+  /** New list tile: 44pt lime circle with a 22pt plus, 10 above the label. */
+  newTileGap: 10,
+  newCircle: 44,
+  plusIcon: 22,
+  /** "Plan it with your crew" dark card: 18 padding, 12 gap; lime Share key 14 / 10, radius 14. */
+  planPadding: 18,
+  planGap: 12,
+  keyX: 14,
+  keyY: 10,
+  /** Empty art: three 84 x 104 photos, 3pt white border, radius 18, overlapping 18, outer ones turned 8 degrees. */
+  artWidth: 84,
+  artHeight: 104,
+  artBorder: 3,
+  artRadius: 18,
+  artOverlap: 18,
+  artTilt: 8,
+  /** Lime heart circles: empty 48 (24 icon), Saved sheet 64 (30 icon). */
+  emptyHeart: 48,
+  emptyHeartIcon: 24,
+  savedHeart: 64,
+  savedHeartIcon: 30,
+  /** List detail cover: 320 tall in the frame (276 below the status bar); scrim clear at 30% to dark 85%. */
+  coverHeight: 276,
+  coverScrim: { alphas: [0, 0, 0.85] as const, locations: [0, 0.3, 1] as const },
+  coverPadding: 32,
+  /** Title to the shared-with row; 26pt faces with a 2pt white border, 8 to the caption. */
+  coverTitleGap: 8,
+  face: 26,
+  faceGap: 8,
+  /** Top buttons: 44pt white circles with 22pt icons, 12 apart. */
+  topIcon: 22,
+  topGap: 12,
+  /** Cover to the type pills; pills 12 / 7, radius 20, 8 apart; 12 to the first item. */
+  coverToPills: 20,
+  pillX: 12,
+  pillY: 7,
+  pillGap: 8,
+  /** Item rows: white, radius 20, 10 padding, 12 gap; 84pt photo (radius 14); 12 apart. */
+  itemRadius: 20,
+  itemPadding: 10,
+  itemGap: 12,
+  itemPhoto: 84,
+  itemPhotoRadius: 14,
+  itemTextGap: 4,
+  /** Price then star and rating: star 12, 3 to the rating, 8 after the price. */
+  star: 12,
+  starGap: 3,
+  priceGap: 8,
+  /** Sticky "Start a plan" bar: radius 22, 16 / 12; lime key 16 / 12, radius 14. */
+  barRadius: 22,
+  barX: 16,
+  barY: 12,
+  barKeyX: 16,
+  barKeyY: 12,
+  /** Sheets: header photo 56 (radius 14); option rows grey, radius 18, 14 padding, 12 gap, 40pt white circle, 20pt icon. */
+  headerPhoto: 56,
+  headerPhotoRadius: 14,
+  optionPadding: 14,
+  optionGap: 12,
+  optionCircle: 40,
+  optionIcon: 20,
+  optionTextGap: 2,
+  /** Pick a list rows: 10 padding, 48pt photo (radius 12). */
+  pickPadding: 10,
+  pickPhoto: 48,
+  pickPhotoRadius: 12,
+  /** Saved and Delete sheets: 12 between the centred lines; 10 between side-by-side buttons. */
+  centerGap: 12,
+  buttonGap: 10,
+  deleteCircle: 64,
+  deleteIcon: 28,
 } as const;

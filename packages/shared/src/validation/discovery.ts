@@ -79,11 +79,15 @@ export const recommendPlaceSchema = z.object({
 export type RecommendPlaceInput = z.input<typeof recommendPlaceSchema>;
 export type RecommendPlace = z.output<typeof recommendPlaceSchema>;
 
-/** "Give it a name" / "Rename" (Figma 24:1444, 25:1517). */
+/** "New list" / "Rename list" (App Design 2 2000:3690, 2000:4320). */
 export const bucketListNameSchema = z.object({
   name: requiredText('Name', { max: LIMITS.bucketListName }),
 });
 export type BucketListNameForm = z.output<typeof bucketListNameSchema>;
+
+/** Who can see a list: "Only me" or "Shared" (New list 2000:3690). */
+export const bucketListVisibilitySchema = z.enum(['private', 'shared']);
+export type BucketListVisibility = z.output<typeof bucketListVisibilitySchema>;
 
 /** Saving to a bucket list: exactly one of a listing or a business. */
 export const bucketListItemSchema = z

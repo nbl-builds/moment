@@ -64,6 +64,12 @@ export const icons = {
   'v2-heart': { source: require('../../../assets/icons/v2-heart.svg') },
   /** Figma: "Huge-icon/interface/outline/share" (Business details 1990:4023). */
   'v2-share': { source: require('../../../assets/icons/v2-share.svg') },
+  /** Figma: "huge-icon/education/outline/pencil" (List options, Rename list 2000:4307). */
+  'v2-pencil': { source: require('../../../assets/icons/v2-pencil.svg') },
+  /** Figma: "Huge-icon/interface/outline/trash" (Delete list 2000:4314 / 4549). */
+  'v2-trash': { source: require('../../../assets/icons/v2-trash.svg') },
+  /** Figma: "Huge-icon/interface/outline/more-vertical" (List detail 1999:3281). */
+  'v2-more-vertical': { source: require('../../../assets/icons/v2-more-vertical.svg') },
   /** Figma: "Icon/Solid/Search". */
   'v2-search': { source: require('../../../assets/icons/v2-search.svg') },
   /** Figma: "Icon/Solid/Filter". */

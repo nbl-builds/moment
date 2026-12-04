@@ -1,221 +1,247 @@
-import { colors, formatShortDateTime } from '@moment/shared';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { v2BucketList, v2Colors, v2Opacity, v2Radii, type BucketListVisibility } from '@moment/shared';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BottomSheet } from '@/components/bottom-sheet';
 import { showToast } from '@/components/toast';
-import { Button, Icon, Text } from '@/components/ui';
+import { Icon } from '@/components/ui';
+import { BottomSheet, Button, RadioRow, V2Text } from '@/components/v2';
 import { useLoginSheet } from '@/features/auth/login-sheet-provider';
-import { ListThumbnail } from './components/list-thumbnail';
-import { NameSheet } from './components/name-sheet';
-import { BUCKET } from './layout';
+import { api } from '@/lib/api';
+import { ListNameSheet } from './components/list-name-sheet';
+import { OptionRow } from './components/option-row';
+import { placesText } from './labels';
+import { shareToGroup } from './mock';
 import { useBucketLists, useBucketMutations, useSavedListings, type SaveTarget } from './queries';
 
-// Saving from a heart (Figma 24:1225 -> 24:1444 -> 24:1667):
-// "Your Bucketlist" picker -> "Give it a name" -> first-save sheet. The old
-// actions sheet with "Add to Groups" (group likes) was removed in v2; groups
-// get Suggestions instead (Phase 9).
+const B = v2BucketList;
 
-type Step = 'picker' | 'name' | 'first' | null;
+// Save flow (App Design 2): a heart opens "choose" (2000:3180), then "Save to a
+// list" (2000:3435) or "New list" (2000:3690), ending on "Saved" (2000:3933).
+// Guests get the Login to save sheet. "Suggest to a group" waits for Groups v2
+// (Phase 8) and says so.
 
-/** Shown once per device: the very first save gets the "Ohhh, your first item here!" sheet. */
-const FIRST_SAVE_KEY = 'moment.bucketFirstSaveSeen';
+type Step = 'choose' | 'pick' | 'new' | 'saved' | null;
+
+/** What the choose sheet shows at the top: the item's photo, name and "Salon · F-7 Markaz, Islamabad". */
+export interface SavePreview {
+  name: string;
+  subtitle?: string | null;
+  image?: string | null;
+}
 
 interface BucketSheetsValue {
-  /** Heart tapped on a listing: guests get the login sheet. */
-  openForListing: (listingId: string) => void;
-  /** Heart on a business page. */
-  openForBusiness: (businessId: string) => void;
+  /** Heart on a service, trip or result card. */
+  openForListing: (listingId: string, preview?: SavePreview) => void;
+  /** Heart on a business or solo pro page. */
+  openForBusiness: (businessId: string, preview?: SavePreview) => void;
+  /** "New list" on the Lists screen: makes an empty list. */
+  openNewList: () => void;
 }
 
 const Ctx = createContext<BucketSheetsValue | null>(null);
 
 export function BucketSheetsProvider({ children }: { children: ReactNode }) {
-  const insets = useSafeAreaInsets();
   const { openLoginSheet } = useLoginSheet();
   const saved = useSavedListings();
   const lists = useBucketLists();
-  const { addToList, removeFromList, createAndAdd } = useBucketMutations();
+  const { addToList, removeFromList, createAndAdd, createList } = useBucketMutations();
 
   const [step, setStep] = useState<Step>(null);
   const [target, setTarget] = useState<SaveTarget | null>(null);
-  /** Heart already filled: the picker stays open for more ticks instead of finishing on the first save. */
-  const [pickerOnly, setPickerOnly] = useState(false);
-  const [firstListId, setFirstListId] = useState<string | null>(null);
+  const [preview, setPreview] = useState<SavePreview | null>(null);
+  /** The list chosen on "Save to a list"; null follows the default. */
+  const [picked, setPicked] = useState<string | null>(null);
+  const [done, setDone] = useState<{ id: string; name: string } | null>(null);
 
   const close = useCallback(() => setStep(null), []);
 
   const open = useCallback(
-    (t: SaveTarget) => {
+    (t: SaveTarget, p?: SavePreview) => {
       if (!saved.signedIn) {
         openLoginSheet({ reason: 'save' });
         return;
       }
       setTarget(t);
-      setPickerOnly(saved.isTargetSaved(t));
-      setStep('picker');
+      setPreview(p ?? null);
+      setPicked(null);
+      setStep('choose');
     },
     [saved, openLoginSheet],
   );
+  const openNewList = useCallback(() => {
+    if (!saved.signedIn) {
+      openLoginSheet({ reason: 'save' });
+      return;
+    }
+    setTarget(null);
+    setStep('new');
+  }, [saved, openLoginSheet]);
+
   const value = useMemo(
     () => ({
-      openForListing: (id: string) => open({ kind: 'listing', id }),
-      openForBusiness: (id: string) => open({ kind: 'business', id }),
+      openForListing: (id: string, p?: SavePreview) => open({ kind: 'listing', id }, p),
+      openForBusiness: (id: string, p?: SavePreview) => open({ kind: 'business', id }, p),
+      openNewList,
     }),
-    [open],
+    [open, openNewList],
   );
 
   const viewList = (listId: string) => router.push({ pathname: '/bucket-list/[id]', params: { id: listId } });
 
-  /** After a save: the first one ever gets its own sheet, the rest a toast with "View". */
-  const afterSave = async (listId: string, name: string, wasEmpty: boolean) => {
-    let firstEver = false;
-    if (wasEmpty) {
-      try {
-        firstEver = (await AsyncStorage.getItem(FIRST_SAVE_KEY)) === null;
-        await AsyncStorage.setItem(FIRST_SAVE_KEY, '1');
-      } catch {
-        firstEver = false;
-      }
-    }
-    if (firstEver) {
-      setFirstListId(listId);
-      setStep('first');
-    } else {
-      setStep(null);
-      showToast(`Saved to ${name}`, { label: 'View', onPress: () => viewList(listId) });
-    }
+  const rows = lists.data ?? [];
+  const holding = target ? saved.listsForTarget(target) : [];
+  /** Default pick: the list that already holds it, else the newest list. */
+  const chosen = picked ?? holding[0] ?? rows[0]?.id ?? null;
+  const chosenRow = rows.find((r) => r.id === chosen);
+  const removing = chosen !== null && holding.includes(chosen);
+
+  const addToBucket = () => {
+    if (lists.isSuccess && rows.length === 0) setStep('new');
+    else setStep('pick');
   };
 
-  const toggleInList = (listId: string, name: string) => {
-    if (!target) return;
-    const inList = saved.listsForTarget(target).includes(listId);
-    if (inList) {
-      removeFromList.mutate({ listId, target });
+  const suggest = () => {
+    void shareToGroup({}).then((ok) => {
+      if (!ok) showToast('Suggesting to a group is coming soon');
+    });
+  };
+
+  const saveToPicked = () => {
+    if (!target || !chosenRow) return;
+    if (removing) {
+      removeFromList.mutate({ listId: chosenRow.id, target });
+      setStep(null);
+      showToast(`Removed from ${chosenRow.name}`);
       return;
     }
-    const wasEmpty = !saved.hasAnySaved();
-    addToList.mutate({ listId, target });
-    // Saving from the actions sheet finishes the flow; with a filled heart the picker stays open for more ticks.
-    if (!pickerOnly) void afterSave(listId, name, wasEmpty);
+    addToList.mutate({ listId: chosenRow.id, target });
+    setDone({ id: chosenRow.id, name: chosenRow.name });
+    setStep('saved');
   };
 
-  const create = (name: string) => {
-    if (!target) return;
-    const wasEmpty = !saved.hasAnySaved();
+  const create = (name: string, visibility: BucketListVisibility) => {
+    if (!target) {
+      createList.mutate(
+        { name, visibility },
+        {
+          onSuccess: (list) => {
+            setStep(null);
+            showToast(`Created ${list.name}`, { label: 'View', onPress: () => viewList(list.id) });
+          },
+        },
+      );
+      return;
+    }
     createAndAdd.mutate(
-      { name, target },
-      { onSuccess: (list) => void afterSave(list.id, list.name, wasEmpty) },
+      { name, visibility, target },
+      {
+        onSuccess: (list) => {
+          setDone({ id: list.id, name: list.name });
+          setStep('saved');
+        },
+      },
     );
   };
 
-  const ticked = target ? saved.listsForTarget(target) : [];
-  const sheetBottom = insets.bottom + BUCKET.sheetBottom;
+  const photo = api.media.url(preview?.image ?? null);
 
   return (
     <Ctx.Provider value={value}>
       {children}
 
-      {/* "Your Bucketlist" picker (24:1225) */}
-      <BottomSheet
-        visible={step === 'picker'}
-        onRequestClose={close}
-        accessibilityLabel="Your Bucketlist"
-        backgroundColor={colors.backgroundMuted}
-      >
-        <View style={[styles.picker, { paddingBottom: sheetBottom + 16 }]}>
-          <View style={styles.pickerHeader}>
-            <Pressable
-              onPress={close}
-              hitSlop={10}
-              style={styles.pickerBack}
-              accessibilityRole="button"
-              accessibilityLabel="Close"
-            >
-              <Icon name="chevron-left" size={28} color="black" />
-            </Pressable>
-            <Text variant="h4" color="secondary" align="center" accessibilityRole="header">
-              Your Bucketlist
-            </Text>
+      {/* Save: choose (2000:3404) */}
+      <BottomSheet visible={step === 'choose'} onRequestClose={close} accessibilityLabel="Save">
+        {preview ? (
+          <View style={styles.header}>
+            <View style={styles.headerPhoto}>{photo ? <Image source={photo} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>
+            <View style={styles.flex}>
+              <V2Text variant="body16Bold" color="dark" numberOfLines={1}>
+                {preview.name}
+              </V2Text>
+              {preview.subtitle ? (
+                <V2Text variant="body12Medium" color="muted" numberOfLines={1}>
+                  {preview.subtitle}
+                </V2Text>
+              ) : null}
+            </View>
           </View>
-
-          <Pressable
-            onPress={() => setStep('name')}
-            style={({ pressed }) => [styles.create, pressed && styles.pressed]}
-            accessibilityRole="button"
-            accessibilityLabel="Create a new bucketlist"
-          >
-            <Icon name="plus" size={28} color="secondary" />
-            <Text variant="subText16" weight="bold" color="secondary">
-              Create a new bucketlist
-            </Text>
-          </Pressable>
-
-          <View style={styles.rows}>
-            {lists.isPending && <ActivityIndicator color={colors.secondary} style={styles.loading} />}
-            {(lists.data ?? []).map((list) => {
-              const inList = ticked.includes(list.id);
-              return (
-                <Pressable
-                  key={list.id}
-                  onPress={() => toggleInList(list.id, list.name)}
-                  style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: inList }}
-                  accessibilityLabel={list.name}
-                >
-                  <ListThumbnail url={list.thumbnailUrl} size={BUCKET.picker.thumb} radius={12} />
-                  <View style={styles.rowText}>
-                    <Text variant="body18" weight="bold" color="secondary" numberOfLines={1}>
-                      {list.name}
-                    </Text>
-                    <Text variant="body12" weight="medium" color="secondaryTint2">
-                      {formatShortDateTime(list.created_at)}
-                    </Text>
-                  </View>
-                  {inList && (
-                    <View style={styles.tick}>
-                      <Icon name="check" size={18} color="secondary" />
-                    </View>
-                  )}
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
+        ) : null}
+        <OptionRow icon="v2-heart" title="Add to a bucket list" subtitle="Keep it for later" onPress={addToBucket} />
+        <OptionRow icon="v2-users" title="Suggest to a group" subtitle="Your group can vote on it" onPress={suggest} />
       </BottomSheet>
 
-      {/* "Give it a name" (24:1444) */}
-      <NameSheet
-        visible={step === 'name'}
-        title="Give it a name"
-        placeholder="Enter your bucket name"
-        submitLabel="Create Now"
-        loading={createAndAdd.isPending}
+      {/* Save: pick a list (2000:3659) */}
+      <BottomSheet
+        visible={step === 'pick'}
+        onRequestClose={close}
+        title="Save to a list"
+        subtitle={preview?.name}
+        footer={<Button label={removing ? 'Remove from list' : 'Save'} onPress={saveToPicked} disabled={!chosenRow} />}
+      >
+        {lists.isPending ? <ActivityIndicator color={v2Colors.dark} /> : null}
+        {rows.map((list) => {
+          const listPhoto = api.media.url(list.thumbnailUrl);
+          return (
+            <RadioRow
+              key={list.id}
+              title={list.name}
+              subtitle={holding.includes(list.id) ? `${placesText(list.itemCount)} · Saved here` : placesText(list.itemCount)}
+              selected={list.id === chosen}
+              onPress={() => setPicked(list.id)}
+              radioSize="sm"
+              style={styles.pickRow}
+              leading={<View style={styles.pickPhoto}>{listPhoto ? <Image source={listPhoto} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}</View>}
+            />
+          );
+        })}
+        <Pressable
+          onPress={() => setStep('new')}
+          accessibilityRole="button"
+          accessibilityLabel="Create a new list"
+          style={({ pressed }) => [styles.createRow, pressed && styles.pressed]}
+        >
+          <View style={styles.createTile}>
+            <Icon name="v2-plus" size={B.plusIcon} v2Color="dark" />
+          </View>
+          <V2Text variant="body15Bold" color="dark">
+            Create a new list
+          </V2Text>
+        </Pressable>
+      </BottomSheet>
+
+      {/* Save: new list (2000:3914) */}
+      <ListNameSheet
+        visible={step === 'new'}
+        mode="new"
+        loading={createAndAdd.isPending || createList.isPending}
         onSubmit={create}
-        onClose={() => setStep('picker')}
+        onClose={() => setStep(target && rows.length > 0 ? 'pick' : null)}
       />
 
-      {/* First save ever (24:1667) */}
-      <BottomSheet visible={step === 'first'} onRequestClose={close} accessibilityLabel="Your first item" backgroundColor={colors.backgroundMuted}>
-        <View style={[styles.first, { paddingBottom: insets.bottom + 18 }]}>
-          <Image source={require('../../../assets/illustrations/bucket-list.svg')} style={styles.illustration} accessible={false} />
-          <Text variant="h3" color="secondary" align="center" style={styles.firstTitle} accessibilityRole="header">
-            Ohhh, your first item here!
-          </Text>
-          <Text variant="body15" weight="medium" color="secondaryTint2" align="center" style={styles.firstBody}>
-            You can view the bucket list you save in your account.
-          </Text>
+      {/* Saved (2000:4157) */}
+      <BottomSheet visible={step === 'saved'} onRequestClose={close} accessibilityLabel="Saved">
+        <View style={styles.saved}>
+          <View style={styles.savedHeart}>
+            <Icon name="v2-heart" size={B.savedHeartIcon} v2Color="dark" />
+          </View>
+          <V2Text variant="h3" color="dark" align="center" accessibilityRole="header">
+            {`Saved to ${done?.name ?? 'your list'}`}
+          </V2Text>
+          <V2Text variant="body14Medium" color="muted" align="center">
+            Find it any time in Menu, Bucket List.
+          </V2Text>
+        </View>
+        <View style={styles.buttons}>
+          <Button label="Done" variant="grey" size="compact" onPress={close} style={styles.flex} />
           <Button
-            label="View Bucketlist"
+            label="View list"
+            size="compact"
             onPress={() => {
               close();
-              if (firstListId) viewList(firstListId);
+              if (done) viewList(done.id);
             }}
-            style={styles.firstButton}
+            style={styles.flex}
           />
         </View>
       </BottomSheet>
@@ -229,80 +255,42 @@ export function useBucketSheets(): BucketSheetsValue {
   return ctx;
 }
 
-const P = BUCKET.picker;
-
 const styles = StyleSheet.create({
-  picker: {
-    paddingTop: P.headerTop,
-    paddingHorizontal: BUCKET.inset,
+  flex: { flex: 1 },
+  pressed: { opacity: v2Opacity.pressed },
+  header: { flexDirection: 'row', alignItems: 'center', gap: B.optionGap },
+  headerPhoto: {
+    width: B.headerPhoto,
+    height: B.headerPhoto,
+    borderRadius: B.headerPhotoRadius,
+    overflow: 'hidden',
+    backgroundColor: v2Colors.bg,
   },
-  pickerHeader: {
-    minHeight: 28,
-    justifyContent: 'center',
+  pickRow: { padding: B.pickPadding },
+  pickPhoto: {
+    width: B.pickPhoto,
+    height: B.pickPhoto,
+    borderRadius: B.pickPhotoRadius,
+    overflow: 'hidden',
+    backgroundColor: v2Colors.card,
   },
-  pickerBack: {
-    position: 'absolute',
-    left: 0,
-    zIndex: 1,
-  },
-  // Figma: white 68pt card, plus 20pt in, label 20pt after it.
-  create: {
-    marginTop: P.headerToCreate,
-    height: P.createHeight,
-    borderRadius: 15,
-    backgroundColor: colors.white,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingLeft: 20,
-    gap: 20,
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  rows: {
-    marginTop: P.createToRows,
-    gap: P.rowGap,
-  },
-  loading: {
-    alignSelf: 'center',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: P.textGap,
-    paddingLeft: 1,
-  },
-  rowText: {
-    flex: 1,
-    gap: 4,
-  },
-  tick: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.primary,
+  createRow: { flexDirection: 'row', alignItems: 'center', gap: B.optionGap, paddingHorizontal: B.pickPadding },
+  createTile: {
+    width: B.pickPhoto,
+    height: B.pickPhoto,
+    borderRadius: B.pickPhotoRadius,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: v2Colors.limeSoft,
   },
-  // Figma 24:1667: icon 39pt below the top, title 20pt below it, button 84pt below the body.
-  first: {
-    paddingTop: 39,
-    paddingHorizontal: BUCKET.inset,
+  saved: { alignItems: 'center', gap: B.centerGap },
+  savedHeart: {
+    width: B.savedHeart,
+    height: B.savedHeart,
+    borderRadius: v2Radii.round,
     alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: v2Colors.lime,
   },
-  illustration: {
-    width: BUCKET.illustration,
-    height: BUCKET.illustration,
-  },
-  firstTitle: {
-    marginTop: 20,
-  },
-  firstBody: {
-    marginTop: 6,
-    maxWidth: 267,
-  },
-  firstButton: {
-    marginTop: 39,
-    alignSelf: 'stretch',
-  },
+  buttons: { flexDirection: 'row', gap: B.buttonGap },
 });
