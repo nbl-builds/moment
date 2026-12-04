@@ -368,6 +368,7 @@ export type Database = {
           notes: string | null;
           offer_discount_amount: number;
           offer_label: string | null;
+          payer_mode: string | null;
           payment_status: Database["public"]["Enums"]["booking_payment_status"];
           slot_id: string | null;
           source: Database["public"]["Enums"]["booking_source"];
@@ -413,6 +414,7 @@ export type Database = {
           notes?: string | null;
           offer_discount_amount?: number;
           offer_label?: string | null;
+          payer_mode?: string | null;
           payment_status?: Database["public"]["Enums"]["booking_payment_status"];
           slot_id?: string | null;
           source?: Database["public"]["Enums"]["booking_source"];
@@ -457,6 +459,7 @@ export type Database = {
           notes?: string | null;
           offer_discount_amount?: number;
           offer_label?: string | null;
+          payer_mode?: string | null;
           payment_status?: Database["public"]["Enums"]["booking_payment_status"];
           slot_id?: string | null;
           source?: Database["public"]["Enums"]["booking_source"];
@@ -2135,6 +2138,7 @@ export type Database = {
           destination_geo: unknown;
           end_date: string | null;
           hide_phone: boolean;
+          host_business_id: string | null;
           id: string;
           interest_tag_ids: string[];
           invite_code: string;
@@ -2147,6 +2151,7 @@ export type Database = {
           requires_approval: boolean;
           sharing_enabled: boolean;
           start_date: string | null;
+          trip_slot_id: string | null;
           type: Database["public"]["Enums"]["group_type"] | null;
           updated_at: string;
           verified_only: boolean;
@@ -2162,6 +2167,7 @@ export type Database = {
           destination_geo?: unknown;
           end_date?: string | null;
           hide_phone?: boolean;
+          host_business_id?: string | null;
           id?: string;
           interest_tag_ids?: string[];
           invite_code?: string;
@@ -2174,6 +2180,7 @@ export type Database = {
           requires_approval?: boolean;
           sharing_enabled?: boolean;
           start_date?: string | null;
+          trip_slot_id?: string | null;
           type?: Database["public"]["Enums"]["group_type"] | null;
           updated_at?: string;
           verified_only?: boolean;
@@ -2188,6 +2195,7 @@ export type Database = {
           destination_geo?: unknown;
           end_date?: string | null;
           hide_phone?: boolean;
+          host_business_id?: string | null;
           id?: string;
           interest_tag_ids?: string[];
           invite_code?: string;
@@ -2200,6 +2208,7 @@ export type Database = {
           requires_approval?: boolean;
           sharing_enabled?: boolean;
           start_date?: string | null;
+          trip_slot_id?: string | null;
           type?: Database["public"]["Enums"]["group_type"] | null;
           updated_at?: string;
           verified_only?: boolean;
@@ -2208,10 +2217,24 @@ export type Database = {
         };
         Relationships: [
           {
+            foreignKeyName: "groups_host_business_id_fkey";
+            columns: ["host_business_id"];
+            isOneToOne: false;
+            referencedRelation: "businesses";
+            referencedColumns: ["id"];
+          },
+          {
             foreignKeyName: "groups_owner_id_fkey";
             columns: ["owner_id"];
             isOneToOne: false;
             referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "groups_trip_slot_id_fkey";
+            columns: ["trip_slot_id"];
+            isOneToOne: true;
+            referencedRelation: "slots";
             referencedColumns: ["id"];
           },
         ];
@@ -2309,6 +2332,8 @@ export type Database = {
         Row: {
           business_id: string;
           created_at: string;
+          day_from: number | null;
+          day_to: number | null;
           description: string | null;
           duration_minutes: number | null;
           id: string;
@@ -2320,6 +2345,8 @@ export type Database = {
         Insert: {
           business_id: string;
           created_at?: string;
+          day_from?: number | null;
+          day_to?: number | null;
           description?: string | null;
           duration_minutes?: number | null;
           id?: string;
@@ -2330,6 +2357,8 @@ export type Database = {
         Update: {
           business_id?: string;
           created_at?: string;
+          day_from?: number | null;
+          day_to?: number | null;
           description?: string | null;
           duration_minutes?: number | null;
           id?: string;
@@ -2580,6 +2609,7 @@ export type Database = {
           id: string;
           includes: string[];
           instant_book: boolean;
+          is_group_trip: boolean;
           languages: string[];
           location_id: string | null;
           max_guests: number;
@@ -2640,6 +2670,7 @@ export type Database = {
           id?: string;
           includes?: string[];
           instant_book?: boolean;
+          is_group_trip?: boolean;
           languages?: string[];
           location_id?: string | null;
           max_guests?: number;
@@ -2699,6 +2730,7 @@ export type Database = {
           id?: string;
           includes?: string[];
           instant_book?: boolean;
+          is_group_trip?: boolean;
           languages?: string[];
           location_id?: string | null;
           max_guests?: number;
@@ -4154,6 +4186,86 @@ export type Database = {
         };
         Relationships: [];
       };
+      trip_packing_ticks: {
+        Row: {
+          created_at: string;
+          group_id: string;
+          item: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          group_id: string;
+          item: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          group_id?: string;
+          item?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "trip_packing_ticks_group_id_fkey";
+            columns: ["group_id"];
+            isOneToOne: false;
+            referencedRelation: "groups";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "trip_packing_ticks_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      trip_updates: {
+        Row: {
+          author_id: string | null;
+          body: string;
+          created_at: string;
+          group_id: string;
+          id: string;
+          pinned: boolean;
+        };
+        ComputedFields: never;
+        Insert: {
+          author_id?: string | null;
+          body: string;
+          created_at?: string;
+          group_id: string;
+          id?: string;
+          pinned?: boolean;
+        };
+        Update: {
+          author_id?: string | null;
+          body?: string;
+          created_at?: string;
+          group_id?: string;
+          id?: string;
+          pinned?: boolean;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "trip_updates_author_id_fkey";
+            columns: ["author_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "trip_updates_group_id_fkey";
+            columns: ["group_id"];
+            isOneToOne: false;
+            referencedRelation: "groups";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       user_badges: {
         Row: {
           awarded_at: string;
@@ -4253,6 +4365,17 @@ export type Database = {
         Args: { p_from: string; p_listing_id: string; p_to: string };
         Returns: string[];
       };
+      book_trip_seats: {
+        Args: {
+          p_group_id?: string;
+          p_idempotency_key?: string;
+          p_notes?: string;
+          p_payer_mode?: string;
+          p_seats: number;
+          p_slot_id: string;
+        };
+        Returns: Json;
+      };
       business_commission_bps: {
         Args: Record<PropertyKey, never>;
         Returns: number;
@@ -4330,6 +4453,7 @@ export type Database = {
           notes: string | null;
           offer_discount_amount: number;
           offer_label: string | null;
+          payer_mode: string | null;
           payment_status: Database["public"]["Enums"]["booking_payment_status"];
           slot_id: string | null;
           source: Database["public"]["Enums"]["booking_source"];
@@ -4397,6 +4521,7 @@ export type Database = {
           notes: string | null;
           offer_discount_amount: number;
           offer_label: string | null;
+          payer_mode: string | null;
           payment_status: Database["public"]["Enums"]["booking_payment_status"];
           slot_id: string | null;
           source: Database["public"]["Enums"]["booking_source"];
@@ -4459,6 +4584,7 @@ export type Database = {
           notes: string | null;
           offer_discount_amount: number;
           offer_label: string | null;
+          payer_mode: string | null;
           payment_status: Database["public"]["Enums"]["booking_payment_status"];
           slot_id: string | null;
           source: Database["public"]["Enums"]["booking_source"];
@@ -4662,6 +4788,7 @@ export type Database = {
           destination_geo: unknown;
           end_date: string | null;
           hide_phone: boolean;
+          host_business_id: string | null;
           id: string;
           interest_tag_ids: string[];
           invite_code: string;
@@ -4674,6 +4801,7 @@ export type Database = {
           requires_approval: boolean;
           sharing_enabled: boolean;
           start_date: string | null;
+          trip_slot_id: string | null;
           type: Database["public"]["Enums"]["group_type"] | null;
           updated_at: string;
           verified_only: boolean;
@@ -4784,11 +4912,13 @@ export type Database = {
           business_id: string;
           business_name: string;
           business_slug: string;
+          capacity: number;
           city: string;
           cover_url: string;
           currency: string;
           duration_minutes: number;
           id: string;
+          next_ends_at: string;
           next_starts_at: string;
           price_amount: number;
           price_unit: Database["public"]["Enums"]["price_unit"];
@@ -4796,6 +4926,7 @@ export type Database = {
           rating_avg: number;
           rating_count: number;
           seats_left: number;
+          slot_id: string;
           slug: string;
           title: string;
         }[];
@@ -4871,6 +5002,20 @@ export type Database = {
           id: string;
         }[];
       };
+      my_trip_groups: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          business_name: string;
+          cover_url: string;
+          ends_at: string;
+          group_id: string;
+          listing_id: string;
+          slot_id: string;
+          starts_at: string;
+          title: string;
+          travellers: number;
+        }[];
+      };
       pay_group_plan_share: {
         Args: {
           p_plan_id: string;
@@ -4921,6 +5066,7 @@ export type Database = {
           id: string;
           includes: string[];
           instant_book: boolean;
+          is_group_trip: boolean;
           languages: string[];
           location_id: string | null;
           max_guests: number;
@@ -5135,6 +5281,7 @@ export type Database = {
           id: string;
           includes: string[];
           instant_book: boolean;
+          is_group_trip: boolean;
           languages: string[];
           location_id: string | null;
           max_guests: number;
@@ -5190,6 +5337,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      trip_departures: { Args: { p_listing_id: string }; Returns: Json };
       update_booking_status: {
         Args: {
           p_booking_id: string;
@@ -5227,6 +5375,7 @@ export type Database = {
           notes: string | null;
           offer_discount_amount: number;
           offer_label: string | null;
+          payer_mode: string | null;
           payment_status: Database["public"]["Enums"]["booking_payment_status"];
           slot_id: string | null;
           source: Database["public"]["Enums"]["booking_source"];

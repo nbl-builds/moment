@@ -69,7 +69,8 @@ select ok((select data ? 'booking_id' from public.notifications where user_id = 
 
 -- Public config
 set local role anon;
-select is((select value::int from public.platform_settings where key = 'referrals.reward_amount'), 50000, 'referral reward is public');
+-- Raised to Rs 1,000 in migration 037 (v2 Invite friends).
+select is((select value::int from public.platform_settings where key = 'referrals.reward_amount'), 100000, 'referral reward is public');
 select ok((select value ? 'instagram' from public.platform_settings where key = 'app.social_links'), 'social links are public');
 reset role;
 

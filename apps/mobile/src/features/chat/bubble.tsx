@@ -2,7 +2,7 @@ import { v2Bookings, v2Colors, v2GroupInside, v2Opacity, v2Radii } from '@moment
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
-import { V2Text } from '@/components/v2';
+import { Pill, V2Text } from '@/components/v2';
 import { api } from '@/lib/api';
 import { messageTime } from './format';
 import { VoiceNote } from './voice-note';
@@ -22,7 +22,7 @@ export interface ChatItem {
   sending?: boolean;
   failed?: boolean;
   /** Group chat: who sent it (name on top of their bubble, 30pt avatar beside it; Chat 1974:4270). */
-  sender?: { name: string; photo: string | null };
+  sender?: { name: string; photo: string | null; official?: boolean };
 }
 
 /**
@@ -46,9 +46,12 @@ export function Bubble({ item, day }: { item: ChatItem; day?: string }) {
       {item.voice && <VoiceNote uri={item.voice.uri} durationMs={item.voice.durationMs} mine={item.mine} />}
       <View style={[styles.bubble, item.mine ? styles.mine : styles.theirs, item.failed && styles.failed, !item.body && styles.timeOnly]}>
         {sender ? (
-          <V2Text variant="body12Bold" color="muted" numberOfLines={1}>
-            {sender.name}
-          </V2Text>
+          <View style={styles.senderLine}>
+            <V2Text variant="body12Bold" color="muted" numberOfLines={1} style={styles.flexShrink}>
+              {sender.name}
+            </V2Text>
+            {sender.official ? <Pill label="Official" variant="lime" /> : null}
+          </View>
         ) : null}
         {item.body ? (
           <V2Text variant="body14Medium" color={item.mine ? 'textOnDark' : 'dark'} style={styles.text}>
@@ -119,6 +122,7 @@ export function TypingBubble() {
 }
 
 const styles = StyleSheet.create({
+  senderLine: { flexDirection: 'row', alignItems: 'center', gap: C.messageGap },
   row: { alignItems: 'flex-start', gap: C.bubbleGap },
   rowMine: { alignItems: 'flex-end' },
   flexShrink: { flexShrink: 1 },

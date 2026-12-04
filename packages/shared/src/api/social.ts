@@ -50,7 +50,7 @@ export function createGroupsApi(db: MomentSupabaseClient) {
           .from('group_members')
           .select(
             `role, status, invited_by, group:groups!inner(id, name, description, cover_url, created_at, owner_id, visibility, sharing_enabled, type,
-              start_date, end_date, destination_city, invite_token, invite_code,
+              start_date, end_date, destination_city, invite_token, invite_code, trip_slot_id, host_business_id,
               members:group_members(user_id, status, role, profile:profiles!group_members_user_id_fkey(id, display_name, avatar_url)))`,
           )
           .eq('user_id', userId)

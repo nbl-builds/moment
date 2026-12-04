@@ -1335,3 +1335,119 @@ export const v2GroupPlans = {
   /** Checklist reminder: 9 AM on the due date (local notification). */
   reminderHour: 9,
 } as const;
+
+/**
+ * v2 Group Trips (App Design 2: Group Trips tab 1977:4327, Tour detail
+ * 2011:2582 / 2011:2435, Book seats 2012:2446, Seats booked 2012:2524, Trip
+ * group (hosted) 2012:2588). Positions are measured in the 428 x 926 frame.
+ */
+export const v2Trips = {
+  /** Groups tab, Group Trips: blocks 12 apart. */
+  listGap: 12,
+  /** "Your next trip": dark, radius 20, 12 padding and gap; 56pt photo radius 14. */
+  nextRadius: 20,
+  nextPadding: 12,
+  nextGap: 12,
+  nextPhoto: 56,
+  nextPhotoRadius: 14,
+  /** Trip card: white, radius 20; 120pt photo with the seats pill 12 in; body 16 / 14, 8 gap. */
+  cardRadius: 20,
+  cardPhoto: 120,
+  cardPillInset: 12,
+  cardX: 16,
+  cardY: 14,
+  cardGap: 8,
+  runnerGap: 8,
+  /** "View trip": dark, radius 14, 18 / 10. */
+  viewX: 18,
+  viewY: 10,
+  viewRadius: 14,
+  /** Tour detail cover: 400 tall; scrim 35% to 0 at 35% to 85%. Title block 20 above its bottom; pills 6 apart (6 tall padding). */
+  cover: 400,
+  coverScrim: { alphas: [0.35, 0, 0.85] as const, locations: [0, 0.35, 1] as const },
+  coverBottom: 19,
+  coverGap: 8,
+  coverPillY: 6,
+  coverTitleWidth: 360,
+  topButtonsGap: 12,
+  topIcon: 22,
+  byStar: 14,
+  byGap: 6,
+  /** Content 20 below the cover, cards 12 apart. */
+  contentTop: 20,
+  /** Facts row: white tiles radius 16, 12 padding, 8 apart. */
+  factRadius: 16,
+  factPadding: 12,
+  factsGap: 8,
+  /** Cards: radius 22, 16 padding, 12 gap. */
+  sectionRadius: 22,
+  sectionPadding: 16,
+  sectionGap: 12,
+  /** Seats card faces: 28 with a 2pt ring, 10 before the caption. */
+  facesGap: 10,
+  /** Host card: 48pt dark tile radius 14; 8pt lime dot 6 before the line; 40pt chat button with a 20 icon. */
+  hostTile: 48,
+  hostTileRadius: 14,
+  hostDot: 8,
+  hostDotGap: 6,
+  chatButton: 40,
+  chatIcon: 20,
+  /** Itinerary: 14pt dots, 2pt line below each but the last, text 12 beside. */
+  dayDot: 14,
+  dayLine: 2,
+  dayGap: 12,
+  /** "Add to a group plan": grey, radius 14, 16 / 12. */
+  planButtonX: 16,
+  planButtonY: 12,
+  planButtonRadius: 14,
+  /** Book seats: group row grey radius 16, 12 padding; 32pt faces. */
+  groupRowRadius: 16,
+  groupRowPadding: 12,
+  groupFace: 32,
+  groupFaceOverlap: 8,
+  /** Seats stepper: 40pt buttons 14 apart. */
+  stepper: 40,
+  stepperGap: 14,
+  /** Pay options: radius 18, 14 padding, 12 gap; tip radius 18, 16 / 14. */
+  optionRadius: 18,
+  optionPadding: 14,
+  tipRadius: 18,
+  /** Seats booked: orbits 320 x 198 and 230 x 143 (top 131 / 159), ticket at y200, faces 36 at y290, content at y370. */
+  /** Figma's status bar: the art is laid out from below it (y minus 44). */
+  bookedFrameTop: 44,
+  bookedOuter: { width: 320, height: 198, top: 131 },
+  bookedInner: { width: 230, height: 143, top: 159 },
+  bookedTicketTop: 200,
+  bookedFacesTop: 290,
+  bookedFace: 36,
+  bookedArt: 340,
+  ticketPadding: 10,
+  ticketPhoto: 56,
+  ticketPhotoRadius: 14,
+  ticketCheck: 32,
+  bookedRowRadius: 18,
+  bookedRowX: 14,
+  bookedRowY: 12,
+  remindX: 14,
+  remindY: 8,
+  remindRadius: 14,
+  bookedRowsTop: 8,
+  bookedRowsGap: 8,
+  /** Trip group header: 44pt photo radius 14, 10 gap. */
+  headPhoto: 44,
+  headPhotoRadius: 14,
+  headGap: 10,
+  /** Update cards: radius 22, 16 padding, 10 gap; 36pt host tile radius 12. */
+  updateTile: 36,
+  updateTileRadius: 12,
+  updateGap: 10,
+  /** "What to bring" chips: 12 / 8, radius 16, 8 apart. */
+  bringX: 12,
+  bringY: 8,
+  bringRadius: 16,
+  bringGap: 8,
+  /** Bottom composer: 48 tall field radius 24, 48pt lime button, 10 apart. */
+  composer: 48,
+  composerGap: 10,
+  composerIcon: 22,
+} as const;
