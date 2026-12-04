@@ -9,8 +9,8 @@ export interface AvatarPerson {
   photo?: ImageSource | number | null;
 }
 
-/** sm: group list rows (22, overlap 7). md: hero and covers (28, overlap 8). lg: sheet rows (30, overlap 9). */
-export type AvatarStackSize = 'sm' | 'md' | 'lg';
+/** xs: Discover rows (20, overlap 6). sm: group list rows (22, overlap 7). md: hero and covers (28, overlap 8). lg: sheet rows (30, overlap 9). xl: Join from invite (44, overlap 13). */
+export type AvatarStackSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
 export interface AvatarStackProps {
   people: AvatarPerson[];
@@ -25,9 +25,11 @@ export interface AvatarStackProps {
 }
 
 const SIZE: Record<AvatarStackSize, { d: number; overlap: number }> = {
+  xs: { d: v2Sizes.avatarXs, overlap: v2Sizes.avatarOverlapXs },
   sm: { d: v2Sizes.avatarSm, overlap: v2Sizes.avatarOverlapSm },
   md: { d: v2Sizes.avatar, overlap: v2Sizes.avatarOverlap },
   lg: { d: v2Sizes.avatarLg, overlap: v2Sizes.avatarOverlapLg },
+  xl: { d: v2Sizes.avatarXl, overlap: v2Sizes.avatarOverlapXl },
 };
 
 /**

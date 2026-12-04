@@ -26,8 +26,9 @@ select ok((select relrowsecurity from pg_class where oid = 'public.group_likes':
 select ok((select relrowsecurity from pg_class where oid = 'public.group_match_requests'::regclass), 'RLS on group_match_requests');
 select is((select count(distinct invite_token)::int from public.groups), (select count(*)::int from public.groups), 'invite tokens are unique');
 
--- Seed: the dev user owns two groups and is a member of a third
-select is((select count(*)::int from public.group_members where user_id = '00000000-0000-4000-a000-000000000099' and status = 'active'), 3, 'dev user is in three groups');
+-- Seed: the dev user owns two groups and is a member of a third; the v2 groups
+-- seed (seeds/v2_groups.sql) adds Islamabad Hikers, Uni Friends and Ahmed family.
+select is((select count(*)::int from public.group_members where user_id = '00000000-0000-4000-a000-000000000099' and status = 'active'), 6, 'dev user is in six groups');
 
 -- Likes: everyone sees all likes; with only_me, members see their own
 select pg_temp.login('00000000-0000-4000-a000-000000000099');

@@ -1391,6 +1391,7 @@ export type Database = {
         Row: {
           created_at: string;
           group_id: string;
+          interest_tag_ids: string[];
           invited_by: string | null;
           joined_at: string | null;
           role: Database["public"]["Enums"]["group_role"];
@@ -1402,6 +1403,7 @@ export type Database = {
         Insert: {
           created_at?: string;
           group_id: string;
+          interest_tag_ids?: string[];
           invited_by?: string | null;
           joined_at?: string | null;
           role?: Database["public"]["Enums"]["group_role"];
@@ -1412,6 +1414,7 @@ export type Database = {
         Update: {
           created_at?: string;
           group_id?: string;
+          interest_tag_ids?: string[];
           invited_by?: string | null;
           joined_at?: string | null;
           role?: Database["public"]["Enums"]["group_role"];
@@ -1444,18 +1447,24 @@ export type Database = {
           destination_city: string | null;
           destination_geo: unknown;
           end_date: string | null;
+          hide_phone: boolean;
           id: string;
           interest_tag_ids: string[];
+          invite_code: string;
           invite_token: string;
           is_open_to_match: boolean;
           likes_visibility: Database["public"]["Enums"]["likes_visibility"];
           max_members: number;
           name: string;
           owner_id: string;
+          requires_approval: boolean;
           sharing_enabled: boolean;
           start_date: string | null;
+          type: Database["public"]["Enums"]["group_type"] | null;
           updated_at: string;
+          verified_only: boolean;
           visibility: Database["public"]["Enums"]["group_visibility"];
+          women_only: boolean;
         };
         ComputedFields: never;
         Insert: {
@@ -1465,18 +1474,24 @@ export type Database = {
           destination_city?: string | null;
           destination_geo?: unknown;
           end_date?: string | null;
+          hide_phone?: boolean;
           id?: string;
           interest_tag_ids?: string[];
+          invite_code?: string;
           invite_token?: string;
           is_open_to_match?: boolean;
           likes_visibility?: Database["public"]["Enums"]["likes_visibility"];
           max_members?: number;
           name: string;
           owner_id: string;
+          requires_approval?: boolean;
           sharing_enabled?: boolean;
           start_date?: string | null;
+          type?: Database["public"]["Enums"]["group_type"] | null;
           updated_at?: string;
+          verified_only?: boolean;
           visibility?: Database["public"]["Enums"]["group_visibility"];
+          women_only?: boolean;
         };
         Update: {
           cover_url?: string | null;
@@ -1485,18 +1500,24 @@ export type Database = {
           destination_city?: string | null;
           destination_geo?: unknown;
           end_date?: string | null;
+          hide_phone?: boolean;
           id?: string;
           interest_tag_ids?: string[];
+          invite_code?: string;
           invite_token?: string;
           is_open_to_match?: boolean;
           likes_visibility?: Database["public"]["Enums"]["likes_visibility"];
           max_members?: number;
           name?: string;
           owner_id?: string;
+          requires_approval?: boolean;
           sharing_enabled?: boolean;
           start_date?: string | null;
+          type?: Database["public"]["Enums"]["group_type"] | null;
           updated_at?: string;
+          verified_only?: boolean;
           visibility?: Database["public"]["Enums"]["group_visibility"];
+          women_only?: boolean;
         };
         Relationships: [
           {
@@ -3396,17 +3417,20 @@ export type Database = {
       tags: {
         Row: {
           id: string;
+          interest_group: string | null;
           name: string;
           slug: string;
         };
         ComputedFields: never;
         Insert: {
           id?: string;
+          interest_group?: string | null;
           name: string;
           slug: string;
         };
         Update: {
           id?: string;
+          interest_group?: string | null;
           name?: string;
           slug?: string;
         };
@@ -3765,6 +3789,29 @@ export type Database = {
         };
         Returns: string;
       };
+      discover_groups: {
+        Args: {
+          p_city?: string;
+          p_limit?: number;
+          p_query?: string;
+          p_tag?: string;
+          p_women_only?: boolean;
+        };
+        Returns: {
+          cover_url: string;
+          description: string;
+          destination_city: string;
+          faces: Json;
+          id: string;
+          member_count: number;
+          my_status: Database["public"]["Enums"]["group_member_status"];
+          name: string;
+          requires_approval: boolean;
+          type: Database["public"]["Enums"]["group_type"];
+          verified_only: boolean;
+          women_only: boolean;
+        }[];
+      };
       discover_providers: {
         Args: {
           p_category_slugs?: string[];
@@ -3869,18 +3916,24 @@ export type Database = {
           destination_city: string | null;
           destination_geo: unknown;
           end_date: string | null;
+          hide_phone: boolean;
           id: string;
           interest_tag_ids: string[];
+          invite_code: string;
           invite_token: string;
           is_open_to_match: boolean;
           likes_visibility: Database["public"]["Enums"]["likes_visibility"];
           max_members: number;
           name: string;
           owner_id: string;
+          requires_approval: boolean;
           sharing_enabled: boolean;
           start_date: string | null;
+          type: Database["public"]["Enums"]["group_type"] | null;
           updated_at: string;
+          verified_only: boolean;
           visibility: Database["public"]["Enums"]["group_visibility"];
+          women_only: boolean;
         }[];
         SetofOptions: {
           from: "*";
@@ -3908,6 +3961,34 @@ export type Database = {
           ends_at: string;
           staff_id: string;
           starts_at: string;
+        }[];
+      };
+      group_invite_preview: {
+        Args: { p_token: string };
+        Returns: {
+          cover_url: string;
+          faces: Json;
+          id: string;
+          interest_tag_ids: string[];
+          inviter_name: string;
+          member_count: number;
+          my_status: Database["public"]["Enums"]["group_member_status"];
+          name: string;
+          type: Database["public"]["Enums"]["group_type"];
+          visibility: Database["public"]["Enums"]["group_visibility"];
+        }[];
+      };
+      group_join_requests: {
+        Args: { p_group_id: string };
+        Returns: {
+          avatar_url: string;
+          badge_name: string;
+          completed_bookings: number;
+          display_name: string;
+          match_percent: number;
+          requested_at: string;
+          user_id: string;
+          verified: boolean;
         }[];
       };
       group_matches: {
@@ -3957,6 +4038,14 @@ export type Database = {
           slug: string;
           title: string;
         }[];
+      };
+      join_group_by_invite: {
+        Args: { p_interest_tag_ids?: string[]; p_token: string };
+        Returns: string;
+      };
+      join_public_group: {
+        Args: { p_group_id: string; p_interest_tag_ids?: string[] };
+        Returns: Database["public"]["Enums"]["group_member_status"];
       };
       just_for_you: {
         Args: { p_city?: string; p_kind?: string; p_limit?: number };
@@ -4391,6 +4480,8 @@ export type Database = {
       exception_scope: "business" | "listing" | "staff";
       group_member_status: "invited" | "requested" | "active" | "left";
       group_role: "owner" | "admin" | "member";
+      group_type:
+        "trip_crew" | "family" | "friends" | "wedding" | "fitness" | "study";
       group_visibility: "private" | "public";
       legal_document_type: "terms" | "privacy" | "cancellation" | "host_terms";
       likes_visibility: "everyone" | "only_me";
@@ -4571,6 +4662,14 @@ export const Constants = {
       exception_scope: ["business", "listing", "staff"],
       group_member_status: ["invited", "requested", "active", "left"],
       group_role: ["owner", "admin", "member"],
+      group_type: [
+        "trip_crew",
+        "family",
+        "friends",
+        "wedding",
+        "fitness",
+        "study",
+      ],
       group_visibility: ["private", "public"],
       legal_document_type: ["terms", "privacy", "cancellation", "host_terms"],
       likes_visibility: ["everyone", "only_me"],

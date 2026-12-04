@@ -1,273 +1,321 @@
-import { colors, formatShortDateTime, v2Space } from '@moment/shared';
-import { Image } from 'expo-image';
+import { toLocalDate, v2Colors, v2Groups, v2Opacity, v2Radii, v2Space } from '@moment/shared';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, RefreshControl, StyleSheet, TextInput, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { showToast } from '@/components/toast';
-import { Button, Icon, Text, textStyle } from '@/components/ui';
-import { useLoginSheet } from '@/features/auth/login-sheet-provider';
+import { Button, EmptyState, SegmentedControl, V2Text } from '@/components/v2';
+import { useGuestGate } from '@/features/auth/guest-gate';
 import { useSession } from '@/features/auth/use-session';
-import { AvatarStack } from '@/features/groups/components/avatar-stack';
-import { activeMembers, useMyGroups, useRefreshGroups, type MyGroupRow } from '@/features/groups/queries';
+import { BookingsEmptyArt } from '@/features/bookings/components/empty-art';
+import { ComingUpCard } from '@/features/groups/components/coming-up-card';
+import { GroupRow } from '@/features/groups/components/group-row';
+import { JoinCodeSheet } from '@/features/groups/components/join-code-sheet';
+import { coverSource, toAvatar } from '@/features/groups/components/people';
+import { PublicTile } from '@/features/groups/components/public-tile';
+import { inDaysLabel, memberCount, typeLabel } from '@/features/groups/labels';
+import { groupActivity } from '@/features/groups/mock';
+import { activeMembers, useDiscoverGroups, useMyGroups, type MyGroupRow } from '@/features/groups/queries';
+import { useUserPlace } from '@/features/home/use-user-place';
 import { Skeleton } from '@/features/home/components/skeleton';
-import { api } from '@/lib/api';
 
-const INSET = 20;
+const G = v2Groups;
+const NEW_USER_PHOTOS = [
+  require('../../../assets/images/groups/new-left.jpg'),
+  require('../../../assets/images/groups/new-center.jpg'),
+  require('../../../assets/images/groups/new-right.jpg'),
+] as const;
+
+type Segment = 'mine' | 'trips';
+const SEGMENTS = [
+  { value: 'mine', label: 'My Groups' },
+  { value: 'trips', label: 'Group Trips' },
+] as const;
+
+/** Rows shown before "See all". */
+const LIST_PREVIEW = 5;
 
 /**
- * Groups tab (48:3071 empty, 48:3142 list). "+" and "Create group" open the
- * New Group (the old Moment Groups intro was removed with Group Match in v2).
+ * Groups tab (1969:3843, New user 1979:4316). My Groups leads with the group
+ * whose dates come up next, then every group you're in or invited to. Without
+ * groups (and for guests) it shows the "Plan things together" card and
+ * popular public groups. Group Trips (1977:4327) comes in Phase 9.
  */
 export default function GroupsTab() {
   const insets = useSafeAreaInsets();
   const session = useSession();
-  const { openLoginSheet } = useLoginSheet();
-  const groups = useMyGroups();
-  const refresh = useRefreshGroups();
-  const [query, setQuery] = useState('');
+  const { requireAccount } = useGuestGate();
+  const mine = useMyGroups();
+  const { place } = useUserPlace();
+  const [segment, setSegment] = useState<Segment>('mine');
+  const [showAll, setShowAll] = useState(false);
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
 
-  const create = async () => {
-    if (!session) return openLoginSheet({ reason: 'join' });
-    router.push('/group/new');
+  const groups = mine.data ?? [];
+  const hasGroups = groups.length > 0;
+  const newUser = session === null || (mine.isSuccess && !hasGroups);
+  const popular = useDiscoverGroups({ city: place.city, limit: 10 }, segment === 'mine' && newUser);
+
+  const refresh = () => {
+    setNow(Date.now());
+    void mine.refetch();
+    if (newUser) void popular.refetch();
   };
+  const create = () => requireAccount('join', () => router.push('/group/new'));
+  const joinWithCode = () => requireAccount('join', () => setCodeOpen(true));
+  const openGroup = (row: MyGroupRow) =>
+    row.status === 'invited'
+      ? router.push({ pathname: '/group/join/[token]', params: { token: row.group.invite_code } })
+      : router.push({ pathname: '/group/[id]', params: { id: row.group.id } });
 
-  const answerInvite = (row: MyGroupRow) =>
-    Alert.alert(`Join ${row.group.name}?`, 'You were invited to plan together in this group.', [
-      { text: 'Not now', style: 'cancel' },
-      {
-        text: 'Decline',
-        style: 'destructive',
-        onPress: async () => {
-          await api.groups.setMyStatus(row.group.id, 'left').catch(() => undefined);
-          void refresh();
-        },
-      },
-      {
-        text: 'Join',
-        onPress: async () => {
-          try {
-            await api.groups.setMyStatus(row.group.id, 'active');
-            await refresh();
-            router.push({ pathname: '/group/[id]', params: { id: row.group.id } });
-          } catch (e) {
-            showToast(e instanceof Error ? e.message : 'Couldn’t join the group');
-          }
-        },
-      },
-    ]);
-
-  const rows = (groups.data ?? []).filter((r) => r.group.name.toLowerCase().includes(query.trim().toLowerCase()));
+  // Coming up: the active group whose start date is soonest, today or later.
+  const today = toLocalDate(now);
+  const next = groups
+    .filter((r) => r.status === 'active' && r.group.start_date && r.group.start_date >= today)
+    .sort((a, b) => (a.group.start_date ?? '').localeCompare(b.group.start_date ?? ''))[0];
 
   let body;
-  if (session !== null && (session === undefined || groups.isPending)) {
+  if (segment === 'trips') {
     body = (
-      <View style={styles.list}>
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} width="100%" height={100} radius={15} />
+      <EmptyState
+        title="Group Trips are on the way"
+        body="Tours and hosted trips you can book a seat on will show up here."
+        action={{ label: 'Explore Home', onPress: () => router.navigate('/home') }}
+      />
+    );
+  } else if (session === undefined || (session && mine.isPending)) {
+    body = (
+      <View style={styles.content}>
+        <Skeleton width="100%" height={G.heroHeight} radius={v2Radii.photo} />
+        {[0, 1].map((i) => (
+          <Skeleton key={i} width="100%" height={G.rowPhoto + G.rowPadding * 2} radius={G.rowRadius} />
         ))}
       </View>
     );
-  } else if (!session || (groups.data ?? []).length === 0) {
+  } else if (session && mine.isError) {
+    body = <EmptyState title="Couldn’t load your groups" body="Check your connection and try again." action={{ label: 'Try again', onPress: refresh }} />;
+  } else if (newUser) {
+    const tiles = popular.data ?? [];
     body = (
-      <View style={styles.empty}>
-        <Image source={require('../../../assets/illustrations/groups-empty.svg')} style={styles.mug} contentFit="contain" accessible={false} />
-        <Text variant="h4" color="secondary" align="center" style={styles.emptyTitle}>
-          No groups... yet!
-        </Text>
-        <Text variant="body14" weight="medium" color="secondaryTint2" align="center" style={styles.emptyNote}>
-          Find things to do in the feed and dive in to a world of unforgettable experiences.
-        </Text>
-        <Button label="Create group" variant="outline" size="small" onPress={() => void create()} style={styles.emptyButton} />
+      <View style={styles.sections}>
+        <View style={styles.emptyCard}>
+          <BookingsEmptyArt photos={NEW_USER_PHOTOS} />
+          <V2Text variant="h3" color="dark" align="center" accessibilityRole="header">
+            Plan things together
+          </V2Text>
+          <V2Text variant="body14Medium" color="muted" align="center">
+            Make a group with friends or family. Suggest ideas, vote, book and split the cost in one place.
+          </V2Text>
+          <View style={styles.emptyButtons}>
+            <Button label="Create a group" onPress={create} />
+            <Pressable
+              onPress={joinWithCode}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.outline, pressed && styles.pressed]}
+            >
+              <V2Text variant="body16Bold" color="dark">
+                Join with invite code
+              </V2Text>
+            </Pressable>
+          </View>
+        </View>
+        {tiles.length > 0 || popular.isPending ? (
+          <View style={styles.section}>
+            <SectionHeader title="Popular public groups" variant="body16Bold" onSeeAll={() => router.push('/group/discover')} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.tiles}>
+              {popular.isPending
+                ? [0, 1].map((i) => <Skeleton key={i} width={G.tileWidth} height={G.tileSkeleton} radius={G.tileRadius} />)
+                : tiles.map((g) => (
+                    <PublicTile
+                      key={g.id}
+                      name={g.name}
+                      members={g.member_count}
+                      cover={coverSource(g.cover_url)}
+                      onPress={() => router.push({ pathname: '/group/discover', params: { q: g.name } })}
+                    />
+                  ))}
+            </ScrollView>
+          </View>
+        ) : null}
       </View>
     );
   } else {
+    const shown = showAll ? groups : groups.slice(0, LIST_PREVIEW);
     body = (
-      <>
-        <View style={styles.search}>
-          <Icon name="search" size={20} color="secondary" />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search groups"
-            placeholderTextColor={colors.secondary}
-            style={styles.searchInput}
-            returnKeyType="search"
-            accessibilityLabel="Search groups"
+      <View style={styles.sections}>
+        {next ? (
+          <View style={styles.section}>
+            <V2Text variant="body18Bold" color="dark" accessibilityRole="header">
+              Coming up
+            </V2Text>
+            <ComingUp row={next} now={now} onPress={() => openGroup(next)} />
+          </View>
+        ) : null}
+        <View style={styles.section}>
+          <SectionHeader
+            title="Your groups"
+            variant="body18Bold"
+            onSeeAll={groups.length > LIST_PREVIEW ? () => setShowAll((v) => !v) : undefined}
+            seeAllLabel={showAll ? 'Show less' : 'See all'}
           />
+          <View style={styles.rows}>
+            {shown.map((r) => (
+              <MyGroup key={r.group.id} row={r} onPress={() => openGroup(r)} />
+            ))}
+          </View>
         </View>
-        <View style={styles.list}>
-          {rows.length === 0 ? (
-            <Text variant="body14" weight="medium" color="secondaryTint2" align="center" style={styles.noMatch}>
-              No groups match “{query.trim()}”.
-            </Text>
-          ) : (
-            rows.map((row) => (
-              <GroupRow
-                key={row.group.id}
-                row={row}
-                onPress={() => (row.status === 'invited' ? answerInvite(row) : router.push({ pathname: '/group/[id]', params: { id: row.group.id } }))}
-              />
-            ))
-          )}
-        </View>
-      </>
+      </View>
     );
   }
 
   return (
     <View style={styles.screen}>
-      <Animated.ScrollView
-        scrollEventThrottle={16}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingTop: insets.top + 56, paddingBottom: v2Space.screenBottom }}
-        refreshControl={<RefreshControl refreshing={groups.isRefetching} onRefresh={() => void groups.refetch()} />}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingTop: insets.top + G.headerTop, paddingBottom: v2Space.screenBottom, paddingHorizontal: v2Space.screenX }}
+        refreshControl={<RefreshControl refreshing={mine.isRefetching || popular.isRefetching} onRefresh={refresh} />}
       >
         <View style={styles.header}>
-          <Text variant="h3" color="secondary" accessibilityRole="header">
-            Groups
-          </Text>
-          <Pressable onPress={() => void create()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Create a group">
-            <Icon name="plus" size={28} color="secondary" />
-          </Pressable>
+          <View style={styles.flex}>
+            <V2Text variant="h2" color="dark" accessibilityRole="header">
+              Groups
+            </V2Text>
+            <V2Text variant="body14Medium" color="muted">
+              Plan, vote and split with your people
+            </V2Text>
+          </View>
+          {!newUser && segment === 'mine' ? (
+            <Pressable
+              onPress={create}
+              accessibilityRole="button"
+              accessibilityLabel="New group"
+              style={({ pressed }) => [styles.newButton, pressed && styles.pressed]}
+            >
+              <V2Text variant="h3" color="lime">
+                +
+              </V2Text>
+            </Pressable>
+          ) : null}
         </View>
-        <View style={styles.divider} />
+        <SegmentedControl options={SEGMENTS} value={segment} onChange={setSegment} style={styles.tabs} />
         {body}
-      </Animated.ScrollView>
+      </ScrollView>
+      <JoinCodeSheet
+        visible={codeOpen}
+        onClose={() => setCodeOpen(false)}
+        onCode={(token) => {
+          setCodeOpen(false);
+          router.push({ pathname: '/group/join/[token]', params: { token } });
+        }}
+      />
     </View>
   );
 }
 
-function GroupRow({ row, onPress }: { row: MyGroupRow; onPress: () => void }) {
-  const g = row.group;
-  const cover = api.media.url(g.cover_url);
-  const people = activeMembers(g.members);
-  const invited = row.status === 'invited';
+function SectionHeader({
+  title,
+  variant,
+  onSeeAll,
+  seeAllLabel = 'See all',
+}: {
+  title: string;
+  variant: 'body16Bold' | 'body18Bold';
+  onSeeAll?: () => void;
+  seeAllLabel?: string;
+}) {
   return (
-    <Pressable
+    <View style={styles.sectionHeader}>
+      <V2Text variant={variant} color="dark" accessibilityRole="header">
+        {title}
+      </V2Text>
+      {onSeeAll ? (
+        <Pressable onPress={onSeeAll} hitSlop={10} accessibilityRole="button" accessibilityLabel={`${seeAllLabel}, ${title}`}>
+          <V2Text variant="body14Bold" color="muted">
+            {seeAllLabel}
+          </V2Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function ComingUp({ row, now, onPress }: { row: MyGroupRow; now: number; onPress: () => void }) {
+  const g = row.group;
+  const people = activeMembers(g.members);
+  // Until plans exist (8b) a trip crew's card is its destination trip.
+  const title = g.type === 'trip_crew' && g.destination_city ? `${g.destination_city} trip` : g.name;
+  const going = `${people.length} going`;
+  const paid = groupActivity(g.id).paid;
+  return (
+    <ComingUpCard
+      title={title}
+      cover={coverSource(g.cover_url)}
+      when={inDaysLabel(g.start_date as string, now)}
+      kind={g.type === 'trip_crew' ? 'Group trip' : typeLabel(g.type)}
+      people={people.map(toAvatar)}
+      caption={title === g.name ? going : `${g.name} · ${going}`}
+      chip={paid ? `${paid.paid} of ${paid.total} paid` : null}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-      accessibilityRole="button"
-      accessibilityLabel={`${g.name}, ${people.length} members${invited ? ', you are invited' : ''}${g.sharing_enabled ? ', link sharing on' : ''}`}
-    >
-      <View style={styles.cover}>{cover && <Image source={cover} style={StyleSheet.absoluteFill} contentFit="cover" />}</View>
-      <View style={styles.rowText}>
-        <Text variant="h4" color="secondary" numberOfLines={1}>
-          {g.name}
-        </Text>
-        <Text variant="subText12" color="secondaryTint2" style={styles.date}>
-          {invited ? 'You’re invited · Tap to join' : formatShortDateTime(g.created_at)}
-        </Text>
-        <View style={styles.avatars}>
-          <AvatarStack people={people} />
-        </View>
-      </View>
-      {g.sharing_enabled && <Icon name="eye-privacy" size={24} style={styles.eye} />}
-    </Pressable>
+    />
+  );
+}
+
+function MyGroup({ row, onPress }: { row: MyGroupRow; onPress: () => void }) {
+  const g = row.group;
+  const people = activeMembers(g.members);
+  const activity = groupActivity(g.id);
+  const invited = row.status === 'invited';
+  const inviter = invited ? g.members.find((m) => m.user_id === row.invited_by)?.profile?.display_name : undefined;
+  return (
+    <GroupRow
+      name={g.name}
+      cover={coverSource(g.cover_url)}
+      pill={invited ? { label: 'Invited', variant: 'lime' } : activity.pill}
+      line={invited ? `${inviter ?? 'Someone'} invited you` : (activity.line ?? g.description)}
+      people={people.map(toAvatar)}
+      caption={`${typeLabel(g.type)} · ${memberCount(people.length)}`}
+      onPress={onPress}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.backgroundMuted,
-  },
-  header: {
-    marginHorizontal: INSET,
-    flexDirection: 'row',
+  screen: { flex: 1, backgroundColor: v2Colors.bg },
+  flex: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: G.rowGap },
+  newButton: {
+    width: G.newButton,
+    height: G.newButton,
+    borderRadius: v2Radii.round,
+    backgroundColor: v2Colors.dark,
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
   },
-  divider: {
-    marginTop: 11,
-    marginHorizontal: INSET,
-    height: 1,
-    backgroundColor: colors.divider,
-  },
-  search: {
-    marginTop: 20,
-    marginHorizontal: INSET,
-    height: 49,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    flexDirection: 'row',
+  tabs: { marginTop: G.headerToTabs, marginBottom: G.tabsToContent },
+  content: { gap: G.rowsGap },
+  sections: { gap: G.sectionsGap },
+  section: { gap: G.sectionGap },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  rows: { gap: G.rowsGap },
+  emptyCard: {
     alignItems: 'center',
-    paddingHorizontal: 17,
-    gap: 17,
-    shadowColor: colors.black,
-    shadowOpacity: 0.06,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    gap: G.emptyGap,
+    paddingHorizontal: G.emptyX,
+    paddingVertical: G.emptyY,
+    borderRadius: G.emptyRadius,
+    backgroundColor: v2Colors.card,
   },
-  searchInput: {
-    ...textStyle('subText14'),
-    flex: 1,
-    color: colors.secondary,
-    paddingVertical: 0,
-  },
-  list: {
-    marginTop: 30,
-    marginHorizontal: INSET,
-    gap: 16,
-  },
-  noMatch: {
-    marginTop: 20,
-  },
-  row: {
-    height: 100,
-    borderRadius: 15,
-    backgroundColor: colors.surface,
-    flexDirection: 'row',
+  emptyButtons: { alignSelf: 'stretch', gap: G.emptyButtonsGap },
+  outline: {
+    height: G.outlineButton,
+    borderRadius: v2Radii.button,
+    borderWidth: G.outlineBorder,
+    borderColor: v2Colors.outlineBorder,
+    backgroundColor: v2Colors.card,
     alignItems: 'center',
-    padding: 10,
-    gap: 22,
+    justifyContent: 'center',
   },
-  pressed: {
-    opacity: 0.9,
-  },
-  cover: {
-    width: 80,
-    height: 80,
-    borderRadius: 12,
-    overflow: 'hidden',
-    backgroundColor: colors.secondaryTint5,
-  },
-  rowText: {
-    flex: 1,
-    alignSelf: 'stretch',
-  },
-  date: {
-    marginTop: 7,
-  },
-  avatars: {
-    marginTop: 'auto',
-  },
-  eye: {
-    alignSelf: 'center',
-    marginRight: 12,
-  },
-  empty: {
-    marginTop: 176,
-    marginHorizontal: 61,
-    alignItems: 'center',
-  },
-  mug: {
-    width: 100,
-    height: 102,
-  },
-  emptyTitle: {
-    marginTop: 21,
-  },
-  emptyNote: {
-    marginTop: 10,
-  },
-  emptyButton: {
-    marginTop: 19,
-    alignSelf: 'center',
-    borderWidth: 1,
-    borderColor: colors.black,
-    borderRadius: 12,
-  },
+  bleed: { marginHorizontal: -v2Space.screenX },
+  tiles: { gap: G.tileGap, paddingHorizontal: v2Space.screenX },
+  pressed: { opacity: v2Opacity.pressed },
 });

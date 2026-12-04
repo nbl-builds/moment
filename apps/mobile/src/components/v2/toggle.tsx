@@ -3,20 +3,27 @@ import { useEffect } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import Animated, { interpolateColor, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
-const TRAVEL = v2Sizes.toggleWidth - v2Sizes.toggleKnob - v2Space.toggleInset * 2;
+const SIZES = {
+  md: { w: v2Sizes.toggleWidth, h: v2Sizes.toggleHeight, knob: v2Sizes.toggleKnob },
+  sm: { w: v2Sizes.toggleWidthSm, h: v2Sizes.toggleHeightSm, knob: v2Sizes.toggleKnobSm },
+} as const;
 
 export interface ToggleProps {
   value: boolean;
   onChange: (value: boolean) => void;
   accessibilityLabel: string;
   disabled?: boolean;
+  /** md 52 x 32 (default); sm 48 x 28 (Create group 3). */
+  size?: 'md' | 'sm';
 }
 
 /**
  * v2 toggle (Privacy and sharing 2015:2876): 52 x 32 track, 26pt knob inset 3.
  * Off: light grey track, white knob on the left. On: dark track, lime knob on the right.
  */
-export function Toggle({ value, onChange, accessibilityLabel, disabled }: ToggleProps) {
+export function Toggle({ value, onChange, accessibilityLabel, disabled, size = 'md' }: ToggleProps) {
+  const dims = SIZES[size];
+  const travel = dims.w - dims.knob - v2Space.toggleInset * 2;
   const reduceMotion = useReducedMotion();
   const on = useSharedValue(value ? 1 : 0);
 
@@ -28,7 +35,7 @@ export function Toggle({ value, onChange, accessibilityLabel, disabled }: Toggle
     backgroundColor: interpolateColor(on.get(), [0, 1], [v2Colors.mutedOnDark, v2Colors.dark]),
   }));
   const knob = useAnimatedStyle(() => ({
-    transform: [{ translateX: on.get() * TRAVEL }],
+    transform: [{ translateX: on.get() * travel }],
     backgroundColor: interpolateColor(on.get(), [0, 1], [v2Colors.card, v2Colors.lime]),
   }));
 
@@ -41,8 +48,8 @@ export function Toggle({ value, onChange, accessibilityLabel, disabled }: Toggle
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ checked: value, disabled }}
     >
-      <Animated.View style={[styles.track, track]}>
-        <Animated.View style={[styles.knob, knob]} />
+      <Animated.View style={[styles.track, { width: dims.w, height: dims.h }, track]}>
+        <Animated.View style={[styles.knob, { width: dims.knob, height: dims.knob }, knob]} />
       </Animated.View>
     </Pressable>
   );
@@ -50,14 +57,10 @@ export function Toggle({ value, onChange, accessibilityLabel, disabled }: Toggle
 
 const styles = StyleSheet.create({
   track: {
-    width: v2Sizes.toggleWidth,
-    height: v2Sizes.toggleHeight,
     borderRadius: v2Radii.toggle,
     padding: v2Space.toggleInset,
   },
   knob: {
-    width: v2Sizes.toggleKnob,
-    height: v2Sizes.toggleKnob,
     borderRadius: v2Radii.round,
   },
 });

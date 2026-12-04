@@ -27,6 +27,10 @@ export const reviewReplySchema = z.object({
 const groupName = requiredText('Group name', LIMITS.groupName);
 
 /** "Create new group": name and topic in the design; trip details are optional extras for Group Match. */
+/** What a group is for (Create group 1: Trip crew, Family, Friends, Wedding, Fitness, Study). */
+export const GROUP_TYPES = ['trip_crew', 'family', 'friends', 'wedding', 'fitness', 'study'] as const;
+export type GroupType = (typeof GROUP_TYPES)[number];
+
 export const createGroupSchema = z
   .object({
     name: groupName,
@@ -41,6 +45,13 @@ export const createGroupSchema = z
     interestTagIds: z.array(uuidSchema).max(10).default([]),
     /** "Upload Cover Photo": a storage ref from `groups.uploadCover`. */
     coverUrl: mediaRefSchema.optional(),
+    /** Create group 1 "What's it for?" (1976:4272). */
+    type: z.enum(GROUP_TYPES).optional(),
+    /** Create group 3 safety for public groups (1976:4447). */
+    requiresApproval: z.boolean().default(true),
+    verifiedOnly: z.boolean().default(false),
+    womenOnly: z.boolean().default(false),
+    hidePhone: z.boolean().default(true),
   })
   .refine((g) => !g.startDate || !g.endDate || g.endDate >= g.startDate, {
     message: 'End date must be on or after the start date',

@@ -1,309 +1,155 @@
-import { colors } from '@moment/shared';
+import { v2Colors, v2Groups, v2Radii, v2Space, withAlpha } from '@moment/shared';
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BottomSheet } from '@/components/bottom-sheet';
 import { showToast } from '@/components/toast';
-import { Icon, Text } from '@/components/ui';
+import { AvatarStack, BackButton, BottomSheet, Button, EmptyState, Pill, V2Text } from '@/components/v2';
 import { useLoginSheetForGuests } from '@/features/auth/guest-gate';
 import { useSession } from '@/features/auth/use-session';
-import { NameSheet } from '@/features/bucket-list/components/name-sheet';
-import { SheetOption } from '@/features/bucket-list/components/sheet-option';
-import { openListing } from '@/features/business/navigation';
-import { AvatarStack } from '@/features/groups/components/avatar-stack';
-import { ConfirmSheet } from '@/features/groups/components/confirm-sheet';
-import { InviteSheet } from '@/features/groups/components/invite-sheet';
-import { MembersSheet } from '@/features/groups/components/members-sheet';
-import { activeMembers, useGroup, useGroupRecommendations, useRefreshGroups, type GroupDetail } from '@/features/groups/queries';
-import { ListingCard } from '@/features/home/components/listing-card';
-import { HOME } from '@/features/home/layout';
-import { useBucketList } from '@/features/home/use-bucket-list';
-import { ComingNext } from '@/features/placeholders/coming-next';
+import { coverSource, toAvatar } from '@/features/groups/components/people';
+import { inviteLink, memberCount, typeLabel } from '@/features/groups/labels';
+import { activeMembers, useGroup, useJoinRequests, useRefreshGroups } from '@/features/groups/queries';
+import { Skeleton } from '@/features/home/components/skeleton';
 import { api } from '@/lib/api';
 
-const INSET = 20;
+const G = v2Groups;
+const SCRIM_COLORS = G.heroScrim.alphas.map((a) => withAlpha(v2Colors.dark, a)) as [string, string, ...string[]];
+const SCRIM_LOCATIONS = [...G.heroScrim.locations] as [number, number, ...number[]];
 
-type Sheet = 'share' | 'menu' | 'rename' | 'leave' | 'members' | 'invite' | null;
-
-/** Group page (48:4500) with the share sheet (48:4668), ••• menu (48:4832) and rename (48:4986). */
+/**
+ * Group (placeholder until Phase 8b builds For you, Suggestions, Plans, Chat
+ * and Members). Shows the cover, type and members, with Invite, Join requests
+ * for admins of public groups, and Leave. The old group page (likes, Group
+ * Match, recommendations) and Group Settings were removed for v2.
+ */
 export default function GroupScreen() {
-  const { id, invite } = useLocalSearchParams<{ id: string; invite?: string }>();
-  const session = useSession();
-  const group = useGroup(id);
+  const insets = useSafeAreaInsets();
   useLoginSheetForGuests('join');
-  if (session === null) return <ComingNext title="Group" note="Log in to see your groups." />;
-  if (group.isPending) {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const me = useSession()?.user.id;
+  const group = useGroup(id);
+  const refresh = useRefreshGroups();
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+
+  const g = group.data;
+  const mine = g?.members.find((m) => m.user_id === me);
+  const isAdmin = mine?.status === 'active' && (mine.role === 'owner' || mine.role === 'admin');
+  const requests = useJoinRequests(id, Boolean(isAdmin && g?.visibility === 'public'));
+
+  if (!g) {
     return (
-      <View style={[styles.screen, styles.center]}>
-        <ActivityIndicator color={colors.secondary} />
+      <View style={[styles.screen, { paddingTop: insets.top + v2Space.headerTop, paddingHorizontal: v2Space.screenX }]}>
+        <BackButton />
+        <View style={styles.state}>
+          {group.isError ? (
+            <EmptyState title="Couldn’t open this group" body="It may have been deleted, or you’re not a member." action={{ label: 'Go to Groups', onPress: () => router.replace('/groups') }} />
+          ) : (
+            <Skeleton width="100%" height={G.placeholderCover} radius={v2Radii.photo} />
+          )}
+        </View>
       </View>
     );
   }
-  if (group.isError || !group.data) return <ComingNext title="Group" note="This group isn’t available any more." />;
-  return <Group group={group.data} me={session?.user.id ?? ''} startWithInvite={invite === '1'} refreshing={group.isRefetching} onRefresh={() => void group.refetch()} />;
-}
 
-function Group({ group: g, me, startWithInvite, refreshing, onRefresh }: { group: GroupDetail; me: string; startWithInvite: boolean; refreshing: boolean; onRefresh: () => void }) {
-  const insets = useSafeAreaInsets();
-  const bucket = useBucketList();
-  const refresh = useRefreshGroups();
-  const recs = useGroupRecommendations(g.id);
-  // Opened from a bucket list's "Invite others": start on Invite.
-  const [sheet, setSheet] = useState<Sheet>(startWithInvite ? 'invite' : null);
-  const [busy, setBusy] = useState(false);
-
-  const mine = g.members.find((m) => m.user_id === me);
-  const isOwner = g.owner_id === me;
-  const isAdmin = mine?.role === 'owner' || mine?.role === 'admin';
   const people = activeMembers(g.members);
-  const memberIds = g.members.filter((m) => m.status === 'active' || m.status === 'invited').map((m) => m.user_id);
+  const cover = coverSource(g.cover_url);
 
-  const shareLink = async () => {
-    setSheet(null);
-    await Share.share({ message: `Join “${g.name}” on Moment and plan with us: moment://group/${g.invite_token}` }).catch(() => undefined);
-  };
-
-  const rename = async (name: string) => {
-    setBusy(true);
-    try {
-      await api.groups.rename(g.id, name);
-      await refresh();
-      setSheet(null);
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Couldn’t rename the group');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const invite = () =>
+    void Share.share({ message: `Join ${g.name} on Moment: ${inviteLink(g.invite_code)}\nInvite code: ${g.invite_code}` }).catch(() => undefined);
 
   const leave = async () => {
-    setBusy(true);
+    setLeaving(true);
     try {
       await api.groups.setMyStatus(g.id, 'left');
       await refresh();
-      setSheet(null);
-      router.back();
+      setLeaveOpen(false);
+      router.replace('/groups');
       showToast(`You left ${g.name}`);
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : 'Couldn’t leave the group');
-    } finally {
-      setBusy(false);
+    } catch {
+      setLeaving(false);
+      showToast('Couldn’t leave the group. Please try again.');
     }
   };
 
+  const waiting = requests.data?.length ?? 0;
+
   return (
     <View style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: insets.bottom + 32 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.inset}>
-          <Pressable onPress={() => router.back()} hitSlop={10} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
-            <Icon name="close-thin" size={28} color="black" />
-          </Pressable>
-          <View style={styles.titleRow}>
-            <Text variant="h3" color="secondary" numberOfLines={2} style={styles.title} accessibilityRole="header">
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + v2Space.screenBottom }}>
+        <View style={[styles.cover, { height: insets.top + G.placeholderCover }]}>
+          {cover ? <Image source={cover} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : null}
+          <LinearGradient colors={SCRIM_COLORS} locations={SCRIM_LOCATIONS} style={StyleSheet.absoluteFill} pointerEvents="none" />
+          <BackButton style={[styles.back, { top: insets.top + v2Space.headerTop }]} />
+          <View style={styles.coverText}>
+            <View style={styles.pills}>
+              <Pill label={typeLabel(g.type)} variant="lime" />
+              <Pill label={`${g.visibility === 'private' ? 'Private' : 'Public'} · ${memberCount(people.length)}`} variant="card" />
+            </View>
+            <V2Text variant="h2" color="textOnDark" numberOfLines={2} accessibilityRole="header">
               {g.name}
-            </Text>
-            <Pressable onPress={() => setSheet('share')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Share or invite">
-              <Icon name="open-external" size={28} color="secondary" />
-            </Pressable>
-            <Pressable onPress={() => setSheet('menu')} hitSlop={8} accessibilityRole="button" accessibilityLabel="More">
-              <Icon name="more-dots" size={28} color="secondary" />
-            </Pressable>
+            </V2Text>
+            <AvatarStack people={people.map(toAvatar)} max={4} size="md" on="dark" />
           </View>
-          <Pressable onPress={() => setSheet('members')} style={styles.members} accessibilityRole="button" accessibilityLabel={`${people.length} members. Show members`}>
-            <AvatarStack people={people} />
-            <Text variant="body12" weight="medium" color="secondaryTint2" numberOfLines={1} style={styles.membersText}>
-              {people.length} member{people.length === 1 ? '' : 's'}
-              {g.description ? ` · ${g.description}` : ''}
-            </Text>
-          </Pressable>
-          <View style={styles.divider} />
         </View>
-
-        {/* Recommended Group */}
-        <SectionTitle title="Recommended Group" />
-        {recs.isPending ? (
-          <ActivityIndicator style={styles.state} color={colors.secondary} />
-        ) : (
-          <FlatList
-            horizontal
-            data={recs.data ?? []}
-            keyExtractor={(l) => l.id}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.rail}
-            snapToInterval={HOME.card.width + 20}
-            decelerationRate="fast"
-            renderItem={({ item }) => (
-              <ListingCard
-                listing={item}
-                size="tall"
-                saved={bucket.isSaved(item.id)}
-                onPress={() => openListing(item)}
-                onToggleSaved={() => bucket.toggle(item.id)}
-              />
-            )}
-          />
-        )}
-      </ScrollView>
-
-      {/* Share (48:4668) */}
-      <BottomSheet visible={sheet === 'share'} onRequestClose={() => setSheet(null)} backgroundColor={colors.backgroundMuted} accessibilityLabel="Share">
-        <View style={[styles.options, { paddingBottom: insets.bottom + 30 }]}>
-          <View style={styles.grabber} />
-          {g.sharing_enabled ? (
-            <SheetOption icon="share-link" title="Share a link" subtitle="Anyone with the link will be able to join. A.K.A public" onPress={() => void shareLink()} />
+        <View style={styles.content}>
+          {g.description ? (
+            <V2Text variant="body14Medium" color="muted">
+              {g.description}
+            </V2Text>
+          ) : null}
+          <View style={styles.note}>
+            <V2Text variant="body14Bold" color="dark">
+              Group home is coming next
+            </V2Text>
+            <V2Text variant="body12Medium" color="dark">
+              Suggestions, plans, votes and chat for {g.name} will live here.
+            </V2Text>
+          </View>
+          {mine?.status === 'invited' ? (
+            <Button label="See your invite" onPress={() => router.replace({ pathname: '/group/join/[token]', params: { token: g.invite_code } })} />
           ) : (
-            isAdmin && (
-              <SheetOption
-                icon="share-link"
-                title="Share a link"
-                subtitle="Turn on Enable Sharing in Group Settings first"
-                onPress={() => {
-                  setSheet(null);
-                  router.push({ pathname: '/group/[id]/settings', params: { id: g.id } });
-                }}
-              />
-            )
+            <Button label="Invite people" onPress={invite} />
           )}
-          <SheetOption icon="user-add" title="Invite others" subtitle="Only those you invite will be able to join. A.K.A private" onPress={() => setSheet('invite')} />
-        </View>
-      </BottomSheet>
-
-      {/* ••• (48:4832) */}
-      <BottomSheet visible={sheet === 'menu'} onRequestClose={() => setSheet(null)} backgroundColor={colors.backgroundMuted} accessibilityLabel="Group options">
-        <View style={[styles.options, { paddingBottom: insets.bottom + 30 }]}>
-          <View style={styles.grabber} />
-          {isAdmin && <SheetOption icon="file-edit" title="Edit Group Name" onPress={() => setSheet('rename')} />}
-          {isOwner ? (
-            <SheetOption
-              icon="settings"
-              title="Group Settings"
-              onPress={() => {
-                setSheet(null);
-                router.push({ pathname: '/group/[id]/settings', params: { id: g.id } });
-              }}
+          {isAdmin && g.visibility === 'public' ? (
+            <Button
+              label={waiting ? `Join requests (${waiting})` : 'Join requests'}
+              variant="white"
+              onPress={() => router.push({ pathname: '/group/[id]/requests', params: { id: g.id } })}
             />
-          ) : (
-            <SheetOption icon="trash" title="Leave group" onPress={() => setSheet('leave')} />
-          )}
+          ) : null}
+          {mine?.status === 'active' && mine.role !== 'owner' ? <Button label="Leave group" variant="danger" onPress={() => setLeaveOpen(true)} /> : null}
         </View>
+      </ScrollView>
+      <BottomSheet
+        visible={leaveOpen}
+        onRequestClose={() => setLeaveOpen(false)}
+        title={`Leave ${g.name}?`}
+        subtitle="You can join again with an invite."
+        footer={
+          <View style={styles.sheetButtons}>
+            <Button label="Leave group" variant="orange" onPress={() => void leave()} loading={leaving} disabled={leaving} />
+            <Button label="Stay" variant="grey" onPress={() => setLeaveOpen(false)} />
+          </View>
+        }
+      >
+        {null}
       </BottomSheet>
-
-      <NameSheet
-        visible={sheet === 'rename'}
-        title="Rename"
-        placeholder="Enter your group name"
-        submitLabel="Save"
-        initialName={g.name}
-        loading={busy}
-        onSubmit={(name) => void rename(name)}
-        onClose={() => setSheet(null)}
-      />
-      <ConfirmSheet
-        visible={sheet === 'leave'}
-        title="Leave this group?"
-        body={`You’ll stop seeing ${g.name}. Someone will need to invite you to join again.`}
-        loading={busy}
-        onConfirm={() => void leave()}
-        onClose={() => setSheet(null)}
-      />
-      <MembersSheet
-        visible={sheet === 'members'}
-        group={g}
-        me={me}
-        canManage={isAdmin}
-        onRemove={async (userId, name) => {
-          try {
-            await api.groups.removeMember(g.id, userId);
-            await refresh();
-            showToast(`${name} was removed`);
-          } catch (e) {
-            showToast(e instanceof Error ? e.message : 'Couldn’t remove them');
-          }
-        }}
-        onInvite={() => setSheet('invite')}
-        onClose={() => setSheet(null)}
-      />
-      <InviteSheet visible={sheet === 'invite'} groupId={g.id} memberIds={memberIds} onInvited={() => void refresh()} onClose={() => setSheet(null)} />
     </View>
   );
 }
 
-function SectionTitle({ title }: { title: string }) {
-  return (
-    <Text variant="h4" weight="extrabold" color="secondary" style={styles.section} accessibilityRole="header">
-      {title}
-    </Text>
-  );
-}
-
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.backgroundMuted,
-  },
-  center: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  inset: {
-    paddingHorizontal: INSET,
-  },
-  close: {
-    alignSelf: 'flex-start',
-  },
-  titleRow: {
-    marginTop: 30,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 20,
-  },
-  title: {
-    flex: 1,
-  },
-  members: {
-    marginTop: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  membersText: {
-    flex: 1,
-  },
-  divider: {
-    marginTop: 12,
-    height: 1,
-    backgroundColor: colors.secondaryTint5,
-  },
-  section: {
-    marginTop: 30,
-    marginBottom: 18,
-    marginHorizontal: INSET,
-    letterSpacing: 0.2,
-  },
-  rail: {
-    paddingHorizontal: INSET,
-    gap: 20,
-    paddingBottom: 30,
-  },
-  state: {
-    marginVertical: 30,
-  },
-  options: {
-    paddingTop: 8,
-    paddingHorizontal: INSET,
-    gap: 20,
-  },
-  grabber: {
-    alignSelf: 'center',
-    width: 48,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: colors.chipBorder,
-    marginBottom: 10,
-  },
+  screen: { flex: 1, backgroundColor: v2Colors.bg },
+  state: { flex: 1, justifyContent: 'center' },
+  cover: { backgroundColor: v2Colors.darkRaised },
+  back: { position: 'absolute', left: v2Space.screenX },
+  coverText: { position: 'absolute', left: v2Space.screenX, right: v2Space.screenX, bottom: G.heroInset, gap: G.heroTextGap },
+  pills: { flexDirection: 'row', gap: G.heroPillGap },
+  content: { padding: v2Space.screenX, gap: G.formGap },
+  note: { gap: v2Space.photoTextGap, padding: G.notePadding, borderRadius: G.noteRadius, backgroundColor: v2Colors.limeSoft },
+  sheetButtons: { gap: G.emptyButtonsGap },
 });

@@ -258,3 +258,20 @@ pnpm exec supabase db push --linked
 pnpm exec supabase db query --linked -f /tmp/home_visits_tx.sql
 ```
 The photo inserts are not idempotent: run the seed once per project.
+
+## Groups v2 data on staging
+
+Loaded 2026-12-04 with Phase 8a: migration `20261204000041_groups_v2.sql`
+(group type, safety settings, member interests, interest tags, 8-character
+invite codes, the discover / join / invite / requests RPCs), then the seed
+`supabase/seeds/v2_groups.sql` on its own in one transaction (8 public groups
+across the three cities, 4 private groups, join requests on Islamabad Hikers),
+then the cover photos:
+```bash
+pnpm exec supabase db push --linked
+{ echo "begin;"; cat supabase/seeds/v2_groups.sql; echo "commit;"; } > /tmp/v2_groups_tx.sql
+pnpm exec supabase db query --linked -f /tmp/v2_groups_tx.sql
+pnpm exec supabase seed buckets --linked
+```
+Try "Join with invite code" with `CUZ7SWAT` (Cousins Eid trip). The seed is not
+idempotent (fixed ids): run it once per project.
