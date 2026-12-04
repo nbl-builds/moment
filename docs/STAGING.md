@@ -278,13 +278,15 @@ idempotent (fixed ids): run it once per project.
 
 ## Groups inside data on staging (Phase 8b)
 
-Not applied yet: waits for approval of `feat/mobile-v2-groups-b`. Then run
-migration `20261205000042_groups_inside.sql` (suggestions and votes, chat
-votes, For you picks, member phones, bucket list sharing and editors), then the
+Loaded 2026-12-04 with Phase 8b: migrations `20261205000042_groups_inside.sql`
+(suggestions and votes, chat votes, For you picks, member phones, bucket list
+sharing and editors) and `20261205000043_group_votes_live.sql` (live votes over
+Realtime), then the
 seed `supabase/seeds/v2_social_groups.sql` on its own in one transaction (quiz
 badges for three people, Uni Friends interests, suggestions, a chat vote, chat
 messages, two shared bucket lists). It needs the 8a groups seed and the v2
-providers seed first:
+providers seed first. Checked after loading: 5 suggestions, 14 votes, 1 chat
+vote, 10 Uni Friends messages, 10 picks for the dev user:
 ```bash
 pnpm exec supabase db push --linked --dry-run
 pnpm exec supabase db push --linked
